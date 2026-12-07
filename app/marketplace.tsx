@@ -5979,8 +5979,10 @@ export default function Marketplace() {
               <button className="button button-dark form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create")}>{busyActions.has("account-create") ? "Creating account…" : <>Create account <ArrowUpRight size={16} /></>}</button>
             </form>
             <p className="form-footnote">We’ll email your username to the address you provide.</p>
-            <Link className="switch-dialog" href="/user-guide">Read the Buyer &amp; Seller Guide</Link>
-            <button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Already registered? <strong>Sign in</strong></button>
+            <div className="account-dialog-actions">
+              <Link className="switch-dialog" href="/user-guide">Read the Buyer &amp; Seller Guide</Link>
+              <button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Already registered? <strong>Sign in</strong></button>
+            </div>
           </>}
       </>}
       {dialog === "signin" && <>
@@ -5994,7 +5996,7 @@ export default function Marketplace() {
             {busyActions.has("account-signin") ? "Signing in…" : <>Sign in <ArrowUpRight size={16} /></>}
           </button>
         </form>
-        <div className="signin-dialog-actions">
+        <div className="account-dialog-actions">
           <button className="switch-dialog" type="button" onClick={() => setDialog("forgot-password")}>Forgot your password?</button>
           <button className="switch-dialog" type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>
             {accountCreationDisabled ? "Account creation is currently suspended" : <>New to the market? <strong>Create account</strong></>}
