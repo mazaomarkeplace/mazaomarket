@@ -5961,7 +5961,6 @@ export default function Marketplace() {
         <button className="switch-dialog" type="button" onClick={() => void signOut()}>Sign out instead</button>
       </>}
       {dialog === "create" && <>
-        <div className="dialog-kicker">ONE ACCOUNT, BOTH SIDES</div>
         <h2 id="dialog-title">Join the market.</h2>
         {accountCreationDisabled
           ? <p className="dialog-copy">Account creation is suspended for now. Please try again later.</p>
