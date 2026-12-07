@@ -5780,14 +5780,26 @@ export default function Marketplace() {
           <div className="menu-popover">
             <span className="menu-kicker">YOUR ACCOUNT</span>
             {user ? <>
-              <button type="button" onClick={() => openDialog("submissions")}>
-                My submissions {accountSubmissionEntries.length > 0 && <span className="account-menu-count" aria-label={`${accountSubmissionEntries.length} pending or rejected submissions`}><strong>{accountSubmissionEntries.length}</strong></span>}
-                <ArrowUpRight size={15} />
-              </button>
-              <button type="button" onClick={() => { setDialog("support"); setMenuOpen(false); }}>
-                Help / Contact admin{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
-              </button>
-              {role === "user" && <>
+              {role === "user" ? <>
+                <button type="button" onClick={() => { setDialog("bank-information"); setMenuOpen(false); }}>
+                  Bank Information <ArrowUpRight size={15} />
+                </button>
+                <button type="button" onClick={() => { setDialog("subscription"); setMenuOpen(false); void loadUserSubscriptions(); }}>
+                  Subscription <ArrowUpRight size={15} />
+                </button>
+                <button type="button" onClick={() => void openAccountLicences()}>
+                  My licence <ArrowUpRight size={15} />
+                </button>
+                <button type="button" disabled={busyActions.has("load-my-market-produce")} onClick={() => void openAccountMarket("my-market-produce")}>
+                  {busyActions.has("load-my-market-produce") ? "Loading produce…" : <>Selling <span className="account-menu-count"><strong>{sellingCount}</strong><small>listed</small></span></>}
+                </button>
+                <button type="button" disabled={busyActions.has("load-my-wanted-produce")} onClick={() => void openAccountMarket("my-wanted-produce")}>
+                  {busyActions.has("load-my-wanted-produce") ? "Loading requests…" : <>Buying <span className="account-menu-count"><strong>{buyingCount}</strong><small>requests</small></span></>}
+                </button>
+                <button type="button" onClick={() => openDialog("submissions")}>
+                  My submissions {accountSubmissionEntries.length > 0 && <span className="account-menu-count" aria-label={`${accountSubmissionEntries.length} pending or rejected submissions`}><strong>{accountSubmissionEntries.length}</strong></span>}
+                  <ArrowUpRight size={15} />
+                </button>
                 <button type="button" onClick={() => { setDialog("commerce"); setMenuOpen(false); }}>
                   Orders and Cart
                   <span className="account-menu-counts">
@@ -5797,26 +5809,29 @@ export default function Marketplace() {
                     <small><strong>{cartListingAccountId === userId ? cartListingIds.size : 0}</strong> cart</small>
                   </span>
                 </button>
-                <button type="button" onClick={() => { setDialog("bank-information"); setMenuOpen(false); }}>
-                  Bank Information <ArrowUpRight size={15} />
+                <button type="button" onClick={() => { setDialog("support"); setMenuOpen(false); }}>
+                  Help / Contact admin{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
                 </button>
-                <button type="button" onClick={() => { setDialog("subscription"); setMenuOpen(false); void loadUserSubscriptions(); }}>
-                  Subscription <ArrowUpRight size={15} />
+              </> : <>
+                <button type="button" onClick={() => openDialog("submissions")}>
+                  My submissions {accountSubmissionEntries.length > 0 && <span className="account-menu-count" aria-label={`${accountSubmissionEntries.length} pending or rejected submissions`}><strong>{accountSubmissionEntries.length}</strong></span>}
+                  <ArrowUpRight size={15} />
                 </button>
-                <button type="button" disabled={busyActions.has("load-my-market-produce")} onClick={() => void openAccountMarket("my-market-produce")}>
-                  {busyActions.has("load-my-market-produce") ? "Loading produce…" : <>Selling <span className="account-menu-count"><strong>{sellingCount}</strong><small>listed</small></span></>}
-                </button>
-                <button type="button" disabled={busyActions.has("load-my-wanted-produce")} onClick={() => void openAccountMarket("my-wanted-produce")}>
-                  {busyActions.has("load-my-wanted-produce") ? "Loading requests…" : <>Buying <span className="account-menu-count"><strong>{buyingCount}</strong><small>requests</small></span></>}
-                </button>
-                <button type="button" onClick={() => void openAccountLicences()}>
-                  My licence <ArrowUpRight size={15} />
+                <button type="button" onClick={() => { setDialog("support"); setMenuOpen(false); }}>
+                  Help / Contact admin{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
                 </button>
               </>}
               <button type="button" onClick={() => openDialog("signout")}>
                 Sign out <ArrowUpRight size={15} />
               </button>
             </> : <>
+              <details className="menu-guide-group">
+                <summary>User Guide &amp; FAQ</summary>
+                <div className="menu-guide-submenu">
+                  <Link href="/user-guide" onClick={() => setMenuOpen(false)}>Buyer &amp; Seller Guide <ArrowUpRight size={14} /></Link>
+                  <Link href="/faq" onClick={() => setMenuOpen(false)}>Frequently Asked Questions <ArrowUpRight size={14} /></Link>
+                </div>
+              </details>
               <button type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>
                 {accountCreationDisabled ? "Account creation suspended" : <>Create account <ArrowUpRight size={15} /></>}
               </button>
@@ -5824,13 +5839,6 @@ export default function Marketplace() {
                 Sign in <ArrowUpRight size={15} />
               </button>
             </>}
-            <details className="menu-guide-group">
-              <summary>User Guide &amp; FAQ</summary>
-              <div className="menu-guide-submenu">
-                <Link href="/user-guide" onClick={() => setMenuOpen(false)}>Buyer &amp; Seller Guide <ArrowUpRight size={14} /></Link>
-                <Link href="/faq" onClick={() => setMenuOpen(false)}>Frequently Asked Questions <ArrowUpRight size={14} /></Link>
-              </div>
-            </details>
             {siteContentLoaded && swahiliEnabled && <div className="menu-language">
               <span>Language</span>
               <button className={`language-switch${language === "sw" ? " is-swahili" : ""}`} type="button" role="switch" aria-checked={language === "sw"} aria-label={`Language: ${language === "sw" ? "Swahili" : "English"}. Switch to ${language === "sw" ? "English" : "Swahili"}`} onClick={() => chooseLanguage(language === "sw" ? "en" : "sw")}>
