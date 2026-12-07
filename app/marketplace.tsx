@@ -5996,7 +5996,7 @@ export default function Marketplace() {
             {busyActions.has("account-signin") ? "Signing in…" : <>Sign in <ArrowUpRight size={16} /></>}
           </button>
         </form>
-        <div className="account-dialog-actions">
+        <div className="account-dialog-actions signin-dialog-actions">
           <button className="switch-dialog" type="button" onClick={() => setDialog("forgot-password")}>Forgot your password?</button>
           <button className="switch-dialog" type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>
             {accountCreationDisabled ? "Account creation is currently suspended" : <>New to the market? <strong>Create account</strong></>}
