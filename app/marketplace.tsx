@@ -6049,8 +6049,8 @@ export default function Marketplace() {
                       <Field label="Company representative name" name="companyRepresentativeName" required maxLength={120} autoComplete="name" />
                       <Field label="Company phone number" name="phone" type="tel" required maxLength={40} autoComplete="tel" />
                       <Field label="Company email address" name="email" type="email" required maxLength={254} autoComplete="email" />
-                      <div className="field-row"><Field label="Company country" name="deliveryCountry" required maxLength={100} autoComplete="country-name" /><Field label="Company region" name="deliveryRegion" required maxLength={100} autoComplete="address-level1" /></div>
-                      <div className="field-row"><Field label="Company district" name="deliveryDistrict" required maxLength={100} autoComplete="address-level2" /><Field label="Company street address" name="deliveryAddress" required maxLength={300} autoComplete="street-address" /></div>
+                      <div className="field-row"><Field label="Country of Registration" name="deliveryCountry" required maxLength={100} autoComplete="country-name" /><Field label="Region" name="deliveryRegion" required maxLength={100} autoComplete="address-level1" /></div>
+                      <div className="field-row"><Field label="District" name="deliveryDistrict" required maxLength={100} autoComplete="address-level2" /><Field label="Business Address/street" name="deliveryAddress" required maxLength={300} autoComplete="street-address" /></div>
                     </>}
                   <Field label="Password" name="password" type="password" required minLength={8} autoComplete="new-password" />
                   <button className="button button-dark form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create")}>{busyActions.has("account-create") ? "Creating account…" : <>Create account <ArrowUpRight size={16} /></>}</button>
