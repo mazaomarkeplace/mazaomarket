@@ -47,11 +47,14 @@ select
     from public.website_account_certificates as certificate
     where certificate.website_user_id = listing.website_user_id
       and certificate.status = 'approved'
-  ) as verified_seller
+  ) as verified_seller,
+  listing.available_weight,
+  listing.minimum_purchase_weight
 from public.listings as listing
 where private.is_market_open()
   and listing.status = 'approved'
   and listing.is_active = true
+  and (listing.available_weight > 0 or listing.marketplace_state = 'reserved')
   and (listing.website_user_id is null or private.is_website_account_active(listing.website_user_id));
 
 grant select on public.market_listing_feed to anon, authenticated;

@@ -74,14 +74,14 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
 }
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string } };
-type Seller = { id: number; user_id?: string; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; verified_seller?: boolean; accent: string; status: SubmissionStatus; review_message?: string | null };
+type Seller = { id: number; user_id?: string; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; verified_seller?: boolean; accent: string; status: SubmissionStatus; review_message?: string | null };
 type Buyer = { id: number; user_id?: string; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: "Processed" | "Unprocessed"; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null };
 type ProduceCount = { name: string; count: number };
 type ProduceDistribution = { total: number; produce: ProduceCount[] };
 type MarketplaceProduceStats = { buyerRequests: ProduceDistribution; sellerListings: ProduceDistribution };
 type ProduceStatsView = "buyerRequests" | "sellerListings";
 type ProduceChartSegment = ProduceCount & { share: number; color: string };
-type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "weight" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
+type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "weight" | "available_weight" | "minimum_purchase_weight" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
   can_manage: boolean;
   manage_block_reason?: string | null;
 };
@@ -730,6 +730,8 @@ async function loadMarketplaceListings(
       : (await Promise.all(imageGalleryPaths.map((path: string) => getSignedProduceImageUrl(supabase, path)))).filter(Boolean);
     return {
       id: Number(row.id), user_id: row.website_user_id ?? row.user_id, is_own: ownedSellerListingIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
+      available_weight: row.available_weight == null ? String(row.weight) : String(row.available_weight),
+      minimum_purchase_weight: row.minimum_purchase_weight == null ? undefined : String(row.minimum_purchase_weight),
       color: typeof row.color === "string" ? row.color : "",
       comment: typeof row.comment === "string" ? row.comment : "",
       unit: row.unit as Unit, price: String(row.price), currency: row.currency as Currency,
@@ -1624,7 +1626,7 @@ export default function Marketplace() {
       return;
     }
     if (!listing.website_account_seller) {
-      setNotice("This seller has not connected a Mazaomarket account for order availability confirmations yet.");
+      setNotice("This seller has not connected a Mazaomarket account for checkout yet.");
       return;
     }
     if (listing.user_id === userId) {
@@ -2477,6 +2479,7 @@ export default function Marketplace() {
           if (!response.ok) throw new Error(result.error ?? "Could not load your approved market items.");
           setMyMarketProduce((result.marketSellers ?? []).map((item: {
             id: number; produce_name: string; weight: string | number; unit: Unit;
+            available_weight: string | number; minimum_purchase_weight: string | number;
             color?: string | null; comment?: string | null;
             price: string | number;
             seller_price?: string | number | null; platform_fee_rate?: number | null; platform_fee_amount?: string | number | null;
@@ -2484,7 +2487,8 @@ export default function Marketplace() {
             can_manage: boolean; manage_block_reason?: string | null;
           }) => ({
             id: Number(item.id), produce: item.produce_name, color: item.color ?? "", comment: item.comment ?? "",
-            weight: String(item.weight), unit: item.unit,
+            weight: String(item.weight), available_weight: String(item.available_weight),
+            minimum_purchase_weight: String(item.minimum_purchase_weight), unit: item.unit,
             seller_price: item.seller_price == null ? undefined : String(item.seller_price),
             platform_fee_rate: item.platform_fee_rate == null ? undefined : Number(item.platform_fee_rate),
             platform_fee_amount: item.platform_fee_amount == null ? undefined : String(item.platform_fee_amount),
@@ -2496,7 +2500,8 @@ export default function Marketplace() {
           setOwnedWantedProduce(result.marketBuyers ?? []);
         } else {
           setMyMarketProduce(sellers.filter((item) => item.user_id === userId && item.status === "approved").map((item) => ({
-            id: item.id, produce: item.produce, color: item.color, comment: item.comment, weight: item.weight, unit: item.unit,
+            id: item.id, produce: item.produce, color: item.color, comment: item.comment, weight: item.weight,
+            available_weight: item.available_weight, minimum_purchase_weight: item.minimum_purchase_weight, unit: item.unit,
             seller_price: item.seller_price,
             platform_fee_rate: item.platform_fee_rate, platform_fee_amount: item.platform_fee_amount, price: item.price,
             currency: item.currency, location: item.location, image: item.image, can_manage: true,
@@ -4051,6 +4056,58 @@ export default function Marketplace() {
       }
     });
   };
+  const editMarketPostInventory = async (item: AccountMarketListing) => {
+    if (!item.can_manage) {
+      setNotice(item.manage_block_reason ?? "This listing cannot be changed while it is involved in a purchase.");
+      return;
+    }
+    const enteredStock = window.prompt(`Enter the new total stock in ${formatWeightUnit(item.unit)}.`, item.available_weight ?? item.weight);
+    if (enteredStock === null) return;
+    const totalWeight = Number(enteredStock);
+    if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
+      setNotice("Enter a total stock greater than zero.");
+      return;
+    }
+    const enteredMinimum = window.prompt(`Enter the minimum purchase quantity in ${formatWeightUnit(item.unit)}.`, item.minimum_purchase_weight ?? "1");
+    if (enteredMinimum === null) return;
+    const minimumPurchaseWeight = Number(enteredMinimum);
+    if (!Number.isFinite(minimumPurchaseWeight) || minimumPurchaseWeight <= 0 || minimumPurchaseWeight > totalWeight) {
+      setNotice("Enter a minimum purchase greater than zero and no larger than the total stock.");
+      return;
+    }
+
+    await withProgress(`market-stock-${item.id}`, async () => {
+      try {
+        const response = await fetchWithWebsiteSession("/api/website-submissions", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "seller",
+            id: item.id,
+            action: "update_inventory",
+            totalWeight,
+            minimumPurchaseWeight,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) { setNotice(result.error ?? "The stock could not be updated."); return; }
+        setMyMarketProduce((current) => current.map((listing) => listing.id === item.id ? {
+          ...listing,
+          weight: String(totalWeight),
+          available_weight: String(totalWeight),
+          minimum_purchase_weight: String(minimumPurchaseWeight),
+        } : listing));
+        try {
+          await refreshRemoteListings();
+          setNotice("Stock and minimum purchase updated.");
+        } catch {
+          setNotice("Stock updated, but marketplace listings could not be refreshed.");
+        }
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "The stock could not be updated.");
+      }
+    });
+  };
   const editSubmission = async (kind: "seller" | "buyer", item: Seller | Buyer) => {
     await withProgress(`submission-edit-${kind}-${item.id}`, async () => {
       let currentItem = item;
@@ -4399,6 +4456,14 @@ export default function Marketplace() {
       setNotice("Select kilograms (kg) or tons (t) for the product weight.");
       return;
     }
+    const stockWeight = Number(form.get("weight"));
+    const minimumPurchaseWeight = Number(form.get("minimum_purchase_weight"));
+    if (!Number.isFinite(stockWeight) || stockWeight <= 0 ||
+      !Number.isFinite(minimumPurchaseWeight) || minimumPurchaseWeight <= 0 ||
+      minimumPurchaseWeight > stockWeight) {
+      setNotice("Enter a minimum purchase greater than zero and no larger than the available stock.");
+      return;
+    }
     const sellerPrice = Number(form.get("price"));
     const currency = form.get("currency") as Currency;
     if (!Number.isFinite(sellerPrice) || sellerPrice <= 0 || !["TZS", "USD"].includes(currency) || (currency === "USD" && (!currencySettingsLoaded || !usdEnabled))) {
@@ -4441,7 +4506,8 @@ export default function Marketplace() {
     const pricing = calculateListingPrice(sellerPrice, currency, feeRate);
     const listing: Seller = {
       id: existing?.id ?? Date.now(), produce: String(form.get("produce")), color: String(form.get("color") ?? "").trim(),
-      comment: String(form.get("comment") ?? "").trim(), weight: String(form.get("weight")), unit: unitValue,
+      comment: String(form.get("comment") ?? "").trim(), weight: String(stockWeight), available_weight: String(stockWeight),
+      minimum_purchase_weight: String(minimumPurchaseWeight), unit: unitValue,
       seller_price: String(pricing.sellerPrice), platform_fee_rate: pricing.platformFeeRate,
       platform_fee_amount: String(pricing.platformFeeAmount), price: String(pricing.marketPrice),
       currency, seller: String(form.get("seller")),
@@ -4463,7 +4529,9 @@ export default function Marketplace() {
       submission.set("imageGalleryData", JSON.stringify(galleryImageData));
       submission.set("values", JSON.stringify({
         produce_name: listing.produce, color: listing.color, comment: listing.comment,
-        weight: listing.weight, unit: listing.unit, price: listing.seller_price,
+        weight: listing.weight, available_weight: listing.weight,
+        minimum_purchase_weight: listing.minimum_purchase_weight,
+        unit: listing.unit, price: listing.seller_price,
         currency: listing.currency, seller_name: listing.seller, country: listing.country, region: listing.region,
         district: listing.district, street: listing.street, email: listing.email, phone: listing.phone,
         image_gallery_paths: sellerGalleryPaths,
@@ -4513,7 +4581,9 @@ export default function Marketplace() {
       const values = {
         user_id: userId, produce_name: listing.produce, color: listing.color || null, comment: listing.comment || null,
         listing_type: "single",
-        weight: listing.weight, unit: listing.unit, smallest_package_weight: null,
+        weight: listing.weight, available_weight: listing.weight,
+        minimum_purchase_weight: listing.minimum_purchase_weight,
+        unit: listing.unit, smallest_package_weight: null,
         largest_package_weight: null, package_weight_unit: null,
         seller_price: listing.seller_price, platform_fee_rate: listing.platform_fee_rate,
         platform_fee_amount: listing.platform_fee_amount, price: listing.price,
@@ -5818,9 +5888,13 @@ export default function Marketplace() {
           const isReserved = Boolean(listing.reservation_status) || listing.marketplace_state === "reserved";
           const isCheckoutUnavailable = (listing.marketplace_state != null && listing.marketplace_state !== "available") || listing.is_active === false || listing.status !== "approved";
           const isOwnListing = role === "user" && (listing.is_own || listing.user_id === userId);
-          const reservationLabel = listing.reservation_status === "availability_pending"
-            ? "Temporarily reserved — availability being confirmed"
-            : "Reserved for a buyer";
+          const availableWeight = Number(listing.available_weight ?? listing.weight);
+          const displayedWeight = availableWeight > 0 ? availableWeight : Number(listing.weight);
+          const minimumPurchaseWeight = Math.min(
+            Number(listing.minimum_purchase_weight ?? 1),
+            displayedWeight,
+          );
+          const reservationLabel = "Reserved for a buyer · payment verification";
           const isInCart = role === "user" && cartListingAccountId === userId && cartListingIds.has(listing.id);
           const hasImage = Boolean(listing.image) && !failedSellerImageIds.has(listing.id);
           return <article className="seller-card" key={listing.id} style={getMarketplaceCardStyleProperties(marketplaceCardAppearance.seller)}>
@@ -5832,8 +5906,8 @@ export default function Marketplace() {
               {Boolean(listing.image_gallery?.some(Boolean)) && <button className="seller-gallery-trigger" type="button" onClick={() => showSellerGallery(listing)}>View more images</button>}
             </div>
             <div className="seller-card-info">
-              <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3>{listing.color && <span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "variety")} title={`Variety: ${listing.color}`} data-no-translate>{listing.color}</span>}</div><span className="weight-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "quantity")} data-no-translate>{listing.weight} {formatWeightUnit(listing.unit)}</span></div>
-              <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)}</div>{listing.comment && <span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "grade")} title={`Grade: ${listing.comment}`} data-no-translate>{listing.comment}</span>}</div>
+              <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3>{listing.color && <span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "variety")} title={`Variety: ${listing.color}`} data-no-translate>{listing.color}</span>}</div><span className="weight-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "quantity")} data-no-translate>{isReserved ? "Reserved" : "Available"}: {displayedWeight} {formatWeightUnit(listing.unit)} · Min {minimumPurchaseWeight} {formatWeightUnit(listing.unit)}</span></div>
+              <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</div>{listing.comment && <span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "grade")} title={`Grade: ${listing.comment}`} data-no-translate>{listing.comment}</span>}</div>
               <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span>{listing.product_certificate_path && <a className="seller-certificate-link marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "certificate")} href={`/api/listing-certificate?id=${listing.id}`} target="_blank" rel="noreferrer" onClick={(event) => openProductCertificate(event, listing.id)}>See certificate</a>}</div>
               {isOwnListing
                 ? <span className="button button-dark add-to-cart-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>Listed by you</span>
@@ -5928,15 +6002,17 @@ export default function Marketplace() {
             <label className="field-label">Grade (optional)<input className="text-input" name="comment" maxLength={100} placeholder="e.g. Grade 1" defaultValue={editingSeller?.comment ?? ""} /></label>
           </div>
           <div className="field-row field-row-weight">
-            <Field label="Weight" name="weight" type="number" min="0.01" step="any" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller?.weight ?? "" : ""} required />
+            <Field label="Total available stock" name="weight" type="number" min="0.01" step="any" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller?.weight ?? "" : ""} required />
             <SelectField label="Unit" name="unit" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller.unit : ""} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]} />
           </div>
+          <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.01" step="any"
+            defaultValue={editingSeller?.minimum_purchase_weight ?? (editingSeller ? String(Math.min(Number(editingSeller.weight), 1)) : "")} required />
           {editingSeller && !isWeightUnit(editingSeller.unit) && <p className="form-footnote">This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
           <div className="field-row field-row-weight">
-            <Field label={`Your price (before ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)`} name="price" type="number" min="0.01" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />
+            <Field label={`Your price per unit (before ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)`} name="price" type="number" min="0.01" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />
             <SelectField label="Currency" name="currency" defaultValue={currencyOptions.length > 1 ? editingSeller?.currency ?? "" : editingSeller?.currency === "TZS" ? "TZS" : ""} options={currencyOptions} />
           </div>
-          <p className="form-footnote">{editingSeller ? `The original ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee stays on this listing. ` : `A ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee applies to new listings. `}Buyers see the total; your entered amount is the seller portion.</p>
+          <p className="form-footnote">{editingSeller ? `The original ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee stays on this listing. ` : `A ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee applies to new listings. `}Enter the price for one selected weight unit. Buyers see the unit price including the fee; your entered amount is the seller portion.</p>
           {sellerImagePreviewUrl && <figure className="seller-image-preview"><Image src={sellerImagePreviewUrl} fill sizes="180px" unoptimized alt="Selected produce" /></figure>}
           <label className="field-label">Product photo<input className="file-input" name="image" type="file" accept="image/png,image/jpeg" required={!editingSeller?.image && !editingSeller?.image_path} onChange={(event) => { const file = event.currentTarget.files?.[0]; setSellerImagePreview(file ? URL.createObjectURL(file) : null); }} /><span className={sellerHasPrimaryPhoto ? "file-drop file-drop-replace" : "file-drop"}>{sellerHasPrimaryPhoto ? <span>Replace photo</span> : <><Plus size={17} /><span>Choose PNG or JPG</span><small>Square crop looks best</small></>}</span></label>
           <input type="hidden" name="image_gallery_paths" value={JSON.stringify(sellerGalleryPaths)} />
@@ -6101,15 +6177,17 @@ export default function Marketplace() {
         <label className="user-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search your market listings" placeholder="Search products or location" value={userAccountListSearch} onChange={(event) => { setUserAccountListSearch(event.target.value); setUserAccountListPage(1); accountListScroll.current.market = 0; if (marketListRef.current) marketListRef.current.scrollTop = 0; }} /></label>
         <div className="submission-list account-scroll-list user-account-records" ref={marketListRef} onScroll={(event) => { accountListScroll.current.market = event.currentTarget.scrollTop; }}>
           {visibleMarketProduce.map((item) => <details className="user-account-record" key={`market-produce-${item.id}`}>
-            <summary><span><strong data-no-translate>{item.produce}</strong><small>{item.weight} {formatWeightUnit(item.unit)} · {money(item.price, item.currency)}</small></span><span className="submission-status status-approved">On market</span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <summary><span><strong data-no-translate>{item.produce}</strong><small>{item.available_weight ?? item.weight} {formatWeightUnit(item.unit)} available · {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</small></span><span className="submission-status status-approved">On market</span><ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="user-account-record-details account-market-item">
               {item.image && <div className="account-market-image"><Image src={item.image} alt={`${item.produce} listing`} fill sizes="88px" unoptimized /></div>}
               <div className="account-market-details">
+                <p data-no-translate>Available: {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)} · Minimum purchase: {item.minimum_purchase_weight ?? "1"} {formatWeightUnit(item.unit)}</p>
                 {item.platform_fee_rate ? <p data-no-translate>{sellerPriceDetails(item)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)</p> : null}
                 <p data-no-translate>{item.location}</p>
                 {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
                 <div className="submission-actions">
                   <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPostPrice("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
+                  <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-stock-${item.id}`)} onClick={() => void editMarketPostInventory(item)}>{busyActions.has(`market-stock-${item.id}`) ? "Updating stock…" : "Edit stock"}</button>
                   <button className="button button-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
                 </div>
               </div>

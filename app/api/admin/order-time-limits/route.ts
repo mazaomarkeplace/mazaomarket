@@ -13,12 +13,11 @@ export async function GET(request: Request) {
 
   try {
     const { data, error } = await createSupabaseAdminClient().from("marketplace_settings")
-      .select("seller_confirmation_hours, buyer_payment_hours, order_time_limits_updated_at")
+      .select("buyer_payment_hours, order_time_limits_updated_at")
       .eq("id", true)
       .single();
     if (error) throw error;
     return NextResponse.json({
-      sellerConfirmationHours: data.seller_confirmation_hours,
       buyerPaymentHours: data.buyer_payment_hours,
       updatedAt: data.order_time_limits_updated_at,
     }, { headers: { "Cache-Control": "no-store" } });
@@ -41,30 +40,28 @@ export async function PATCH(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Enter valid seller and buyer order windows." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a valid buyer payment window." }, { status: 400 });
   }
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return NextResponse.json({ error: "Enter valid seller and buyer order windows." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a valid buyer payment window." }, { status: 400 });
   }
   const values = body as Record<string, unknown>;
-  if (!isHours(values.sellerConfirmationHours) || !isHours(values.buyerPaymentHours)) {
-    return NextResponse.json({ error: "Enter a whole number of hours from 1 to 168 for each order window." }, { status: 400 });
+  if (!isHours(values.buyerPaymentHours)) {
+    return NextResponse.json({ error: "Enter a whole number of hours from 1 to 168 for the buyer payment window." }, { status: 400 });
   }
 
   try {
-    const { data, error } = await createSupabaseAdminClient().rpc("update_marketplace_order_time_limits", {
-      p_seller_confirmation_hours: values.sellerConfirmationHours,
+    const { data, error } = await createSupabaseAdminClient().rpc("update_marketplace_buyer_payment_hours", {
       p_buyer_payment_hours: values.buyerPaymentHours,
       p_admin_id: user.id,
     });
     if (error) throw error;
     return NextResponse.json({
-      sellerConfirmationHours: data.seller_confirmation_hours,
       buyerPaymentHours: data.buyer_payment_hours,
       updatedAt: data.order_time_limits_updated_at,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not update marketplace order time limits.", error);
-    return NextResponse.json({ error: "Could not save order time limits. Confirm the order time limits SQL setup has been run." }, { status: 503 });
+    return NextResponse.json({ error: "Could not save order time limits. Apply the partial-stock-purchases SQL migration, then retry." }, { status: 503 });
   }
 }

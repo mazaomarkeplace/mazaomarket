@@ -202,6 +202,8 @@ type CartListing = {
   color: string | null;
   comment: string | null;
   weight: number;
+  available_weight: number;
+  minimum_purchase_weight: number;
   unit: string;
   price: number | string;
   currency: Currency;
@@ -218,7 +220,7 @@ type CartListing = {
   is_active: boolean;
   marketplace_state: string;
 };
-type CartItem = { id: string; listing_id: number; listing: CartListing | null };
+type CartItem = { id: string; listing_id: number; quantity: number; listing: CartListing | null };
 type OrderItem = {
   id: string;
   listing_id: number | null;
@@ -268,6 +270,7 @@ type BuyerOrder = {
   payment_deadline: string | null;
   payment_reference: string | null;
   payment_note: string | null;
+  payment_rejection_reason: string | null;
   total_amount: string | number;
   currency: Currency;
   seller_response_deadline: string;
@@ -371,8 +374,9 @@ function buyerOrderStatusLabel(order: BuyerOrder) {
   if (order.items.some((item) => item.status === "delivered")) return "After your order is delivered, confirm receipt.";
   if (order.items.some((item) => item.status === "shipped")) return "Your order has shipped. Check the tracking details for updates.";
   if (order.items.length > 0 && order.items.every((item) => item.status === "payout_paid")) return "Completed. The seller has been paid.";
+  if (order.payment_rejection_reason) return "Payment rejected by administrator";
   const status = order.payment_status;
-  if (status === "awaiting_sellers" || status === "awaiting_seller") return "Awaiting seller to confirm availability";
+  if (status === "awaiting_sellers" || status === "awaiting_seller") return "Order awaiting payment";
   if (status === "awaiting_payment") return "Awaiting you to pay";
   if (status === "payment_submitted") return "You submitted payment for verification";
   if (status === "paid") return "Your payment is verified. Awaiting seller to dispatch your order.";
@@ -420,6 +424,7 @@ function isBuyerOrderHistory(order: BuyerOrder) {
 }
 
 function buyerOrderHistoryLabel(order: BuyerOrder) {
+  if (order.payment_rejection_reason) return "Payment rejected";
   if (order.payment_status === "cancelled" &&
     order.items.some((item) => item.seller_response_timed_out)) {
     return "Availability not confirmed in time";
@@ -440,8 +445,8 @@ function orderItemStatusLabel(item: OrderItem) {
 }
 
 function sellerOrderItemStatusLabel(item: OrderItem) {
-  if (item.status === "awaiting_seller") return "Awaiting you to confirm availability";
-  if (item.status === "awaiting_payment" || item.status === "payment_submitted") return "Awaiting buyer to pay";
+  if (item.status === "awaiting_payment") return "Awaiting buyer payment";
+  if (item.status === "payment_submitted") return "Buyer submitted payment for admin verification";
   if (item.status === "paid") return "Buyer payment verified. Include this item in its order shipment.";
   if (item.status === "shipped") return "You submitted tracking details. Awaiting delivery confirmation.";
   if (item.status === "delivered") return "Order delivered. Awaiting buyer to confirm receipt.";
@@ -723,10 +728,10 @@ export default function CommercePanel({ onNotice, onCounters }: {
       buyerName, buyerPhone, country, region, district, address,
     });
     if (result?.order?.control_number) {
-      const deadline = result.order.seller_response_deadline
-        ? new Date(result.order.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
+      const deadline = result.order.payment_deadline
+        ? new Date(result.order.payment_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
         : "the deadline shown in My orders";
-      onNotice(`Order ${result.order.control_number} confirmed. Sellers have until ${deadline} Tanzania time to confirm availability.`);
+      onNotice(`Order ${result.order.control_number} confirmed. Submit payment by ${deadline} Tanzania time. Stock is reserved when you submit payment proof for verification.`);
     }
   };
 
@@ -756,7 +761,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
 
   if (loading) return <p className="dialog-copy">Loading your cart and orders…</p>;
   if (!data) return <p className="dialog-copy">Your order details are unavailable. Close this panel and try again.</p>;
-  const total = data.cartItems.reduce((sum, item) => sum + Number(item.listing?.price ?? 0), 0);
+  const total = data.cartItems.reduce((sum, item) => sum + item.quantity * Number(item.listing?.price ?? 0), 0);
   const cartCurrency = data.cartItems[0]?.listing?.currency ?? "TZS";
   const allBuyerOrders = [...data.buyerOrders, ...buyerOlderOrders];
   const allSellerItems = [...data.sellerItems, ...sellerOlderItems];
@@ -792,13 +797,23 @@ export default function CommercePanel({ onNotice, onCounters }: {
     group.some(matchesSellerSearch)
   );
   const orderPageSize = 10;
-  const isCartListingMarketListed = (item: CartItem) => Boolean(item.listing && item.listing.is_active && item.listing.status === "approved" && item.listing.marketplace_state === "available");
+  const isCartListingMarketListed = (item: CartItem) => {
+    const listing = item.listing;
+    if (!listing || !listing.is_active || listing.status !== "approved" || listing.marketplace_state !== "available") return false;
+    const minimumQuantity = Math.min(listing.minimum_purchase_weight, listing.available_weight);
+    return listing.available_weight > 0 && item.quantity <= listing.available_weight &&
+      (item.quantity >= minimumQuantity || item.quantity === listing.available_weight);
+  };
   const filteredCartItems = data.cartItems.filter((item) => {
     const matchesSearch = !cartSearch.trim() || `${item.listing?.produce_name ?? ""} ${item.listing?.color ?? ""} ${item.listing?.comment ?? ""} ${item.listing?.seller_name ?? ""}`.toLocaleLowerCase().includes(cartSearch.trim().toLocaleLowerCase());
     const matchesStatus = cartStatusFilter === "all" || (cartStatusFilter === "listed" ? isCartListingMarketListed(item) : !isCartListingMarketListed(item));
     return matchesSearch && matchesStatus;
   });
   const unavailableCartItemsCount = data.cartItems.filter((item) => !isCartListingMarketListed(item)).length;
+  const changeCartQuantity = (item: CartItem, nextQuantity: number) => {
+    if (!item.listing || !Number.isFinite(nextQuantity) || nextQuantity <= 0) return;
+    void perform(`quantity-${item.id}`, "set_cart_quantity", { cartItemId: item.id, quantity: nextQuantity });
+  };
   const filteredPrivateThreads = data.privateOffers.threads.filter((thread) => {
     const latestOffer = thread.offers[thread.offers.length - 1];
     const matchesSearch = !privateOfferSearch.trim() ||
@@ -862,6 +877,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </summary>
     <div className="commerce-order-details">
     <p>{amount(order.total_amount, order.currency)}{order.payment_deadline && order.payment_status === "awaiting_payment" ? ` · Pay by ${new Date(order.payment_deadline).toLocaleString()}` : ""}</p>
+    {order.payment_rejection_reason && <p className="commerce-warning">Payment was rejected: {order.payment_rejection_reason}. The reserved stock has been restored; add the product to your cart again if you want to retry.</p>}
     {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
       if (window.confirm(`Remove order ${order.control_number} from your buying history? It will remain in Mazaomarket records.`)) {
         void perform(`hide-buyer-history-${order.id}`, "hide_order_history", { side: "buyer", entryId: order.id });
@@ -957,11 +973,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </div>}
       {item.payout_receipt_url && !item.payout_group_key && <small><a className="certificate-file-link" href={item.payout_receipt_url} target="_blank" rel="noreferrer">View payout receipt</a></small>}
     </div>
-    {item.status === "awaiting_seller" && <div className="commerce-item-actions">
-      <button className="button button-dark" type="button" disabled={busy === `available-${item.id}` || busy === `unavailable-${item.id}`} onClick={() => void perform(`available-${item.id}`, "seller_availability", { itemId: item.id, available: true })}>{busy === `available-${item.id}` ? "Confirming availability…" : "Available"}</button>
-      <button className="button button-outline" type="button" disabled={busy === `available-${item.id}` || busy === `unavailable-${item.id}`} onClick={() => void perform(`unavailable-${item.id}`, "seller_availability", { itemId: item.id, available: false })}>{busy === `unavailable-${item.id}` ? "Updating availability…" : "Unavailable"}</button>
-      <small>Respond by {new Date(item.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</small>
-    </div>}
     {["unavailable", "refunded"].includes(item.status) && item.listing_id && <div className="commerce-item-actions">
       <p className="commerce-warning">This product is hidden from the public market. Confirm that it is in stock before relisting it.</p>
       <button className="button button-outline" type="button" disabled={busy === `relist-${item.id}`} onClick={() => void perform(`relist-${item.id}`, "relist_unavailable", { itemId: item.id })}>{busy === `relist-${item.id}` ? "Relisting…" : "Confirm stock and relist"}</button>
@@ -1042,16 +1053,33 @@ export default function CommercePanel({ onNotice, onCounters }: {
             <div className="commerce-cart-item-list" aria-label="Items in your cart">
               {filteredCartItems.map((item) => {
                 const marketListed = isCartListingMarketListed(item);
-                const itemStatus = marketListed ? "Listed" : item.listing?.marketplace_state === "reserved" ? "Reserved" : "Unavailable";
+                const itemStatus = marketListed ? "Listed"
+                  : item.listing?.marketplace_state === "reserved" ? "Reserved"
+                    : item.listing?.marketplace_state === "available" ? "Update quantity" : "Unavailable";
                 const expanded = expandedCartItemId === item.id;
+                const availableWeight = Math.max(0, Number(item.listing?.available_weight ?? 0));
+                const minimumQuantity = item.listing && availableWeight > 0
+                  ? Math.min(Number(item.listing.minimum_purchase_weight), availableWeight)
+                  : Number(item.listing?.minimum_purchase_weight ?? 1);
+                const previousQuantity = item.quantity > availableWeight && availableWeight > 0
+                  ? availableWeight
+                  : Math.max(minimumQuantity, item.quantity - minimumQuantity);
+                const nextQuantity = item.quantity < minimumQuantity
+                  ? minimumQuantity
+                  : Math.min(availableWeight, item.quantity + minimumQuantity);
                 return <article className="commerce-cart-item-entry" key={item.id}>
                   <div className="commerce-cart-item-card">
                     <button className="commerce-cart-item-toggle" type="button" aria-expanded={expanded} onClick={() => setExpandedCartItemId(expanded ? null : item.id)}>
                       <span className="commerce-cart-item-info">
                         <strong>{item.listing?.produce_name ?? "Listing no longer available"}<ChevronDown size={13} aria-hidden="true" /></strong>
-                        <span>{item.listing ? `${item.listing.weight} ${formatWeightUnit(item.listing.unit)} · ${amount(item.listing.price, item.listing.currency)}` : "This listing is no longer available."}</span>
+                        <span>{item.listing ? `${item.quantity} ${formatWeightUnit(item.listing.unit)} · ${amount(Number(item.listing.price) * item.quantity, item.listing.currency)}` : "This listing is no longer available."}</span>
                       </span>
                     </button>
+                    {item.listing && <div className="commerce-cart-quantity" aria-label={`Quantity of ${item.listing.produce_name}`}>
+                      <button className="button button-outline" type="button" aria-label={`Decrease ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy === `quantity-${item.id}` || previousQuantity >= item.quantity} onClick={() => changeCartQuantity(item, previousQuantity)}>−</button>
+                      <span>{item.quantity} {formatWeightUnit(item.listing.unit)}</span>
+                      <button className="button button-outline" type="button" aria-label={`Increase ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy === `quantity-${item.id}` || nextQuantity <= item.quantity || nextQuantity > availableWeight} onClick={() => changeCartQuantity(item, nextQuantity)}>+</button>
+                    </div>}
                     <span className={`commerce-cart-item-status${marketListed ? " is-available" : ""}`}>{itemStatus}</span>
                     <button className="button button-outline commerce-cart-remove" type="button" aria-label={`Remove ${item.listing?.produce_name ?? "unavailable item"} from cart`} disabled={busy === `remove-${item.id}`} onClick={() => void perform(`remove-${item.id}`, "remove_from_cart", { cartItemId: item.id })}>Remove</button>
                   </div>
@@ -1061,9 +1089,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
                       <strong>{item.listing.produce_name}{item.listing.color ? ` · ${item.listing.color}` : ""}</strong>
                       {item.listing.verified_seller && <span className="commerce-cart-verified-seller">Verified seller</span>}
                       <span>Seller: {item.listing.seller_name}</span>
-                      <span>{item.listing.weight} {formatWeightUnit(item.listing.unit)}</span>
+                      <span>Total stock: {item.listing.weight} {formatWeightUnit(item.listing.unit)} · Available: {item.listing.available_weight} {formatWeightUnit(item.listing.unit)} · Minimum purchase: {item.listing.available_weight > 0 ? Math.min(item.listing.minimum_purchase_weight, item.listing.available_weight) : item.listing.minimum_purchase_weight} {formatWeightUnit(item.listing.unit)}</span>
                       {item.listing.comment && <span>{item.listing.comment}</span>}
-                      <span>{amount(item.listing.price, item.listing.currency)}</span>
+                      <span>{amount(item.listing.price, item.listing.currency)} per {formatWeightUnit(item.listing.unit)}</span>
                       <span>{[item.listing.street, item.listing.district, item.listing.region, item.listing.country].filter(Boolean).join(", ") || "Location not provided"}</span>
                       {item.listing.product_certificate_path && <a href={`/api/listing-certificate?id=${item.listing.id}`} onClick={(event) => {
                         event.preventDefault();
@@ -1079,18 +1107,18 @@ export default function CommercePanel({ onNotice, onCounters }: {
           <aside className="commerce-cart-checkout" aria-labelledby="commerce-cart-checkout-heading">
             <div className="commerce-cart-checkout-heading">
               <h4 id="commerce-cart-checkout-heading">Delivery and order form</h4>
-              <p>This form submits all {data.cartItems.length} items in your cart as one order. “Listed” means currently on the market; it is not the seller’s order-specific confirmation.</p>
+              <p>This form submits the selected quantities as one order. Payment proof temporarily reserves that quantity while an administrator verifies payment.</p>
             </div>
             <ul className="commerce-cart-order-summary" aria-label="Items included in this order">
               {data.cartItems.map((item) => <li key={item.id}>
                 <span>{item.listing?.produce_name ?? "Listing no longer available"}</span>
-                <strong>{item.listing ? amount(item.listing.price, item.listing.currency) : "Unavailable"}</strong>
+                <strong>{item.listing ? `${item.quantity} ${formatWeightUnit(item.listing.unit)} · ${amount(item.quantity * Number(item.listing.price), item.listing.currency)}` : "Unavailable"}</strong>
               </li>)}
             </ul>
             <p className="commerce-total">Cart total <strong>{amount(total, cartCurrency)}</strong></p>
-            {unavailableCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">Remove or wait for the {unavailableCartItemsCount} unavailable {unavailableCartItemsCount === 1 ? "item" : "items"} before submitting the order.</p>}
+            {unavailableCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove the {unavailableCartItemsCount} unavailable {unavailableCartItemsCount === 1 ? "item" : "items"} before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
-              <p className="commerce-note">After you submit the order, each seller must confirm their item’s availability. Items stay available to other buyers while in your cart; submitting reserves them while sellers check. A seller-confirmed unavailable product is removed from the market; if a seller does not respond by the deadline, that item is cancelled and released back to the market. You only pay for seller-confirmed items.</p>
+              <p className="commerce-note">The order is created for the quantities shown above. Stock remains available until you submit payment proof; then those quantities are temporarily reserved while an administrator verifies payment. If payment is rejected, the reserved stock returns to the market.</p>
               <label className="field-label">Your name<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>
               <label className="field-label">Phone number<input className="text-input" required maxLength={40} value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} /></label>
               <div className="field-row">
@@ -1115,7 +1143,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       <div className="commerce-order-tools">
         <label className="commerce-order-search">Search buying orders<input className="text-input" type="search" value={buyerOrderSearch} placeholder="Order number or product" onChange={(event) => { setBuyerOrderSearch(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }} /></label>
         <label className="commerce-order-filter">Status<select className="text-input" value={buyerStatusFilter} onChange={(event) => { setBuyerStatusFilter(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }}>
-        <option value="all">All statuses</option><option value="awaiting_payment">Awaiting you to pay</option><option value="payment_submitted">You submitted payment for verification</option><option value="awaiting_seller">Awaiting seller to confirm availability</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has shipped. Check the tracking details for updates.</option><option value="delivered">After your order is delivered, confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
+        <option value="all">All statuses</option><option value="awaiting_payment">Awaiting you to pay</option><option value="payment_submitted">You submitted payment for verification</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has shipped. Check the tracking details for updates.</option><option value="delivered">After your order is delivered, confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
       <div className="commerce-order-subsection">
@@ -1141,13 +1169,13 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </section>}
     {activeTab === "selling" && <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
-        <div><h3>Selling orders</h3><p>Manage seller responses, dispatch, and payout progress.</p></div>
+        <div><h3>Selling orders</h3><p>Track buyer payment, dispatch, and payout progress.</p></div>
         <span className="commerce-section-count">{data.sellerOpenOrdersCount} active</span>
       </div>
       <div className="commerce-order-tools">
         <label className="commerce-order-search">Search selling orders<input className="text-input" type="search" value={sellerOrderSearch} placeholder="Order number or product" onChange={(event) => { setSellerOrderSearch(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }} /></label>
         <label className="commerce-order-filter">Status<select className="text-input" value={sellerStatusFilter} onChange={(event) => { setSellerStatusFilter(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }}>
-        <option value="all">All statuses</option><option value="awaiting_seller">Awaiting you to confirm availability</option><option value="awaiting_payment">Awaiting buyer to pay</option><option value="paid">Buyer payment verified. Deliver the order and submit carrier and tracking number.</option><option value="shipped">You submitted tracking details. Awaiting delivery confirmation.</option><option value="delivered">Order delivered. Awaiting buyer to confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Your payout is due</option><option value="payout_paid">Your payout has been sent, view receipt.</option><option value="refund_due">Refund due</option><option value="refunded">Refunded</option><option value="unavailable">Unavailable</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
+        <option value="all">All statuses</option><option value="awaiting_payment">Awaiting buyer to pay</option><option value="payment_submitted">Buyer submitted payment for verification</option><option value="paid">Buyer payment verified. Deliver the order and submit carrier and tracking number.</option><option value="shipped">You submitted tracking details. Awaiting delivery confirmation.</option><option value="delivered">Order delivered. Awaiting buyer to confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Your payout is due</option><option value="payout_paid">Your payout has been sent, view receipt.</option><option value="refund_due">Refund due</option><option value="refunded">Refunded</option><option value="unavailable">Unavailable</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
       <div className="commerce-order-subsection">

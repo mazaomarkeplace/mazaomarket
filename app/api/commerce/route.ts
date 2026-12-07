@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 
 import { getWebsiteAccountId } from "@/lib/website-session";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { sendPendingSellerAvailabilityEmails } from "@/lib/marketplace-availability-email";
 import { marketplacePayoutGroupKey } from "@/lib/marketplace-payouts";
 
 type Body = Record<string, unknown>;
@@ -165,7 +164,9 @@ export async function GET(request: Request) {
       { data: marketplaceSettings, error: marketplaceSettingsError },
     ] = await Promise.all([
       admin.from("website_accounts").select("id, display_name, email, phone, delivery_country, delivery_region, delivery_district, delivery_address, is_active").eq("id", accountId).single(),
-      admin.from("marketplace_cart_items").select("id, listing_id, created_at, listing:listings(id, produce_name, color, comment, weight, unit, price, seller_price, platform_fee_amount, currency, image_path, website_user_id, seller_name, country, region, district, street, product_certificate_path, status, is_active, marketplace_state)").eq("buyer_id", accountId).order("created_at"),
+      admin.from("marketplace_cart_items")
+        .select("id, listing_id, quantity, created_at, listing:listings(id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, price, seller_price, platform_fee_amount, currency, image_path, website_user_id, seller_name, country, region, district, street, product_certificate_path, status, is_active, marketplace_state)")
+        .eq("buyer_id", accountId).order("created_at"),
       admin.from("marketplace_orders").select("*, items:marketplace_order_items(*)").eq("buyer_id", accountId).is("buyer_history_hidden_at", null).order("created_at", { ascending: false }).limit(50),
       admin.from("marketplace_order_items").select("*, order:marketplace_orders!inner(id, control_number, payment_status, payment_deadline, currency, created_at, buyer_name, buyer_phone, delivery_country, delivery_region, delivery_district, delivery_address)").eq("seller_id", accountId).is("seller_history_hidden_at", null).order("created_at", { ascending: false }).limit(100),
       admin.from("marketplace_orders").select("id, payment_status, buyer_history_hidden_at, items:marketplace_order_items(status)").eq("buyer_id", accountId),
@@ -338,10 +339,11 @@ export async function POST(request: Request) {
       const listingId = Number(body.listingId);
       if (!Number.isSafeInteger(listingId) || listingId < 1) return NextResponse.json({ error: "Choose a valid listing." }, { status: 400 });
       const { data: listing, error: listingError } = await admin.from("listings")
-        .select("id, website_user_id, currency, status, is_active, marketplace_state")
+        .select("id, website_user_id, currency, status, is_active, marketplace_state, available_weight, minimum_purchase_weight")
         .eq("id", listingId).maybeSingle();
       if (listingError) throw listingError;
-      if (!listing || !listing.is_active || listing.status !== "approved" || listing.marketplace_state !== "available" || !listing.website_user_id) {
+      if (!listing || !listing.is_active || listing.status !== "approved" || listing.marketplace_state !== "available" ||
+        !Number.isFinite(Number(listing.available_weight)) || Number(listing.available_weight) <= 0 || !listing.website_user_id) {
         return NextResponse.json({ error: "This listing is not available for checkout." }, { status: 409 });
       }
       if (listing.website_user_id === accountId) return NextResponse.json({ error: "You cannot buy your own listing." }, { status: 400 });
@@ -357,11 +359,35 @@ export async function POST(request: Request) {
         return joined?.currency !== listing.currency;
       })) return NextResponse.json({ error: "Keep each order in one currency. Remove the other-currency items first." }, { status: 409 });
       const { error } = await admin.from("marketplace_cart_items").upsert(
-        { buyer_id: accountId, listing_id: listingId },
+        {
+          buyer_id: accountId,
+          listing_id: listingId,
+          quantity: Math.min(Number(listing.available_weight), Number(listing.minimum_purchase_weight)),
+        },
         { onConflict: "buyer_id,listing_id", ignoreDuplicates: true },
       );
       if (error) throw error;
       return NextResponse.json({ ok: true });
+    }
+
+    if (action === "set_cart_quantity") {
+      const cartItemId = text(body.cartItemId, 60);
+      const quantity = Number(body.quantity);
+      if (!/^[0-9a-f-]{36}$/i.test(cartItemId) || !Number.isFinite(quantity) || quantity <= 0) {
+        return NextResponse.json({ error: "Choose a valid cart item and purchase quantity." }, { status: 400 });
+      }
+      const { data, error } = await admin.rpc("set_marketplace_cart_quantity", {
+        p_buyer_id: accountId,
+        p_cart_item_id: cartItemId,
+        p_quantity: quantity,
+      });
+      if (error) {
+        if (error.code === "22023" || error.code === "P0002") {
+          return NextResponse.json({ error: error.message }, { status: 409 });
+        }
+        throw error;
+      }
+      return NextResponse.json({ ok: true, quantity: data });
     }
 
     if (action === "remove_from_cart") {
@@ -502,38 +528,13 @@ export async function POST(request: Request) {
         throw createError;
       }
       if (!createdOrder || !buyer) throw new Error("Order creation returned incomplete data.");
-      try {
-        const notificationResult = await sendPendingSellerAvailabilityEmails(createdOrder.id);
-        if (notificationResult.emailFailures > 0) {
-          console.error(`Seller availability emails for order ${createdOrder.control_number} had ${notificationResult.emailFailures} failure(s); the order cron will retry.`);
-        }
-      } catch (notificationError) {
-        console.error(`Could not send immediate seller availability emails for order ${createdOrder.control_number}; the order cron will retry.`, notificationError);
-      }
       return NextResponse.json({
         order: {
           id: createdOrder.id,
           control_number: createdOrder.control_number,
-          seller_response_deadline: createdOrder.seller_response_deadline,
+          payment_deadline: createdOrder.payment_deadline,
         },
       }, { status: 201 });
-    }
-
-    if (action === "seller_availability") {
-      const itemId = text(body.itemId, 60);
-      if (!/^[0-9a-f-]{36}$/i.test(itemId) || typeof body.available !== "boolean") {
-        return NextResponse.json({ error: "Choose Available or Unavailable." }, { status: 400 });
-      }
-      const { data, error } = await admin.rpc("respond_to_marketplace_order_item", {
-        p_order_item_id: itemId,
-        p_seller_id: accountId,
-        p_available: body.available,
-      });
-      if (error) {
-        if (error.code === "P0002" || error.code === "22023") return NextResponse.json({ error: error.message }, { status: 409 });
-        throw error;
-      }
-      return NextResponse.json({ ok: true, finalized: data?.finalized ?? false, paymentStatus: data?.payment_status });
     }
 
     if (action === "relist_unavailable") {

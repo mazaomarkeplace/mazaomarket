@@ -2,7 +2,6 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { sendGmailEmail } from "@/lib/gmail";
-import { sendPendingSellerAvailabilityEmails } from "@/lib/marketplace-availability-email";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getPublicAppUrl } from "@/lib/public-app-url";
 
@@ -96,10 +95,6 @@ export async function GET(request: Request) {
         if (releaseError) console.error("Could not release failed private offer email claim for retry.", releaseError);
       }
     }
-
-    const availabilityNotifications = await sendPendingSellerAvailabilityEmails();
-    sentCount += availabilityNotifications.sentCount;
-    emailFailures += availabilityNotifications.emailFailures;
 
     const { data: expiredAvailabilityItems, error: expiredAvailabilityError } = await admin.from("marketplace_order_items")
       .select("id, seller_email, produce_name, order:marketplace_orders!inner(control_number, seller_response_deadline)")

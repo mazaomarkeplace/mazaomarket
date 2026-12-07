@@ -47,7 +47,7 @@ async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>
 async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   if (table === "listings") {
     const { data, error } = await admin.from("listings")
-      .select("id, produce_name, color, comment, weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, image_path, image_gallery_paths, marketplace_state")
+      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, image_path, image_gallery_paths, marketplace_state")
       .eq("website_user_id", accountId)
       .eq("status", "approved")
       .eq("is_active", true)
@@ -58,7 +58,8 @@ async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminC
     const listingIds = listings.map((listing) => listing.id);
     const [cartResult, orderResult] = await Promise.all([
       admin.from("marketplace_cart_items").select("listing_id").in("listing_id", listingIds),
-      admin.from("marketplace_order_items").select("listing_id").in("listing_id", listingIds),
+      admin.from("marketplace_order_items").select("listing_id, status").in("listing_id", listingIds)
+        .in("status", ["awaiting_seller", "awaiting_payment", "payment_submitted", "paid", "shipped", "delivered", "disputed", "payout_due", "refund_due"]),
     ]);
     if (cartResult.error) throw cartResult.error;
     if (orderResult.error) throw orderResult.error;
@@ -86,6 +87,9 @@ async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminC
       if (galleryError) throw galleryError;
       return {
         ...row,
+        minimum_purchase_weight: Number(row.available_weight) > 0
+          ? Math.min(Number(row.minimum_purchase_weight), Number(row.available_weight))
+          : row.minimum_purchase_weight,
         can_manage: canManage,
         manage_block_reason: manageBlockReason,
         signed_image_url: signedImage.data?.signedUrl ?? "",
@@ -293,6 +297,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Color must be 60 characters or fewer and the comment must be one line of up to 100 characters." }, { status: 400 });
     }
     const weight = positiveNumber(values, "weight");
+    const minimumPurchaseWeight = positiveNumber(values, "minimum_purchase_weight");
     const unit = text(values, "unit", 10);
     const sellerPrice = positiveNumber(values, "price");
     const currency = text(values, "currency", 3);
@@ -303,7 +308,9 @@ export async function POST(request: Request) {
     const street = text(values, "street", 200);
     const email = text(values, "email", 254);
     const phone = text(values, "phone", 40);
-    if (!produceName || !weight || !isWeightUnit(unit) || !sellerPrice || !["TZS", "USD"].includes(currency ?? "") || !sellerName || !country || !region || !district || !street || !validEmail(email) || !phone) {
+    if (!produceName || !weight || !minimumPurchaseWeight || minimumPurchaseWeight > weight ||
+      !isWeightUnit(unit) || !sellerPrice || !["TZS", "USD"].includes(currency ?? "") ||
+      !sellerName || !country || !region || !district || !street || !validEmail(email) || !phone) {
       return NextResponse.json({ error: "Check the seller listing details and try again." }, { status: 400 });
     }
     let feeRate = existing?.platform_fee_rate;
@@ -404,7 +411,8 @@ export async function POST(request: Request) {
       galleryPaths.push(galleryPath);
     }
     rowValues = {
-      ...common, produce_name: produceName, color, comment, listing_type: "single", weight, unit,
+      ...common, produce_name: produceName, color, comment, listing_type: "single", weight,
+      available_weight: weight, minimum_purchase_weight: minimumPurchaseWeight, unit,
       smallest_package_weight: null, largest_package_weight: null,
       package_weight_unit: null, seller_price: pricing.sellerPrice,
       platform_fee_rate: pricing.platformFeeRate, platform_fee_amount: pricing.platformFeeAmount,
@@ -601,6 +609,26 @@ async function manageMarketplacePost(
 export async function PATCH(request: Request) {
   const parsed = await readManagementRequest(request);
   if ("response" in parsed) return parsed.response;
+  if (parsed.values.action === "update_inventory") {
+    if (parsed.kind !== "seller") return NextResponse.json({ error: "Only a produce listing has stock to update." }, { status: 400 });
+    const totalWeight = positiveNumber(parsed.values, "totalWeight");
+    const minimumPurchaseWeight = positiveNumber(parsed.values, "minimumPurchaseWeight");
+    if (totalWeight === null || minimumPurchaseWeight === null || minimumPurchaseWeight > totalWeight) {
+      return NextResponse.json({ error: "Enter a valid total stock and minimum purchase quantity." }, { status: 400 });
+    }
+    const { data, error } = await createSupabaseAdminClient().rpc("update_marketplace_listing_inventory", {
+      p_website_user_id: parsed.accountId,
+      p_listing_id: parsed.id,
+      p_total_weight: totalWeight,
+      p_minimum_purchase_weight: minimumPurchaseWeight,
+    });
+    if (error) {
+      if (error.code === "P0002" || error.code === "22023") return NextResponse.json({ error: error.message }, { status: 409 });
+      console.error("Could not update marketplace listing stock.", error);
+      return NextResponse.json({ error: "The stock could not be updated. Please try again." }, { status: 503 });
+    }
+    return NextResponse.json({ updated: true, post: data });
+  }
   const price = positiveNumber(parsed.values, "price");
   if (price === null) return NextResponse.json({ error: "Enter a price greater than zero." }, { status: 400 });
   return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "update_price", price);

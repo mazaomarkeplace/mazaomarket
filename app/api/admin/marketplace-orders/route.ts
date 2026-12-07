@@ -90,7 +90,7 @@ export async function GET(request: Request) {
   }
   const filters = new Set([
     "processing", "processing_completed", "processing_history", "processing_all",
-    "needs_action", "active", "payment_submitted", "awaiting_sellers", "awaiting_payment",
+    "needs_action", "active", "payment_submitted", "awaiting_payment",
     "delivery_due", "receipt_confirmation", "disputes", "payout_due", "refund_due", "completed", "history", "all",
   ]);
   const requestedFilter = searchParams.get("filter") ?? "needs_action";
@@ -195,6 +195,7 @@ export async function GET(request: Request) {
         payment_proof_path: paymentProofPath,
         payment_reference: paymentReference,
         payment_note: paymentNote,
+        payment_rejection_reason: paymentRejectionReason,
         ...safeOrder
       } = order;
       return {
@@ -204,8 +205,9 @@ export async function GET(request: Request) {
           payment_proof_path: paymentProofPath,
           payment_reference: paymentReference,
           payment_note: paymentNote,
+          payment_rejection_reason: paymentRejectionReason,
           ...(paymentProof ? { payment_proof_url: paymentProof.data.signedUrl } : {}),
-        } : { payment_reference: null, payment_note: null, payment_proof_url: null }),
+        } : { payment_reference: null, payment_note: null, payment_rejection_reason: null, payment_proof_url: null }),
         ...(!canProcessOrders ? {
           total_amount: null,
           delivery_country: null,
@@ -379,6 +381,7 @@ export async function PATCH(request: Request) {
   const itemId = text(body.itemId, 60);
   const staffAccess = await getStaffAccess(request);
   const permission = action === "verify_payment"
+    || action === "reject_payment"
     ? "marketplace_orders"
     : action === "mark_delivered"
       ? "delivery_confirmation"
@@ -389,7 +392,7 @@ export async function PATCH(request: Request) {
         : null;
   const admin = permission ? await getAdminClient(request, permission) : await getAdminClient(request);
   if (!admin) return NextResponse.json({ error: "Administrator or assigned staff access required." }, { status: 403 });
-  if (action !== "verify_payment" && !/^[0-9a-f-]{36}$/i.test(itemId)) {
+  if (action !== "verify_payment" && action !== "reject_payment" && !/^[0-9a-f-]{36}$/i.test(itemId)) {
     return NextResponse.json({ error: "Choose a valid order item." }, { status: 400 });
   }
 
@@ -436,6 +439,46 @@ export async function PATCH(request: Request) {
           fullName: staffAccess.fullName,
           employeeCode: staffAccess.employeeCode,
         }, "marketplace_order", order.id, "verify_payment");
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "reject_payment") {
+      if (!/^[0-9a-f-]{36}$/i.test(orderId)) return NextResponse.json({ error: "Choose a valid order." }, { status: 400 });
+      const reason = text(body.reason, 500);
+      if (!reason || reason.length < 5) return NextResponse.json({ error: "Enter a payment rejection reason of at least five characters." }, { status: 400 });
+      if (staffAccess && !await ownsStaffTaskClaim(service, staffAccess.staffId, "marketplace_order", orderId)) {
+        return NextResponse.json({ error: "Claim this payment verification before handling it." }, { status: 409 });
+      }
+      const { error: rejectError } = await service.rpc("reject_marketplace_order_payment", {
+        p_order_id: orderId,
+        p_admin_id: user.id,
+        p_reason: reason,
+      });
+      if (rejectError) {
+        if (rejectError.code === "P0002" || rejectError.code === "22023") {
+          return NextResponse.json({ error: rejectError.message }, { status: 409 });
+        }
+        throw rejectError;
+      }
+      if (staffAccess) {
+        const { error: auditError } = await service.from("staff_audit_log").insert({
+          actor_user_id: staffAccess.userId,
+          staff_member_id: staffAccess.staffId,
+          action: "reject_order_payment",
+          entity_type: "marketplace_order",
+          entity_id: orderId,
+          details: { reason },
+        });
+        if (auditError) {
+          console.error("Payment rejected, but the staff audit entry could not be saved.", auditError);
+          return NextResponse.json({ error: "Payment was rejected, but its audit record could not be saved. Contact the owner administrator." }, { status: 503 });
+        }
+        await recordStaffTaskCompletion(service, {
+          staffId: staffAccess.staffId,
+          fullName: staffAccess.fullName,
+          employeeCode: staffAccess.employeeCode,
+        }, "marketplace_order", orderId, "reject_payment");
       }
       return NextResponse.json({ ok: true });
     }

@@ -12,6 +12,7 @@ import type { StaffTaskType } from "@/lib/staff-task-claims";
 type Currency = "TZS" | "USD";
 type Item = {
   id: string;
+  inventory_state?: string;
   seller_id: string | null;
   produce_name: string;
   weight: string | number;
@@ -49,6 +50,7 @@ type Order = {
   payment_reference: string | null;
   payment_proof_url: string | null;
   payment_note: string | null;
+  payment_rejection_reason: string | null;
   total_amount: string | number;
   currency: Currency;
   payment_deadline: string | null;
@@ -64,7 +66,6 @@ type OrderFilter =
   | "needs_action"
   | "active"
   | "payment_submitted"
-  | "awaiting_sellers"
   | "awaiting_payment"
   | "delivery_due"
   | "receipt_confirmation"
@@ -136,6 +137,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
   const [payoutReferences, setPayoutReferences] = useState<Record<string, string>>({});
   const [payoutReceipts, setPayoutReceipts] = useState<Record<string, File | undefined>>({});
   const [refundReferences, setRefundReferences] = useState<Record<string, string>>({});
+  const [paymentRejectionReasons, setPaymentRejectionReasons] = useState<Record<string, string>>({});
   const claimTask = (type: StaffTaskType, taskId: string, render: (canAct: boolean) => ReactNode) =>
     isStaff
       ? <StaffTaskClaim type={type} taskId={taskId} onNotice={onNotice}>{({ canAct }) => render(canAct)}</StaffTaskClaim>
@@ -289,7 +291,6 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
           {canProcessOrders && <>
             <option value="processing">Active orders</option>
             <option value="payment_submitted">Payments awaiting verification</option>
-            <option value="awaiting_sellers">Awaiting seller responses</option>
             <option value="awaiting_payment">Awaiting buyer payment</option>
             <option value="receipt_confirmation">Orders awaiting receipt confirmation</option>
             <option value="payout_due">Seller payouts due</option>
@@ -328,7 +329,21 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
         </>}
         {canProcessOrders && order.payment_reference && <p>Buyer payment reference: <strong>{order.payment_reference}</strong>{order.payment_note ? ` · ${order.payment_note}` : ""}</p>}
         {canProcessOrders && order.payment_proof_url && <p><a className="certificate-file-link" href={order.payment_proof_url} target="_blank" rel="noreferrer">Open submitted payment proof</a></p>}
-        {canProcessOrders && order.payment_status === "payment_submitted" && claimTask("marketplace_order", order.id, (canAct) => <button className="button button-dark" type="button" disabled={!canAct || busy === `verify-${order.id}`} onClick={() => void act(`verify-${order.id}`, { action: "verify_payment", orderId: order.id })}>{busy === `verify-${order.id}` ? "Verifying payment & notifying sellers…" : "Verify payment & notify sellers"}</button>)}
+        {canProcessOrders && order.payment_rejection_reason && <p className="commerce-warning">Previous payment rejection reason: {order.payment_rejection_reason}</p>}
+        {canProcessOrders && order.payment_status === "payment_submitted" && claimTask("marketplace_order", order.id, (canAct) => <div className="admin-payment-review-actions">
+          <button className="button button-dark" type="button" disabled={!canAct || busy === `verify-${order.id}`} onClick={() => void act(`verify-${order.id}`, { action: "verify_payment", orderId: order.id })}>{busy === `verify-${order.id}` ? "Verifying payment…" : "Verify payment & notify seller"}</button>
+          {order.items.some((item) => item.inventory_state === "reserved") && <>
+            <label className="field-label">Reason for rejecting payment
+              <textarea className="review-message" minLength={5} maxLength={500} required value={paymentRejectionReasons[order.id] ?? ""} onChange={(event) => setPaymentRejectionReasons((current) => ({ ...current, [order.id]: event.target.value }))} />
+            </label>
+            <button className="button button-outline" type="button" disabled={!canAct || (paymentRejectionReasons[order.id]?.trim().length ?? 0) < 5 || busy === `reject-${order.id}`} onClick={() => {
+              const reason = paymentRejectionReasons[order.id]?.trim();
+              if (reason && window.confirm(`Reject payment for order ${order.control_number}? Its temporarily reserved stock will be restored.`)) {
+                void act(`reject-${order.id}`, { action: "reject_payment", orderId: order.id, reason });
+              }
+            }}>{busy === `reject-${order.id}` ? "Rejecting payment…" : "Reject payment & restore stock"}</button>
+          </>}
+        </div>)}
         {(() => {
           const shipmentGroups = new Map<string, Item[]>();
           for (const item of order.items) {
