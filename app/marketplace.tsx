@@ -29,7 +29,7 @@ import { calculateListingPrice } from "@/lib/listing-pricing";
 import { formatWeightUnit, isWeightUnit, type WeightUnit } from "@/lib/weight-units";
 import { MARKET_TIME_ZONE, type MarketHoursSchedule } from "@/lib/market-hours";
 import { isTanzaniaNinFormat } from "@/lib/tanzania-nin";
-import { getWebsiteAccountUsernameCandidates } from "@/lib/website-account-username";
+import { normalizeWebsiteAccountUsername } from "@/lib/website-account-username";
 import { isStaffPermission, STAFF_PERMISSION_OPTIONS, type StaffPermission } from "@/lib/staff-permissions";
 import type { SalesLedgerTrendReport } from "@/lib/ledger-report";
 import { parsePublicWelcomeHeroSettings, type WelcomeHeroSettings } from "@/lib/welcome-hero";
@@ -4282,8 +4282,7 @@ export default function Marketplace() {
       if (isSupabaseConfigured) {
         try {
           let websiteAccount: { id: string; username: string; displayName: string; accessToken: string; ninRequired: boolean } | null = null;
-          const accountUsernames = getWebsiteAccountUsernameCandidates(username);
-          if (accountUsernames) {
+          if (normalizeWebsiteAccountUsername(username)) {
             const websiteResponse = await fetch("/api/auth/website-login", {
               method: "POST",
               headers: { "Content-Type": "application/json" },

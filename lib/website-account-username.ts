@@ -1,10 +1,8 @@
-const websiteAccountUsernamePattern = /^(?:MM|MZ)-\d{4}$/;
+const websiteAccountUsernamePattern = /^MZ-\d{4}$/;
 
-export function getWebsiteAccountUsernameCandidates(username: string) {
+export function normalizeWebsiteAccountUsername(username: string) {
   const normalized = username.trim().toUpperCase();
-  if (!websiteAccountUsernamePattern.test(normalized)) return null;
-  const alternatePrefix = normalized.startsWith("MM-") ? "MZ-" : "MM-";
-  return [normalized, `${alternatePrefix}${normalized.slice(3)}`];
+  return websiteAccountUsernamePattern.test(normalized) ? normalized : null;
 }
 
 export function generateWebsiteAccountUsername() {
