@@ -5978,7 +5978,7 @@ export default function Marketplace() {
               <Field label="Password" name="password" type="password" required minLength={8} autoComplete="new-password" />
               <button className="button button-dark form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create")}>{busyActions.has("account-create") ? "Creating account…" : <>Create account <ArrowUpRight size={16} /></>}</button>
             </form>
-            <p className="form-footnote">We’ll email your username to the address you provide.</p>
+            <p className="form-footnote create-account-email-note">We’ll email your username to the email address you provide.</p>
             <div className="account-dialog-actions">
               <Link className="switch-dialog" href="/user-guide">Read the Buyer &amp; Seller Guide</Link>
               <button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Already registered? <strong>Sign in</strong></button>
