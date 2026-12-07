@@ -1099,7 +1099,7 @@ export default function Marketplace() {
     const measureOverflow = () => {
       const groupWidth = groupElement.scrollWidth;
       const containerWidth = windowElement.clientWidth;
-      const shouldScroll = homepageHeadlines.length > 1 || groupWidth > containerWidth + 1;
+      const shouldScroll = homepageHeadlines.length > 0;
       const repeatCount = shouldScroll && groupWidth > 0
         ? Math.max(2, Math.ceil(containerWidth / groupWidth) + 1)
         : 2;
