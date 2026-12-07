@@ -240,7 +240,7 @@ export const publicTranslationPhrases = [
   "Good to see you.",
   "Grade (optional)",
   "HAVE WHAT THEY NEED?",
-  "Help / Contact admin",
+  "Help / Contact support",
   "I confirm this product is currently available and I will honor this offer during the buyer’s payment window.",
   "Image processing is unavailable.",
   "Important: Once saved, your bank account details cannot be edited or deleted for a period of six (6) months. Please verify all information carefully before submitting.",

@@ -5843,7 +5843,7 @@ export default function Marketplace() {
                   </span>
                 </button>
                 <button type="button" onClick={() => { setDialog("support"); setMenuOpen(false); }}>
-                  Help / Contact admin{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
+                  Help / Contact support{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
                 </button>
               </> : <>
                 <button type="button" onClick={() => openDialog("submissions")}>
@@ -5851,7 +5851,7 @@ export default function Marketplace() {
                   <ArrowUpRight size={15} />
                 </button>
                 <button type="button" onClick={() => { setDialog("support"); setMenuOpen(false); }}>
-                  Help / Contact admin{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
+                  Help / Contact support{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
                 </button>
               </>}
               <button type="button" onClick={() => openDialog("signout")}>
