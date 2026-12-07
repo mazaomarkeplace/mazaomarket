@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { getWebsiteAccountUsernameCandidates } from "@/lib/website-account-username";
 import { createWebsiteSessionToken, verifyWebsitePassword } from "@/lib/website-session";
 
 export async function POST(request: Request) {
@@ -16,7 +17,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid sign-in details." }, { status: 400 });
   }
 
-  if (!/^MM-\d{4}$/i.test(username) || password.length < 8 || password.length > 256) {
+  const accountUsernames = getWebsiteAccountUsernameCandidates(username);
+  if (!accountUsernames || password.length < 8 || password.length > 256) {
     return NextResponse.json({ error: "Username or password is incorrect." }, { status: 401 });
   }
 
@@ -24,7 +26,7 @@ export async function POST(request: Request) {
     const admin = createSupabaseAdminClient();
     const { data: account, error } = await admin.from("website_accounts")
       .select("id, username, display_name, password_hash, is_active, session_version, nin")
-      .eq("username", username)
+      .in("username", accountUsernames)
       .maybeSingle();
     if (error || !account || !account.is_active || !(await verifyWebsitePassword(password, account.password_hash))) {
       return NextResponse.json({ error: "Username or password is incorrect." }, { status: 401 });

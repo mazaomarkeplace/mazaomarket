@@ -12,7 +12,7 @@ create table if not exists public.profiles (
 create table if not exists public.website_accounts (
   id uuid primary key default gen_random_uuid(),
   display_name text not null,
-  username text not null unique check (username ~ '^MM-[0-9]{4}$'),
+  username text not null unique check (username ~ '^MZ-[0-9]{4}$'),
   email text not null unique,
   phone text,
   nin text,

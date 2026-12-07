@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { sendGmailEmail } from "@/lib/gmail";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { isTanzaniaNinFormat } from "@/lib/tanzania-nin";
+import { generateWebsiteAccountUsername } from "@/lib/website-account-username";
 import { hashWebsitePassword } from "@/lib/website-session";
 
 export async function POST(request: Request) {
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
     }
     const passwordHash = await hashWebsitePassword(password);
     for (let attempt = 0; attempt < 10; attempt += 1) {
-      const username = `MM-${Math.floor(1000 + Math.random() * 9000)}`;
+      const username = generateWebsiteAccountUsername();
       const { data, error } = await admin.from("website_accounts").insert({
         display_name: `${firstName} ${surname}`,
         username,

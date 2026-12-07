@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { sendGmailEmail } from "@/lib/gmail";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getPublicAppUrl } from "@/lib/public-app-url";
+import { getWebsiteAccountUsernameCandidates } from "@/lib/website-account-username";
 import { escapeUsernameLikePattern } from "@/lib/username-lookup";
 
 export async function POST(request: Request) {
@@ -96,12 +97,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: genericMessage }, { status: 202, headers: { "Cache-Control": "no-store" } });
     }
 
-    if (signInSuspended || !/^MM-\d{4}$/.test(normalizedUsername)) {
+    const accountUsernames = getWebsiteAccountUsernameCandidates(normalizedUsername);
+    if (signInSuspended || !accountUsernames) {
       return NextResponse.json({ message: genericMessage }, { status: 202, headers: { "Cache-Control": "no-store" } });
     }
     const { data: account, error: accountError } = await admin.from("website_accounts")
       .select("id, display_name, email")
-      .eq("username", normalizedUsername)
+      .in("username", accountUsernames)
       .eq("email", email)
       .eq("is_active", true)
       .maybeSingle();
