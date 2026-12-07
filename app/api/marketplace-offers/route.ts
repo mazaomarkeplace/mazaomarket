@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { getWebsiteAccountId } from "@/lib/website-session";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { isWeightUnit } from "@/lib/weight-units";
 
 type Body = Record<string, unknown>;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
     const requestIds = [...new Set((threads ?? []).map((thread) => thread.request_id))];
     const accountIds = [...new Set((threads ?? []).flatMap((thread) => [thread.seller_id, thread.buyer_id]))];
     const [{ data: offers, error: offerError }, { data: requests, error: requestError }, { data: accounts, error: accountError }] = await Promise.all([
-      admin.from("marketplace_private_offers").select("id, thread_id, attempt_number, produce_name, listing_type, weight, unit, smallest_package_weight, largest_package_weight, package_weight_unit, color, shape, quality, image_path, product_certificate_path, product_certificate_file_name, product_certificate_content_type, decline_reason, decline_explanation, declined_at, country, region, district, seller_amount, platform_fee_rate, platform_fee_amount, total_price, currency, status, availability_confirmed_at, checkout_deadline, created_at").in("thread_id", threadIds).order("attempt_number"),
+      admin.from("marketplace_private_offers").select("id, thread_id, attempt_number, produce_name, weight, unit, color, shape, quality, image_path, product_certificate_path, product_certificate_file_name, product_certificate_content_type, decline_reason, decline_explanation, declined_at, country, region, district, seller_amount, platform_fee_rate, platform_fee_amount, total_price, currency, status, availability_confirmed_at, checkout_deadline, created_at").in("thread_id", threadIds).order("attempt_number"),
       admin.from("buy_requests").select("id, produce_name, weight, unit, color, shape, quality, offer, currency, location")
         .in("id", requestIds),
       admin.from("website_accounts").select("id, username").in("id", accountIds),
@@ -243,17 +244,12 @@ export async function POST(request: Request) {
       const sellerAmount = numeric(body.sellerAmount);
       const unit = text(body.unit, 20);
       const processing = text(body.shape, 20);
-      const smallest = body.smallestPackageWeight === "" || body.smallestPackageWeight === null || body.smallestPackageWeight === undefined
-        ? null : numeric(body.smallestPackageWeight);
-      const largest = body.largestPackageWeight === "" || body.largestPackageWeight === null || body.largestPackageWeight === undefined
-        ? null : numeric(body.largestPackageWeight);
       const imageData = typeof body.imageData === "string" ? body.imageData : "";
       const imageMatch = /^data:image\/jpeg;base64,([A-Za-z\d+/=]+)$/.exec(imageData);
       if (!Number.isSafeInteger(requestId) || requestId < 1 || (threadId !== null && !uuidPattern.test(threadId))
         || weight === null || sellerAmount === null || !imageMatch || imageMatch[1].length > 7_000_000
-        || !["kg", "tons", "bags"].includes(unit ?? "")
-        || !["Processed", "Unprocessed"].includes(processing ?? "")
-        || ((body.listingType === "batch") && (smallest === null || largest === null))) {
+        || !isWeightUnit(unit)
+        || !["Processed", "Unprocessed"].includes(processing ?? "")) {
         return NextResponse.json({ error: "Enter valid product details and price, and attach a product photo." }, { status: 400 });
       }
       const imageBytes = Buffer.from(imageMatch[1], "base64");
@@ -308,12 +304,12 @@ export async function POST(request: Request) {
         p_request_id: requestId,
         p_thread_id: threadId,
         p_produce_name: text(body.produceName, 120),
-        p_listing_type: text(body.listingType, 20),
+        p_listing_type: "single",
         p_weight: weight,
         p_unit: unit,
-        p_smallest_package_weight: smallest,
-        p_largest_package_weight: largest,
-        p_package_weight_unit: text(body.packageWeightUnit, 20) || null,
+        p_smallest_package_weight: null,
+        p_largest_package_weight: null,
+        p_package_weight_unit: null,
         p_color: text(body.color, 100) || "Not specified",
         p_shape: processing,
         p_quality: text(body.quality, 200) || "Not specified",
@@ -410,29 +406,22 @@ export async function POST(request: Request) {
       const offerId = text(body.offerId, 36);
       if (!uuidPattern.test(offerId)) return NextResponse.json({ error: "Choose a valid private offer." }, { status: 400 });
       const weight = numeric(body.weight);
-      const smallest = body.smallestPackageWeight === "" || body.smallestPackageWeight === null || body.smallestPackageWeight === undefined
-        ? null : numeric(body.smallestPackageWeight);
-      const largest = body.largestPackageWeight === "" || body.largestPackageWeight === null || body.largestPackageWeight === undefined
-        ? null : numeric(body.largestPackageWeight);
       const unit = text(body.unit, 20);
-      const listingType = text(body.listingType, 20);
       const processing = text(body.shape, 20);
-      if (weight === null || !["kg", "tons", "bags"].includes(unit ?? "")
-        || !["single", "batch"].includes(listingType ?? "")
-        || !["Processed", "Unprocessed"].includes(processing ?? "")
-        || (listingType === "batch" && (smallest === null || largest === null))) {
+      if (weight === null || !isWeightUnit(unit)
+        || !["Processed", "Unprocessed"].includes(processing ?? "")) {
         return NextResponse.json({ error: "Enter valid final product details." }, { status: 400 });
       }
       const { error } = await admin.rpc("confirm_marketplace_private_offer", {
         p_seller_id: accountId,
         p_offer_id: offerId,
         p_produce_name: text(body.produceName, 120),
-        p_listing_type: listingType,
+        p_listing_type: "single",
         p_weight: weight,
         p_unit: unit,
-        p_smallest_package_weight: smallest,
-        p_largest_package_weight: largest,
-        p_package_weight_unit: text(body.packageWeightUnit, 20) || null,
+        p_smallest_package_weight: null,
+        p_largest_package_weight: null,
+        p_package_weight_unit: null,
         p_color: text(body.color, 100),
         p_shape: processing,
         p_quality: text(body.quality, 200),

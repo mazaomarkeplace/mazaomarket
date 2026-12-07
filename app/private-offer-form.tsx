@@ -3,9 +3,10 @@
 import { FormEvent, useState } from "react";
 
 import { calculateListingPrice } from "@/lib/listing-pricing";
+import type { WeightUnit } from "@/lib/weight-units";
 
 type Currency = "TZS" | "USD";
-type Unit = "kg" | "tons" | "bags";
+type Unit = WeightUnit;
 type Processing = "Processed" | "Unprocessed";
 
 export type PrivateOfferDetails = {
@@ -20,12 +21,8 @@ export type PrivateOfferDetails = {
 
 export type FinalizedOfferDetails = {
   produceName: string;
-  listingType: "single" | "batch";
   weight: number;
   unit: Unit;
-  smallestPackageWeight: number | null;
-  largestPackageWeight: number | null;
-  packageWeightUnit: string | null;
   color: string;
   shape: Processing;
   quality: string;
@@ -88,19 +85,14 @@ export function FinalizePrivateOfferForm({
   submitting: boolean;
   onSubmit: (details: Record<string, string | number | null>) => void;
 }) {
-  const [listingType, setListingType] = useState(offer.listingType);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     onSubmit({
       action: "confirm_offer",
       produceName: String(values.get("produceName") ?? ""),
-      listingType,
       weight: Number(values.get("weight")),
       unit: String(values.get("unit") ?? ""),
-      smallestPackageWeight: listingType === "batch" ? Number(values.get("smallestPackageWeight")) : null,
-      largestPackageWeight: listingType === "batch" ? Number(values.get("largestPackageWeight")) : null,
-      packageWeightUnit: listingType === "batch" ? String(values.get("packageWeightUnit") ?? "") : null,
       color: String(values.get("color") ?? ""),
       shape: String(values.get("shape") ?? "Unprocessed") as Processing,
       quality: String(values.get("quality") ?? "").trim() || "Not specified",
@@ -112,15 +104,9 @@ export function FinalizePrivateOfferForm({
   return <form className="account-form private-offer-form" onSubmit={submit}>
     <label>Product name<input name="produceName" required maxLength={120} defaultValue={offer.produceName} /></label>
     <div className="form-row">
-      <label>Listing type<select value={listingType} onChange={(event) => setListingType(event.target.value as "single" | "batch")}><option value="single">Single lot</option><option value="batch">Bulk lot</option></select></label>
-      <label>Total quantity<input name="weight" type="number" min="0.001" step="any" required defaultValue={offer.weight} /></label>
-      <label>Unit<select name="unit" defaultValue={offer.unit}><option value="kg">Kilograms</option><option value="tons">Tons</option><option value="bags">Bags</option></select></label>
+      <label>Weight<input name="weight" type="number" min="0.001" step="any" required defaultValue={offer.weight} /></label>
+      <label>Unit<select name="unit" defaultValue={offer.unit}><option value="kg">Kilograms (kg)</option><option value="tons">Tons (t)</option></select></label>
     </div>
-    {listingType === "batch" && <div className="form-row">
-      <label>Smallest package weight (kg)<input name="smallestPackageWeight" type="number" min="0.001" step="any" required defaultValue={offer.smallestPackageWeight ?? ""} /></label>
-      <label>Largest package weight (kg)<input name="largestPackageWeight" type="number" min="0.001" step="any" required defaultValue={offer.largestPackageWeight ?? ""} /></label>
-      <input type="hidden" name="packageWeightUnit" value="kg" />
-    </div>}
     <div className="form-row">
       <label>Variety (optional)<input name="color" maxLength={100} defaultValue={offer.color} /></label>
       <label>Grade (optional)<input name="quality" maxLength={200} defaultValue={offer.quality === "Not specified" ? "" : offer.quality} /></label>
@@ -145,7 +131,6 @@ export default function PrivateOfferForm({
   submitting,
   onSubmit,
 }: PrivateOfferDetails) {
-  const [listingType, setListingType] = useState<"single" | "batch">("single");
   const [currency, setCurrency] = useState<Currency>(defaultCurrency);
   const [sellerAmount, setSellerAmount] = useState("");
   const [preparingPhoto, setPreparingPhoto] = useState(false);
@@ -173,12 +158,8 @@ export default function PrivateOfferForm({
         threadId,
         availabilityConfirmed: values.get("availabilityConfirmed") === "on",
         produceName: String(values.get("produceName") ?? ""),
-        listingType,
         weight: Number(values.get("weight")),
         unit: String(values.get("unit") ?? ""),
-        smallestPackageWeight: listingType === "batch" ? Number(values.get("smallestPackageWeight")) : null,
-        largestPackageWeight: listingType === "batch" ? Number(values.get("largestPackageWeight")) : null,
-        packageWeightUnit: listingType === "batch" ? String(values.get("packageWeightUnit") ?? "") : null,
         color: String(values.get("color") ?? ""),
         shape: String(values.get("shape") ?? ""),
         quality: String(values.get("quality") ?? "").trim() || "Not specified",
@@ -210,15 +191,9 @@ export default function PrivateOfferForm({
     <form className="account-form private-offer-form" onSubmit={submit}>
       <label>Product name<input name="produceName" required maxLength={120} /></label>
       <div className="form-row">
-        <label>Listing type<select value={listingType} onChange={(event) => setListingType(event.target.value as "single" | "batch")}><option value="single">Single lot</option><option value="batch">Bulk lot</option></select></label>
-        <label>Total quantity<input name="weight" type="number" min="0.001" step="any" required /></label>
-        <label>Unit<select name="unit" defaultValue="kg"><option value="kg">Kilograms</option><option value="tons">Tons</option><option value="bags">Bags</option></select></label>
+        <label>Weight<input name="weight" type="number" min="0.001" step="any" required /></label>
+        <label>Unit<select name="unit" defaultValue="kg"><option value="kg">Kilograms (kg)</option><option value="tons">Tons (t)</option></select></label>
       </div>
-      {listingType === "batch" && <div className="form-row">
-        <label>Smallest package weight (kg)<input name="smallestPackageWeight" type="number" min="0.001" step="any" required /></label>
-        <label>Largest package weight (kg)<input name="largestPackageWeight" type="number" min="0.001" step="any" required /></label>
-        <input type="hidden" name="packageWeightUnit" value="kg" />
-      </div>}
       <div className="form-row">
         <label>Variety (optional)<input name="color" maxLength={100} /></label>
         <label>Grade (optional)<input name="quality" maxLength={200} /></label>

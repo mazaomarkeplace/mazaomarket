@@ -7,7 +7,7 @@ import { getWebsiteAccountId } from "@/lib/website-session";
 type DraftKind = "seller" | "buyer";
 
 const allowedFields: Record<DraftKind, Set<string>> = {
-  seller: new Set(["produce", "color", "comment", "listing_type", "weight", "unit", "smallest_package_weight", "largest_package_weight", "package_weight_unit", "price", "currency", "seller", "country", "region", "district", "street", "email", "phone", "image_gallery_paths"]),
+  seller: new Set(["produce", "color", "comment", "weight", "unit", "price", "currency", "seller", "country", "region", "district", "street", "email", "phone", "image_gallery_paths"]),
   buyer: new Set(["produce", "weight", "unit", "color", "shape", "quality", "offer", "currency", "buyer", "location", "email", "phone"]),
 };
 

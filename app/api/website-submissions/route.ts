@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getWebsiteAccountId } from "@/lib/website-session";
 import { calculateListingPrice, type ListingCurrency } from "@/lib/listing-pricing";
+import { isWeightUnit } from "@/lib/weight-units";
 
 function text(values: Record<string, unknown>, key: string, maxLength = 500) {
   const value = typeof values[key] === "string" ? values[key].trim() : "";
@@ -13,12 +14,6 @@ function text(values: Record<string, unknown>, key: string, maxLength = 500) {
 function positiveNumber(values: Record<string, unknown>, key: string) {
   const value = Number(values[key]);
   return Number.isFinite(value) && value > 0 ? value : null;
-}
-
-function weightInKilograms(weight: number, unit: string) {
-  if (unit === "kg") return weight;
-  if (unit === "tons") return weight * 1_000;
-  return null;
 }
 
 function validEmail(value: string | null) {
@@ -52,7 +47,7 @@ async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>
 async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   if (table === "listings") {
     const { data, error } = await admin.from("listings")
-      .select("id, produce_name, color, comment, listing_type, weight, unit, smallest_package_weight, largest_package_weight, package_weight_unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, image_path, image_gallery_paths, marketplace_state")
+      .select("id, produce_name, color, comment, weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, image_path, image_gallery_paths, marketplace_state")
       .eq("website_user_id", accountId)
       .eq("status", "approved")
       .eq("is_active", true)
@@ -297,12 +292,8 @@ export async function POST(request: Request) {
       (typeof values.comment === "string" && (values.comment.length > 100 || /[\r\n]/.test(values.comment)))) {
       return NextResponse.json({ error: "Color must be 60 characters or fewer and the comment must be one line of up to 100 characters." }, { status: 400 });
     }
-    const listingType = text(values, "listing_type", 10) ?? "single";
     const weight = positiveNumber(values, "weight");
     const unit = text(values, "unit", 10);
-    const smallestPackageWeight = listingType === "batch" ? positiveNumber(values, "smallest_package_weight") : null;
-    const largestPackageWeight = listingType === "batch" ? positiveNumber(values, "largest_package_weight") : null;
-    const packageWeightUnit = listingType === "batch" ? text(values, "package_weight_unit", 10) : null;
     const sellerPrice = positiveNumber(values, "price");
     const currency = text(values, "currency", 3);
     const sellerName = text(values, "seller_name", 120);
@@ -312,10 +303,9 @@ export async function POST(request: Request) {
     const street = text(values, "street", 200);
     const email = text(values, "email", 254);
     const phone = text(values, "phone", 40);
-    if (!produceName || !["single", "batch"].includes(listingType) || !weight || !["kg", "tons", "bags"].includes(unit ?? "") || !sellerPrice || !["TZS", "USD"].includes(currency ?? "") || !sellerName || !country || !region || !district || !street || !validEmail(email) || !phone) {
+    if (!produceName || !weight || !isWeightUnit(unit) || !sellerPrice || !["TZS", "USD"].includes(currency ?? "") || !sellerName || !country || !region || !district || !street || !validEmail(email) || !phone) {
       return NextResponse.json({ error: "Check the seller listing details and try again." }, { status: 400 });
     }
-    const totalWeightInKilograms = weightInKilograms(weight, unit ?? "");
     let feeRate = existing?.platform_fee_rate;
     if (feeRate == null) {
       const { data: settings, error } = await admin.from("marketplace_settings")
@@ -328,15 +318,6 @@ export async function POST(request: Request) {
       feeRate = Number(settings.listing_fee_rate);
     }
     const pricing = calculateListingPrice(sellerPrice, currency as ListingCurrency, feeRate);
-    if (listingType === "batch" && (
-      !smallestPackageWeight ||
-      !largestPackageWeight ||
-      packageWeightUnit !== "kg" ||
-      smallestPackageWeight > largestPackageWeight ||
-      (totalWeightInKilograms !== null && largestPackageWeight > totalWeightInKilograms)
-    )) {
-      return NextResponse.json({ error: "Check the package weights. The smallest must not exceed the largest, and the largest must fit within the total lot quantity." }, { status: 400 });
-    }
     const requestedGalleryPaths = values.image_gallery_paths;
     const retainedGalleryPaths = Array.isArray(requestedGalleryPaths)
       ? requestedGalleryPaths
@@ -423,9 +404,9 @@ export async function POST(request: Request) {
       galleryPaths.push(galleryPath);
     }
     rowValues = {
-      ...common, produce_name: produceName, color, comment, listing_type: listingType, weight, unit,
-      smallest_package_weight: smallestPackageWeight, largest_package_weight: largestPackageWeight,
-      package_weight_unit: packageWeightUnit, seller_price: pricing.sellerPrice,
+      ...common, produce_name: produceName, color, comment, listing_type: "single", weight, unit,
+      smallest_package_weight: null, largest_package_weight: null,
+      package_weight_unit: null, seller_price: pricing.sellerPrice,
       platform_fee_rate: pricing.platformFeeRate, platform_fee_amount: pricing.platformFeeAmount,
       price: pricing.marketPrice, currency, seller_name: sellerName,
       country, region, district, street, email, phone, image_path: imagePath, image_gallery_paths: galleryPaths,
@@ -445,7 +426,7 @@ export async function POST(request: Request) {
     const optionalGrade = typeof values.quality === "string" ? values.quality.trim() : "";
     const shape = text(values, "shape", 20) ?? "Unprocessed";
     const quality = optionalGrade || "Not specified";
-    if (!produceName || !weight || !["kg", "tons", "bags"].includes(unit ?? "") ||
+    if (!produceName || !weight || !isWeightUnit(unit) ||
       !["Processed", "Unprocessed"].includes(shape) ||
       optionalVariety.length > 100 || optionalGrade.length > 200 ||
       !offer || !["TZS", "USD"].includes(currency ?? "") || !buyerName || !location || !validEmail(email) || !phone) {

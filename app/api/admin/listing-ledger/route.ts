@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     const rows = [];
     for (let from = 0; ; from += PAGE_SIZE) {
       const { data, error } = await admin.from("listings")
-        .select("id, seller_name, produce_name, seller_price, platform_fee_rate, platform_fee_amount, price, currency, status, listing_type, created_at")
+        .select("id, seller_name, produce_name, seller_price, platform_fee_rate, platform_fee_amount, price, currency, status, created_at")
         .order("created_at", { ascending: false })
         .range(from, from + PAGE_SIZE - 1);
       if (error) throw error;

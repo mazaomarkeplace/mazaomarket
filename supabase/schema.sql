@@ -86,7 +86,7 @@ create table if not exists public.listings (
   produce_name text not null,
   listing_type text not null default 'single',
   weight numeric not null,
-  unit text not null check (unit in ('kg', 'tons', 'bags')),
+  unit text not null check (unit in ('kg', 'tons')),
   smallest_package_weight numeric,
   largest_package_weight numeric,
   package_weight_unit text,
@@ -119,7 +119,7 @@ alter table public.listings
 update public.listings set seller_price = price where seller_price is null;
 alter table public.listings alter column seller_price set not null;
 alter table public.listings drop constraint if exists listings_listing_type_check;
-alter table public.listings add constraint listings_listing_type_check check (listing_type in ('single', 'batch'));
+alter table public.listings add constraint listings_listing_type_check check (listing_type = 'single');
 alter table public.listings drop constraint if exists listings_price_breakdown_check;
 alter table public.listings add constraint listings_price_breakdown_check check (
   seller_price > 0 and platform_fee_rate between 0 and 1 and platform_fee_amount >= 0
@@ -129,15 +129,10 @@ alter table public.listings drop constraint if exists listings_package_weight_un
 alter table public.listings add constraint listings_package_weight_unit_check check (package_weight_unit is null or package_weight_unit in ('kg'));
 alter table public.listings drop constraint if exists listings_batch_weights_check;
 alter table public.listings add constraint listings_batch_weights_check check (
-  (listing_type = 'single' and smallest_package_weight is null and largest_package_weight is null and package_weight_unit is null)
-  or
-  (listing_type = 'batch'
-    and smallest_package_weight is not null
-    and largest_package_weight is not null
-    and smallest_package_weight > 0
-    and largest_package_weight >= smallest_package_weight
-    and package_weight_unit is not null
-    and (unit = 'bags' or largest_package_weight <= weight * case unit when 'tons' then 1000 else 1 end))
+  listing_type = 'single'
+  and smallest_package_weight is null
+  and largest_package_weight is null
+  and package_weight_unit is null
 );
 
 create table if not exists public.buy_requests (
@@ -146,7 +141,7 @@ create table if not exists public.buy_requests (
   website_user_id uuid references public.website_accounts (id) on delete cascade,
   produce_name text not null,
   weight text not null,
-  unit text not null check (unit in ('kg', 'tons', 'bags')),
+  unit text not null check (unit in ('kg', 'tons')),
   color text not null,
   shape text not null check (shape in ('Processed', 'Unprocessed')),
   quality text not null,

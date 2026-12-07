@@ -7,6 +7,7 @@ import Image from "next/image";
 import PrivateOfferForm from "./private-offer-form";
 import { fetchWithWebsiteSession } from "@/lib/client-website-session";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
+import { formatWeightUnit } from "@/lib/weight-units";
 
 function CommerceDialogScrollIndicator() {
   const indicatorRef = useRef<HTMLDivElement>(null);
@@ -200,7 +201,6 @@ type CartListing = {
   produce_name: string;
   color: string | null;
   comment: string | null;
-  listing_type: string;
   weight: number;
   unit: string;
   price: number | string;
@@ -277,12 +277,8 @@ type PrivateOffer = {
   id: string;
   attempt_number: number;
   produce_name: string;
-  listing_type: string;
   weight: number;
   unit: string;
-  smallest_package_weight: number | null;
-  largest_package_weight: number | null;
-  package_weight_unit: string | null;
   color: string;
   shape: string;
   quality: string;
@@ -897,7 +893,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </form>}
     {(order.items ?? []).map((item) => <div className="commerce-order-item" key={item.id}>
       <div>
-        <strong>{item.produce_name} · {item.weight} {item.unit}</strong>
+        <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
         <small>{orderItemStatusLabel(item)} · Total {amount(item.total_price, item.currency)}</small>
         {item.status === "payout_due" &&         <small className="commerce-payout-note">Your order is complete. Mazaomarket is arranging the seller’s payment. No action is needed from you.</small>}
       </div>
@@ -909,7 +905,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       return <div className="commerce-delivery-details" key={shipmentGroupKey}>
         <strong>Shipment · {items.length} {items.length === 1 ? "item" : "items"}</strong>
         <span>Carrier: {items[0].shipping_carrier} · Tracking number: {items[0].tracking_number}</span>
-        <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {item.unit} — {orderItemStatusLabel(item)}</li>)}</ul>
+        <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)} — {orderItemStatusLabel(item)}</li>)}</ul>
         {deliveredItem && <div className="commerce-item-actions">
           <button className="button button-dark" type="button" disabled={busy === `receipt-${deliveredItem.id}`} onClick={() => void perform(`receipt-${deliveredItem.id}`, "confirm_receipt", { itemId: deliveredItem.id })}>{busy === `receipt-${deliveredItem.id}` ? "Confirming receipt…" : "Confirm that you received this shipment"}</button>
         </div>}
@@ -917,7 +913,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           <label className="field-label">Item to report
             <select className="text-input" value={selectedDisputeItem?.id ?? ""} onChange={(event) => setDisputeItems((current) => ({ ...current, [shipmentGroupKey]: event.target.value }))}>
               <option value="" disabled>Select an item</option>
-              {disputeCandidates.map((item) => <option value={item.id} key={item.id}>{item.produce_name} · {item.weight} {item.unit}</option>)}
+              {disputeCandidates.map((item) => <option value={item.id} key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</option>)}
             </select>
           </label>
           <label className="field-label">Report a delivery issue<textarea className="review-message" minLength={10} maxLength={500} value={disputeReasons[shipmentGroupKey] ?? ""} onChange={(event) => setDisputeReasons((current) => ({ ...current, [shipmentGroupKey]: event.target.value }))} /></label>
@@ -933,7 +929,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
   };
   const renderSellerItem = (item: OrderItem, history = false) => <details className="commerce-seller-order-item" key={item.id}>
     <summary className="commerce-order-summary">
-      <span><strong>{item.produce_name} · {item.weight} {item.unit}</strong><small>Order {item.order?.control_number}</small></span>
+      <span><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong><small>Order {item.order?.control_number}</small></span>
       <span className="commerce-order-summary-status">{history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</span>
       <strong className="commerce-order-summary-total">{amount(item.seller_amount, item.currency)}</strong>
       <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
@@ -945,7 +941,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       }
     }}>{busy === `hide-seller-history-${item.id}` ? "Removing…" : "Delete from history"}</button>}
     <div className="commerce-order-item">
-    <div><strong>{item.produce_name} · {item.weight} {item.unit}</strong>
+    <div><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
       <small>Order {item.order?.control_number} · {history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</small>
       <small>You receive {amount(item.seller_amount, item.currency)} before any separately managed payout</small>
       {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout to your registered bank account. This status will update once payment is sent, and the receipt will appear here.</small>}
@@ -1053,7 +1049,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
                     <button className="commerce-cart-item-toggle" type="button" aria-expanded={expanded} onClick={() => setExpandedCartItemId(expanded ? null : item.id)}>
                       <span className="commerce-cart-item-info">
                         <strong>{item.listing?.produce_name ?? "Listing no longer available"}<ChevronDown size={13} aria-hidden="true" /></strong>
-                        <span>{item.listing ? `${item.listing.listing_type === "batch" ? "Batch · " : ""}${item.listing.weight} ${item.listing.unit} · ${amount(item.listing.price, item.listing.currency)}` : "This listing is no longer available."}</span>
+                        <span>{item.listing ? `${item.listing.weight} ${formatWeightUnit(item.listing.unit)} · ${amount(item.listing.price, item.listing.currency)}` : "This listing is no longer available."}</span>
                       </span>
                     </button>
                     <span className={`commerce-cart-item-status${marketListed ? " is-available" : ""}`}>{itemStatus}</span>
@@ -1065,7 +1061,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
                       <strong>{item.listing.produce_name}{item.listing.color ? ` · ${item.listing.color}` : ""}</strong>
                       {item.listing.verified_seller && <span className="commerce-cart-verified-seller">Verified seller</span>}
                       <span>Seller: {item.listing.seller_name}</span>
-                      <span>{item.listing.listing_type === "batch" ? "Batch · " : ""}{item.listing.weight} {item.listing.unit}</span>
+                      <span>{item.listing.weight} {formatWeightUnit(item.listing.unit)}</span>
                       {item.listing.comment && <span>{item.listing.comment}</span>}
                       <span>{amount(item.listing.price, item.listing.currency)}</span>
                       <span>{[item.listing.street, item.listing.district, item.listing.region, item.listing.country].filter(Boolean).join(", ") || "Location not provided"}</span>
@@ -1166,7 +1162,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
               <div>
                 <strong>Order {firstItem.order?.control_number}</strong>
                 <small>Enter one carrier and tracking number for these {group.length} {group.length === 1 ? "item" : "items"} going to the same delivery address.</small>
-                {group.map((item) => <span key={item.id}>{item.produce_name} · {item.weight} {item.unit}</span>)}
+                {group.map((item) => <span key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</span>)}
               </div>
               <div className="commerce-item-actions">
                 <label className="field-label">Carrier<input className="text-input" value={shipment?.carrier ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [firstItem.id]: { carrier: event.target.value, tracking: current[firstItem.id]?.tracking ?? "" } }))} /></label>
@@ -1197,7 +1193,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
             return <div className="commerce-delivery-details commerce-seller-payout-group" key={payoutGroupKey}>
               <strong>Order {firstItem.order?.control_number} · {items.length} {items.length === 1 ? "item" : "items"}</strong>
               {firstItem.shipping_carrier && firstItem.tracking_number && <span>Shipment: {firstItem.shipping_carrier} · Tracking {firstItem.tracking_number}</span>}
-              <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {item.unit}: {amount(item.seller_amount, item.currency)}</li>)}</ul>
+              <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}: {amount(item.seller_amount, item.currency)}</li>)}</ul>
               <strong>Total payout: {amount(sellerAmount, firstItem.currency)}</strong>
               {firstItem.payout_bank_name && firstItem.payout_bank_account_number && firstItem.payout_bank_account_holder_name ? <>
                 <span>Bank Name: {firstItem.payout_bank_name}</span>
@@ -1230,11 +1226,11 @@ export default function CommercePanel({ onNotice, onCounters }: {
           {selectedPrivateThread.request
             ? <div className="private-offer-comparison">
                 {selectedPrivateThread.side === "buyer"
-                  ? <div className="private-offer-compare-column"><span className="private-offer-compare-title">Your original request</span><strong>{selectedPrivateThread.request.produce_name}</strong><span>{selectedPrivateThread.request.weight} {selectedPrivateThread.request.unit}</span><span>{produceDetails(selectedPrivateThread.request.color, selectedPrivateThread.request.quality)}</span><span>Location: {selectedPrivateThread.request.location}</span><strong className="private-offer-request-price">Your requested offer: {amount(selectedPrivateThread.request.offer, selectedPrivateThread.request.currency)}</strong></div>
-                  : <div className="private-offer-compare-column"><span className="private-offer-compare-title">Your offer</span><strong>{offer.produce_name}</strong><span>{offer.weight} {offer.unit}</span><span>{produceDetails(offer.color, offer.quality)}</span><span>Location: {offer.district}, {offer.region}, {offer.country}</span><strong className="private-offer-total-price">Seller’s offer — buyer should pay a total of: {amount(offer.total_price, offer.currency)}</strong></div>}
+                  ? <div className="private-offer-compare-column"><span className="private-offer-compare-title">Your original request</span><strong>{selectedPrivateThread.request.produce_name}</strong><span>{selectedPrivateThread.request.weight} {formatWeightUnit(selectedPrivateThread.request.unit)}</span><span>{produceDetails(selectedPrivateThread.request.color, selectedPrivateThread.request.quality)}</span><span>Location: {selectedPrivateThread.request.location}</span><strong className="private-offer-request-price">Your requested offer: {amount(selectedPrivateThread.request.offer, selectedPrivateThread.request.currency)}</strong></div>
+                  : <div className="private-offer-compare-column"><span className="private-offer-compare-title">Your offer</span><strong>{offer.produce_name}</strong><span>{offer.weight} {formatWeightUnit(offer.unit)}</span><span>{produceDetails(offer.color, offer.quality)}</span><span>Location: {offer.district}, {offer.region}, {offer.country}</span><strong className="private-offer-total-price">Seller’s offer — buyer should pay a total of: {amount(offer.total_price, offer.currency)}</strong></div>}
                 {selectedPrivateThread.side === "buyer"
-                  ? <div className="private-offer-compare-column"><span className="private-offer-compare-title">Seller’s offer</span><strong>{offer.produce_name}</strong><span>{offer.weight} {offer.unit}</span><span>{produceDetails(offer.color, offer.quality)}</span><span>Location: {offer.district}, {offer.region}, {offer.country}</span><strong className="private-offer-total-price">Seller’s offer — buyer should pay a total of: {amount(offer.total_price, offer.currency)}</strong></div>
-                  : <div className="private-offer-compare-column"><span className="private-offer-compare-title">Buyer’s original request</span><strong>{selectedPrivateThread.request.produce_name}</strong><span>{selectedPrivateThread.request.weight} {selectedPrivateThread.request.unit}</span><span>{produceDetails(selectedPrivateThread.request.color, selectedPrivateThread.request.quality)}</span><span>Location: {selectedPrivateThread.request.location}</span><strong className="private-offer-request-price">Buyer’s requested offer: {amount(selectedPrivateThread.request.offer, selectedPrivateThread.request.currency)}</strong></div>}
+                  ? <div className="private-offer-compare-column"><span className="private-offer-compare-title">Seller’s offer</span><strong>{offer.produce_name}</strong><span>{offer.weight} {formatWeightUnit(offer.unit)}</span><span>{produceDetails(offer.color, offer.quality)}</span><span>Location: {offer.district}, {offer.region}, {offer.country}</span><strong className="private-offer-total-price">Seller’s offer — buyer should pay a total of: {amount(offer.total_price, offer.currency)}</strong></div>
+                  : <div className="private-offer-compare-column"><span className="private-offer-compare-title">Buyer’s original request</span><strong>{selectedPrivateThread.request.produce_name}</strong><span>{selectedPrivateThread.request.weight} {formatWeightUnit(selectedPrivateThread.request.unit)}</span><span>{produceDetails(selectedPrivateThread.request.color, selectedPrivateThread.request.quality)}</span><span>Location: {selectedPrivateThread.request.location}</span><strong className="private-offer-request-price">Buyer’s requested offer: {amount(selectedPrivateThread.request.offer, selectedPrivateThread.request.currency)}</strong></div>}
                 {selectedPrivateThread.request.currency === offer.currency && <p className="private-offer-difference">{offerDifference(selectedPrivateThread.request.offer, offer.total_price, offer.currency, selectedPrivateThread.side)}</p>}
               </div>
             : <p>Seller’s offer — buyer should pay a total of: <strong>{amount(offer.total_price, offer.currency)}</strong>{offer.seller_amount !== undefined && offer.platform_fee_amount !== undefined ? ` · Seller price ${amount(offer.seller_amount, offer.currency)} + Mazaomarket fee ${amount(offer.platform_fee_amount, offer.currency)}` : ""}</p>}
@@ -1284,7 +1280,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
         <h2 id="accept-offer-title">Accept this offer to buy?</h2>
         {acceptRequestOffer !== null && <p><strong>Your requested offer:</strong> {amount(acceptRequestOffer, acceptRequestCurrency)}</p>}
         <p><strong>Seller’s offer — buyer should pay a total of:</strong> {amount(acceptOffer.total_price, acceptOffer.currency)}</p>
-        {acceptRequestDetails && <div className="commerce-note"><strong>Compared product details</strong><br />Your request: {acceptRequestDetails.produce_name}, {acceptRequestDetails.weight} {acceptRequestDetails.unit}, {produceDetails(acceptRequestDetails.color, acceptRequestDetails.quality)}, {acceptRequestDetails.location}<br />Seller offer: {acceptOffer.produce_name}, {acceptOffer.weight} {acceptOffer.unit}, {produceDetails(acceptOffer.color, acceptOffer.quality)}, {acceptOffer.district}, {acceptOffer.region}, {acceptOffer.country}</div>}
+        {acceptRequestDetails && <div className="commerce-note"><strong>Compared product details</strong><br />Your request: {acceptRequestDetails.produce_name}, {acceptRequestDetails.weight} {formatWeightUnit(acceptRequestDetails.unit)}, {produceDetails(acceptRequestDetails.color, acceptRequestDetails.quality)}, {acceptRequestDetails.location}<br />Seller offer: {acceptOffer.produce_name}, {acceptOffer.weight} {formatWeightUnit(acceptOffer.unit)}, {produceDetails(acceptOffer.color, acceptOffer.quality)}, {acceptOffer.district}, {acceptOffer.region}, {acceptOffer.country}</div>}
         {acceptOffer.signed_certificate_url
           ? <p><strong>Produce quality certificate:</strong> Available to view privately.</p>
           : <p className="commerce-warning"><strong>No produce quality certificate uploaded. Accept this offer at your own risk.</strong></p>}

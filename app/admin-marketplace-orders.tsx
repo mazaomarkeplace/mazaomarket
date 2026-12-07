@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
+import { formatWeightUnit } from "@/lib/weight-units";
 import type { StaffPermission } from "@/lib/staff-permissions";
 import StaffTaskClaim from "./staff-task-claim";
 import type { StaffTaskType } from "@/lib/staff-task-claims";
@@ -344,7 +345,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                 <strong>Shipment · {items.length} {items.length === 1 ? "item" : "items"}</strong>
                 <span>Carrier: {firstItem.shipping_carrier} · Tracking: {firstItem.tracking_number}</span>
                 <small>Confirming delivery will update every item below that shares this shipment tracking.</small>
-                <ul>{items.map((shipmentItem) => <li key={shipmentItem.id}>{shipmentItem.produce_name} · {shipmentItem.weight} {shipmentItem.unit}</li>)}</ul>
+                <ul>{items.map((shipmentItem) => <li key={shipmentItem.id}>{shipmentItem.produce_name} · {shipmentItem.weight} {formatWeightUnit(shipmentItem.unit)}</li>)}</ul>
                 {canConfirmDelivery && claimTask("marketplace_delivery", firstItem.id, (canAct) => <button className="button button-outline" type="button" disabled={!canAct || busy === `delivered-${firstItem.id}`} onClick={() => {
                   if (window.confirm(`Confirm that the carrier's tracking shows this shipment of ${items.length} ${items.length === 1 ? "item" : "items"} as delivered?`)) {
                     void act(`delivered-${firstItem.id}`, { action: "mark_delivered", itemId: firstItem.id });
@@ -377,7 +378,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                 <span>Order {order.control_number}{firstItem.shipping_carrier && firstItem.tracking_number
                   ? ` · ${firstItem.shipping_carrier} tracking ${firstItem.tracking_number}`
                   : " · No shared shipment tracking"}</span>
-                <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {item.unit}: {money(item.seller_amount, item.currency)}</li>)}</ul>
+                <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}: {money(item.seller_amount, item.currency)}</li>)}</ul>
                 <strong>Total seller payout: {money(sellerAmount, firstItem.currency)}</strong>
                 <div className="admin-payout-bank-details">
                   <strong>Bank details for this payout</strong>
@@ -420,7 +421,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                 <strong>Completed seller payout · {items.length} {items.length === 1 ? "item" : "items"}</strong>
                 <span>Order {order.control_number}{!isStaff && firstItem.seller_email ? ` · ${firstItem.seller_email}` : ""}</span>
                 {firstItem.shipping_carrier && firstItem.tracking_number && <span>Shipment: {firstItem.shipping_carrier} · Tracking {firstItem.tracking_number}</span>}
-                <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {item.unit}: {money(item.seller_amount, item.currency)}</li>)}</ul>
+                <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}: {money(item.seller_amount, item.currency)}</li>)}</ul>
                 <strong>Total seller payout: {money(sellerAmount, firstItem.currency)}</strong>
                 <div className="admin-payout-bank-details">
                   <strong>Bank account used for this payout</strong>
@@ -438,7 +439,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
           </div>;
         })()}
         {order.items.map((item) => <div className="admin-commerce-item" key={item.id}>
-          <div><strong>{item.produce_name} · {item.weight} {item.unit}</strong>
+          <div><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
             <small>Status: {item.status.replaceAll("_", " ")}{(canProcessOrders || !isStaff) ? ` · Buyer total ${money(item.total_price, item.currency)}` : ""}</small>
             {(canProcessOrders || !isStaff) && <small>Seller amount {money(item.seller_amount, item.currency)} · Market fee {money(item.platform_fee_amount, item.currency)}</small>}
             {!isStaff && item.seller_email && <small>Seller contact: {item.seller_email}</small>}

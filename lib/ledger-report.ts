@@ -11,7 +11,6 @@ export type LedgerReportEntry = {
   price: string;
   currency: "TZS" | "USD";
   status: "pending" | "approved" | "rejected";
-  listing_type: "single" | "batch";
   created_at: string;
 };
 
@@ -116,12 +115,11 @@ function formatMoney(amount: number, currency: LedgerReportTotals["currency"]) {
 
 export function downloadLedgerExcel(entries: LedgerReportEntry[], totals: LedgerReportTotals[]) {
   const ledgerRows: SpreadsheetCell[][] = [
-    ["Submitted", "Seller", "Product", "Listing type", "Status", "Seller price", "Fee rate (%)", "Fee amount", "Market price", "Currency", "Listing ID"],
+    ["Submitted", "Seller", "Product", "Status", "Seller price", "Fee rate (%)", "Fee amount", "Market price", "Currency", "Listing ID"],
     ...entries.map((entry) => [
       new Date(entry.created_at).toLocaleString(),
       entry.seller_name,
       entry.produce_name,
-      entry.listing_type === "batch" ? "Batch" : "Single piece",
       entry.status,
       Number(entry.seller_price),
       entry.platform_fee_rate * 100,
@@ -214,7 +212,7 @@ export function downloadLedgerPdf(entries: LedgerReportEntry[], totals: LedgerRe
     const values = [
       new Date(entry.created_at).toLocaleString(),
       entry.seller_name,
-      `${entry.produce_name} (${entry.listing_type === "batch" ? "Batch" : "Single"})`,
+      entry.produce_name,
       entry.status,
       formatMoney(Number(entry.seller_price), entry.currency),
       `${formatMoney(Number(entry.platform_fee_amount), entry.currency)} (${(entry.platform_fee_rate * 100).toFixed(0)}%)`,
