@@ -6023,10 +6023,10 @@ export default function Marketplace() {
             {!registrationAccountType
               ? <div className="account-type-options">
                 <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("individual")}>
-                  <strong>Individual Account</strong><span>Register as an individual.</span><ArrowUpRight size={17} aria-hidden="true" />
+                  <strong>Individual Account</strong><span>For personal use.</span><ArrowUpRight size={14} aria-hidden="true" />
                 </button>
                 <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("company")}>
-                  <strong>Company Account</strong><span>Register a business and its representative.</span><ArrowUpRight size={17} aria-hidden="true" />
+                  <strong>Company Account</strong><span>For a business.</span><ArrowUpRight size={14} aria-hidden="true" />
                 </button>
               </div>
               : <>
