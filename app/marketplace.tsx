@@ -5966,7 +5966,7 @@ export default function Marketplace() {
           ? <p className="dialog-copy">Account creation is suspended for now. Please try again later.</p>
           : <>
             <p className="dialog-copy">Create your account to buy, sell, or both.</p>
-            <form className="form-stack form-scroll" onSubmit={createAccount}>
+            <form className="form-stack form-scroll create-account-form" onSubmit={createAccount}>
               <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Surname" name="surname" required autoComplete="family-name" /></div>
               <Field label="Email address" name="email" type="email" required autoComplete="email" />
               <Field label="Phone number" name="phone" type="tel" required autoComplete="tel" />
