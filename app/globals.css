@@ -604,7 +604,7 @@ button.admin-account-status.is-license-unavailable { border: 0; font: inherit; c
 .site-header { position: relative; z-index: 5; height: 76px; padding: 0 clamp(18px, 3vw, 48px); display: flex; align-items: center; justify-content: space-between; gap: 32px; background: #fcfcf9; border-bottom: 1px solid var(--line); }
 .header-left, .header-actions, .wordmark { display: flex; align-items: center; }
 .header-left { gap: 20px; flex-shrink: 0; }
-.menu-wrap { position: relative; }
+.menu-wrap { position: relative; flex: 0 0 auto; }
 .icon-button, .round-control, .photo-action, .buyer-card-bottom button, .dialog-close, .dismiss-username { display: inline-grid; place-items: center; border: 1px solid var(--line); background: transparent; cursor: pointer; }
 .icon-button { width: 38px; height: 38px; border-radius: 50%; transition: background .2s, border-color .2s; }
 .site-header .menu-trigger > svg { transform: scale(.75); }
