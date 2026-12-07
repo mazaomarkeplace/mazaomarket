@@ -5636,7 +5636,7 @@ export default function Marketplace() {
             const busy = busyAccountId === account.id;
             return <details className="admin-account-disclosure" key={account.id}>
               <summary className="admin-account-summary">
-                <span className="admin-account-summary-identity"><strong>{account.display_name}</strong><small>{account.username}{role === "admin" ? ` · ${account.email ?? ""}` : ""}</small></span>
+                <span className="admin-account-summary-identity"><strong>{account.display_name}</strong><small>{account.username}</small></span>
                 <span className="admin-account-summary-statuses">
                   <span className={`admin-account-status ${account.is_active ? "is-active" : "is-inactive"}`}>{account.is_active ? "Active" : "Deactivated"}</span>
                   <span className={`admin-account-status ${account.subscription ? "is-subscribed" : "is-not-subscribed"}`}>{account.subscription ? "Subscribed" : "Not subscribed"}</span>
@@ -5647,8 +5647,9 @@ export default function Marketplace() {
               </summary>
               <StaffTaskClaim type="website_account" taskId={account.id} enabled={role === "staff"} onNotice={setNotice}>{({ canAct }) => <article className="admin-account-row">
               {role === "admin" && <div className="admin-account-contact-details">
-                <small>{account.phone || "No phone number"}</small>
-                <small>NIDA NIN: {account.nin || "Not recorded"}</small>
+                <small><strong>Phone:</strong> {account.phone || "No phone number"}</small>
+                <small><strong>Email:</strong> {account.email || "Not recorded"}</small>
+                <small><strong>NIDA NIN:</strong> {account.nin || "Not recorded"}</small>
               </div>}
               <div className="admin-account-counts">
                 <span><strong>{totalPosts}</strong> total posted</span>
