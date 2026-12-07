@@ -167,7 +167,6 @@ function ProduceSearchInput({
   placeholder,
   label,
   className = "",
-  shortcut = false,
 }: {
   id: string;
   options: string[];
@@ -176,7 +175,6 @@ function ProduceSearchInput({
   placeholder: string;
   label: string;
   className?: string;
-  shortcut?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(true);
@@ -263,7 +261,6 @@ function ProduceSearchInput({
         }
       }}
     ><ChevronDown size={16} aria-hidden="true" /></button>
-    {shortcut && <kbd>/</kbd>}
     {open && <div className="produce-search-options" id={listId} role="listbox" aria-label="Available produce">
       {filteredOptions.length
         ? filteredOptions.map((produce, index) => <button
@@ -5846,7 +5843,6 @@ export default function Marketplace() {
           </div>
         </>}
       </div><div className="site-header-brand-track"><a className="wordmark" href="#top" aria-label="Mazaomarket home" style={getPublicHeaderBrandPositionStyle(welcomeHeroSettings)}><Wheat size={30} aria-hidden="true" /><span>mazao<span className="wordmark-market">market</span></span></a></div></div>
-      <ProduceSearchInput id="desktop-produce-search" options={produceSearchOptions} value={query} onChange={setQuery} placeholder="Search products and places" label="Search products and locations" shortcut />
       {user && <div className="header-actions"><div className="user-chip" title={displayName}><span className="user-avatar">{displayName.slice(0, 2).toUpperCase()}</span><span className="user-chip-identity" data-no-translate>{displayName}</span></div></div>}
     </header>
 
@@ -5891,8 +5887,10 @@ export default function Marketplace() {
             )}
           </div>
         </div>
-        <div className="market-intro-tools"><ProduceSearchInput id="mobile-produce-search" options={produceSearchOptions} value={query} onChange={setQuery} placeholder="Search products here" label="Search products and locations" className="mobile-market-search" /></div>
       </section>
+      <div className="market-search-row">
+        <ProduceSearchInput id="marketplace-search" options={produceSearchOptions} value={query} onChange={setQuery} placeholder="Search products here" label="Search products and locations" className="marketplace-search" />
+      </div>
 
       {!marketHoursLoaded ? <section className="market-closed-notice"><span>MARKET STATUS</span><h2>Checking market hours</h2><p>Listings will appear once the current market schedule is verified.</p></section>
         : marketIsOpen ? <>
