@@ -1219,6 +1219,9 @@ h1, h2, h3, p { margin-top: 0; }
 .password-visibility:hover { color: #314a35; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field-row-weight { grid-template-columns: 1.4fr .8fr; }
+.seller-stock-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+.seller-measurement-row { grid-template-columns: minmax(0, 1fr) minmax(76px, .7fr); }
+.seller-pricing-row { grid-template-columns: minmax(0, 1fr) minmax(62px, .55fr) minmax(72px, .65fr); }
 .select-wrap { position: relative; }
 .select-wrap select { appearance: none; padding-right: 30px; }
 .select-wrap svg { position: absolute; top: 12px; right: 10px; color: #879187; pointer-events: none; }
@@ -1701,6 +1704,9 @@ h1, h2, h3, p { margin-top: 0; }
   .commerce-tabs { gap: 4px; padding: 4px; }
   .commerce-tab { font-size: 9px; }
   .dialog-panel .field-row { grid-template-columns: 1fr; }
+  .dialog-panel .seller-stock-row { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+  .dialog-panel .seller-measurement-row { grid-template-columns: minmax(0, 1fr) minmax(76px, .7fr); }
+  .dialog-panel .seller-pricing-row { grid-template-columns: minmax(0, 1fr) minmax(62px, .55fr) minmax(72px, .65fr); }
 }
 
 @media (min-width: 651px) and (max-height: 1000px) {

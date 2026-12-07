@@ -26,7 +26,7 @@ import { getSupabaseBrowserClient, isSupabaseConfigured, SUPABASE_PASSWORD_RECOV
 import { clearWebsiteSessionToken, fetchWithWebsiteSession, getWebsiteSessionToken, setWebsiteSessionToken } from "@/lib/client-website-session";
 import { applyVisibleTranslations, type Language, type TranslationPair } from "@/lib/translations";
 import { calculateListingPrice } from "@/lib/listing-pricing";
-import { formatWeightUnit, isWeightUnit, type WeightUnit } from "@/lib/weight-units";
+import { convertWeight, convertWeightUnitPrice, formatWeightUnit, isWeightUnit, type WeightUnit } from "@/lib/weight-units";
 import { MARKET_TIME_ZONE, type MarketHoursSchedule } from "@/lib/market-hours";
 import { isTanzaniaNinFormat } from "@/lib/tanzania-nin";
 import { normalizeWebsiteAccountUsername } from "@/lib/website-account-username";
@@ -1221,6 +1221,7 @@ export default function Marketplace() {
   const marketplaceSearchRequest = useRef(0);
   const lastMarketplaceSearch = useRef("");
   const [notice, setNotice] = useState("");
+  const [sellerStockUnit, setSellerStockUnit] = useState<WeightUnit>("kg");
   const [sellerImagePreview, setSellerImagePreview] = useState<string | null>(null);
   const [sellerGalleryPaths, setSellerGalleryPaths] = useState<string[]>([]);
   const [sellerGalleryUrls, setSellerGalleryUrls] = useState<string[]>([]);
@@ -1389,9 +1390,6 @@ export default function Marketplace() {
   const currencyOptions: [string, string][] = currencySettingsLoaded && usdEnabled
     ? [["TZS", "TZS"], ["USD", "USD"]]
     : [["TZS", "TSh"]];
-  const sellerFeePercent = editingSubmission?.kind === "seller" && editingSubmission.item.platform_fee_rate != null
-    ? editingSubmission.item.platform_fee_rate * 100
-    : listingFeePercent;
   const marketHoursChanged = marketHoursDraft.openTime !== marketHours.openTime ||
     marketHoursDraft.closeTime !== marketHours.closeTime ||
     marketHoursDraft.openDays.length !== marketHours.openDays.length ||
@@ -2564,6 +2562,10 @@ export default function Marketplace() {
       }
     }
     setSellerImagePreview(null);
+    if (type === "sell") {
+      const draftUnit = drafts.seller?.payload.unit;
+      setSellerStockUnit(isWeightUnit(draftUnit) ? draftUnit : "kg");
+    }
     setSellerGalleryPaths(type === "sell" ? drafts.seller?.image_gallery_paths ?? [] : []);
     setSellerGalleryUrls(type === "sell" ? drafts.seller?.image_gallery_urls ?? [] : []);
     setSellerGalleryPreviewUrls([]);
@@ -4137,6 +4139,10 @@ export default function Marketplace() {
       }
       setSellerImagePreview(null);
       setSellerGalleryPreviewUrls([]);
+      if (kind === "seller") {
+        const stockUnit = (currentItem as Seller).unit;
+        setSellerStockUnit(isWeightUnit(stockUnit) ? stockUnit : "kg");
+      }
       setSellerGalleryPaths(kind === "seller" ? (currentItem as Seller).image_gallery_paths ?? [] : []);
       setSellerGalleryUrls(kind === "seller" ? (currentItem as Seller).image_gallery ?? [] : []);
       setEditingSubmission(kind === "seller" ? { kind, item: currentItem as Seller } : { kind, item: currentItem as Buyer });
@@ -4478,17 +4484,27 @@ export default function Marketplace() {
       setNotice("Select kilograms (kg) or tons (t) for the product weight.");
       return;
     }
+    const minimumPurchaseUnit = form.get("minimum_purchase_unit");
+    const priceUnit = form.get("price_unit");
+    if (!isWeightUnit(minimumPurchaseUnit) || !isWeightUnit(priceUnit)) {
+      setNotice("Select valid units for the minimum purchase and price.");
+      return;
+    }
     const stockWeight = Number(form.get("weight"));
-    const minimumPurchaseWeight = Number(form.get("minimum_purchase_weight"));
+    const minimumPurchaseInput = Number(form.get("minimum_purchase_weight"));
+    const minimumPurchaseWeight = convertWeight(minimumPurchaseInput, minimumPurchaseUnit, unitValue);
     if (!Number.isFinite(stockWeight) || stockWeight <= 0 ||
+      !Number.isFinite(minimumPurchaseInput) || minimumPurchaseInput <= 0 ||
       !Number.isFinite(minimumPurchaseWeight) || minimumPurchaseWeight <= 0 ||
       minimumPurchaseWeight > stockWeight) {
       setNotice("Enter a minimum purchase greater than zero and no larger than the available stock.");
       return;
     }
-    const sellerPrice = Number(form.get("price"));
+    const priceInput = Number(form.get("price"));
+    const sellerPrice = convertWeightUnitPrice(priceInput, priceUnit, unitValue);
     const currency = form.get("currency") as Currency;
-    if (!Number.isFinite(sellerPrice) || sellerPrice <= 0 || !["TZS", "USD"].includes(currency) || (currency === "USD" && (!currencySettingsLoaded || !usdEnabled))) {
+    if (!Number.isFinite(priceInput) || priceInput <= 0 || !Number.isFinite(sellerPrice) || sellerPrice <= 0 ||
+      !["TZS", "USD"].includes(currency) || (currency === "USD" && (!currencySettingsLoaded || !usdEnabled))) {
       if (currency === "USD" && (!currencySettingsLoaded || !usdEnabled)) {
         setNotice("USD is disabled. Select TSh to submit this listing.");
         return;
@@ -4763,6 +4779,9 @@ export default function Marketplace() {
   };
   const editingSeller = editingSubmission?.kind === "seller" ? editingSubmission.item : null;
   const editingBuyer = editingSubmission?.kind === "buyer" ? editingSubmission.item : null;
+  const sellerMeasureUnitOptions: [string, string][] = sellerStockUnit === "kg"
+    ? [["kg", "kg"]]
+    : [["kg", "kg"], ["tons", "t"]];
   const sellerImagePreviewUrl = sellerImagePreview ?? editingSeller?.image ?? websiteDrafts.seller?.image_url ?? "";
   const sellerHasPrimaryPhoto = Boolean(
     sellerImagePreviewUrl || editingSeller?.image_path || websiteDrafts.seller?.image_path,
@@ -6095,18 +6114,51 @@ export default function Marketplace() {
             <label className="field-label">Variety (optional)<input className="text-input" name="color" maxLength={60} placeholder="e.g. White maize" defaultValue={editingSeller?.color ?? ""} /></label>
             <label className="field-label">Grade (optional)<input className="text-input" name="comment" maxLength={100} placeholder="e.g. Grade 1" defaultValue={editingSeller?.comment ?? ""} /></label>
           </div>
-          <div className="field-row field-row-weight">
+          <div className="field-row field-row-weight seller-stock-row">
             <Field label="Total available stock" name="weight" type="number" min="0.01" step="any" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller?.weight ?? "" : ""} required />
-            <SelectField label="Unit" name="unit" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller.unit : ""} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]} />
+            <SelectField label="Unit" name="unit" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller.unit : ""} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]}
+              onChange={(value, form) => {
+                if (!isWeightUnit(value) || value === sellerStockUnit) return;
+                const stockInput = form?.elements.namedItem("weight");
+                if (stockInput instanceof HTMLInputElement && stockInput.value.trim()) {
+                  const quantity = Number(stockInput.value);
+                  if (Number.isFinite(quantity) && quantity > 0) {
+                    stockInput.value = String(convertWeight(quantity, sellerStockUnit, value));
+                  }
+                }
+                const minimumInput = form?.elements.namedItem("minimum_purchase_weight");
+                const minimumUnitInput = form?.elements.namedItem("minimum_purchase_unit");
+                if (minimumInput instanceof HTMLInputElement && minimumUnitInput instanceof HTMLSelectElement &&
+                  isWeightUnit(minimumUnitInput.value) && minimumInput.value.trim()) {
+                  const quantity = Number(minimumInput.value);
+                  if (Number.isFinite(quantity) && quantity > 0) {
+                    minimumInput.value = String(convertWeight(quantity, minimumUnitInput.value, value));
+                  }
+                }
+                const priceInput = form?.elements.namedItem("price");
+                const priceUnitInput = form?.elements.namedItem("price_unit");
+                if (priceInput instanceof HTMLInputElement && priceUnitInput instanceof HTMLSelectElement &&
+                  isWeightUnit(priceUnitInput.value) && priceInput.value.trim()) {
+                  const price = Number(priceInput.value);
+                  if (Number.isFinite(price) && price > 0) {
+                    priceInput.value = String(convertWeightUnitPrice(price, priceUnitInput.value, value));
+                  }
+                }
+                setSellerStockUnit(value);
+              }} />
           </div>
-          <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.01" step="any"
-            defaultValue={editingSeller?.minimum_purchase_weight ?? (editingSeller ? String(Math.min(Number(editingSeller.weight), 1)) : "")} required />
+          <div className="field-row seller-measurement-row">
+            <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.000001" step="any"
+              defaultValue={editingSeller?.minimum_purchase_weight ?? (editingSeller ? String(Math.min(Number(editingSeller.weight), 1)) : "")} required />
+            <SelectField key={`minimum-unit-${sellerStockUnit}`} label="Unit" name="minimum_purchase_unit" defaultValue={sellerStockUnit} options={sellerMeasureUnitOptions} />
+          </div>
           {editingSeller && !isWeightUnit(editingSeller.unit) && <p className="form-footnote">This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
-          <div className="field-row field-row-weight">
-            <Field label={`Your price per unit (before ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)`} name="price" type="number" min="0.01" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />
+          <div className="field-row seller-pricing-row">
+            <Field label="Your price per unit" name="price" type="number" min="0.000001" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />
+            <SelectField key={`price-unit-${sellerStockUnit}`} label="Unit" name="price_unit" defaultValue={sellerStockUnit} options={sellerMeasureUnitOptions} />
             <SelectField label="Currency" name="currency" defaultValue={currencyOptions.length > 1 ? editingSeller?.currency ?? "" : editingSeller?.currency === "TZS" ? "TZS" : ""} options={currencyOptions} />
           </div>
-          <p className="form-footnote">{editingSeller ? `The original ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee stays on this listing. ` : `A ${sellerFeePercent.toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee applies to new listings. `}Enter the price for one selected weight unit. Buyers see the unit price including the fee; your entered amount is the seller portion.</p>
+          <p className="form-footnote">Minimum quantities and prices are converted to the total-stock unit when saved.</p>
           {sellerImagePreviewUrl && <figure className="seller-image-preview"><Image src={sellerImagePreviewUrl} fill sizes="180px" unoptimized alt="Selected produce" /></figure>}
           <label className="field-label">Product photo<input className="file-input" name="image" type="file" accept="image/png,image/jpeg" required={!editingSeller?.image && !editingSeller?.image_path} onChange={(event) => { const file = event.currentTarget.files?.[0]; setSellerImagePreview(file ? URL.createObjectURL(file) : null); }} /><span className={sellerHasPrimaryPhoto ? "file-drop file-drop-replace" : "file-drop"}>{sellerHasPrimaryPhoto ? <span>Replace photo</span> : <><Plus size={17} /><span>Choose PNG or JPG</span><small>Square crop looks best</small></>}</span></label>
           <input type="hidden" name="image_gallery_paths" value={JSON.stringify(sellerGalleryPaths)} />
@@ -6357,6 +6409,6 @@ function ProductCertificateField() {
   const [fileName, setFileName] = useState("");
   return <label className="field-label">Produce quality certificate (optional)<input className="file-input" name="productCertificate" type="file" accept="application/pdf,image/jpeg,.pdf,.jpg,.jpeg" onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? "")} /><span className="file-drop"><Plus size={17} /><span>{fileName || "Choose PDF or JPEG"}</span><small>Optional · max 10 MB</small></span></label>;
 }
-function SelectField({ label, name, options, defaultValue = "", onChange }: { label: string; name: string; options: [string, string][]; defaultValue?: string; onChange?: (value: string) => void }) {
-  return <label className="field-label">{label}<span className="select-wrap"><select className="text-input" name={name} defaultValue={defaultValue} required onChange={(event) => onChange?.(event.currentTarget.value)}><option value="" disabled>Select {label.toLowerCase()}</option>{options.map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select><ChevronDown size={15} /></span></label>;
+function SelectField({ label, name, options, defaultValue = "", onChange }: { label: string; name: string; options: [string, string][]; defaultValue?: string; onChange?: (value: string, form: HTMLFormElement | null) => void }) {
+  return <label className="field-label">{label}<span className="select-wrap"><select className="text-input" name={name} defaultValue={defaultValue} required onChange={(event) => onChange?.(event.currentTarget.value, event.currentTarget.form)}><option value="" disabled>Select {label.toLowerCase()}</option>{options.map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select><ChevronDown size={15} /></span></label>;
 }
