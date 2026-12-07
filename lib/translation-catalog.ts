@@ -2,11 +2,29 @@ import { createHash } from "node:crypto";
 
 import { publicTranslationPhrases } from "@/lib/public-translation-catalog";
 import { normalizeTranslationPhrase } from "@/lib/translation-phrase-normalization";
+import type { WelcomeHeroSettings } from "@/lib/welcome-hero";
 
 export type PendingTranslationPhrase = {
   english_phrase: string;
   taskId: string;
 };
+
+export function getWelcomeHeroTranslationPhrases(settings: WelcomeHeroSettings) {
+  const slidePhrases = settings.slides.length
+    ? settings.slides.flatMap((slide) => [
+      slide.headline.trim() ? slide.headline : settings.headline,
+      slide.description.trim() ? slide.description : settings.description,
+    ])
+    : [settings.headline, settings.description];
+  return [
+    settings.eyebrow,
+    ...slidePhrases,
+    settings.sellLabel,
+    settings.requestLabel,
+    settings.exploreLinkLabel,
+    settings.buyerBrowseLinkLabel,
+  ].filter((phrase) => phrase.trim());
+}
 
 type ExistingTranslation = {
   english_phrase: string;

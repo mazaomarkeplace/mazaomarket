@@ -5,9 +5,10 @@ import { getAdminClient } from "@/lib/admin-auth";
 import { getStaffAccess } from "@/lib/staff-auth";
 import { ownsStaffTaskClaim } from "@/lib/staff-task-claims";
 import { recordStaffTaskCompletion } from "@/lib/staff-task-completions";
-import { getPendingTranslationPhrases, getTranslationPhraseTaskId } from "@/lib/translation-catalog";
+import { getPendingTranslationPhrases, getTranslationPhraseTaskId, getWelcomeHeroTranslationPhrases } from "@/lib/translation-catalog";
 import { publicTranslationPhrases } from "@/lib/public-translation-catalog";
 import { normalizeTranslationPhrase } from "@/lib/translation-phrase-normalization";
+import { parseWelcomeHeroSettings } from "@/lib/welcome-hero";
 
 const publicPhraseCatalog = new Set(publicTranslationPhrases.map(normalizeTranslationPhrase));
 
@@ -31,15 +32,30 @@ function parseId(value: unknown) {
     : null;
 }
 
-async function phraseExistsOnSite(admin: SupabaseClient, englishPhrase: string) {
-  const normalizedPhrase = normalizeTranslationPhrase(englishPhrase);
-  if (publicPhraseCatalog.has(normalizedPhrase)) return true;
+async function getDynamicTranslationPhrases(admin: SupabaseClient) {
+  const [{ data: headlines, error: headlinesError }, { data: settings, error: settingsError }] = await Promise.all([
+    admin.from("homepage_headlines").select("main_phrase, accent_phrase"),
+    admin.from("marketplace_settings").select("welcome_hero_settings").eq("id", true).single(),
+  ]);
+  if (headlinesError) throw headlinesError;
+  if (settingsError) throw settingsError;
+  const welcomeHeroSettings = parseWelcomeHeroSettings(settings.welcome_hero_settings, true);
+  if (!welcomeHeroSettings) throw new Error("Saved welcome hero settings are invalid.");
+  return [
+    ...(headlines ?? []).flatMap((headline) => [headline.main_phrase, headline.accent_phrase])
+      .filter((phrase): phrase is string => typeof phrase === "string"),
+    ...getWelcomeHeroTranslationPhrases(welcomeHeroSettings),
+  ];
+}
 
-  const { data, error } = await admin.from("homepage_headlines").select("main_phrase, accent_phrase");
-  if (error) throw error;
-  return (data ?? []).some((headline) =>
-    [headline.main_phrase, headline.accent_phrase].some((phrase) =>
-      typeof phrase === "string" && normalizeTranslationPhrase(phrase) === normalizedPhrase));
+function isCurrentTranslationPhrase(phrase: string, dynamicPhrases: readonly string[]) {
+  const normalizedPhrase = normalizeTranslationPhrase(phrase);
+  return publicPhraseCatalog.has(normalizedPhrase) ||
+    dynamicPhrases.some((candidate) => normalizeTranslationPhrase(candidate) === normalizedPhrase);
+}
+
+async function phraseExistsOnSite(admin: SupabaseClient, englishPhrase: string) {
+  return isCurrentTranslationPhrase(englishPhrase, await getDynamicTranslationPhrases(admin));
 }
 
 async function readValues(request: Request) {
@@ -61,15 +77,20 @@ export async function GET(request: Request) {
       .select("id, english_phrase, swahili_phrase")
       .order("english_phrase", { ascending: true });
     if (error) throw error;
-    const { data: headlines, error: headlinesError } = await admin.from("homepage_headlines")
-      .select("main_phrase,accent_phrase");
-    if (headlinesError) throw headlinesError;
-    const dynamicPhrases = (headlines ?? []).flatMap((headline) => [headline.main_phrase, headline.accent_phrase])
-      .filter((phrase): phrase is string => typeof phrase === "string");
     const translations = data ?? [];
+    const dynamicPhrases = await getDynamicTranslationPhrases(admin);
+    const staleTranslationIds = translations
+      .filter((translation) => !isCurrentTranslationPhrase(translation.english_phrase, dynamicPhrases))
+      .map((translation) => translation.id);
+    if (staleTranslationIds.length) {
+      const { error: deleteError } = await admin.from("translation_pairs").delete().in("id", staleTranslationIds);
+      if (deleteError) throw deleteError;
+    }
+    const currentTranslations = translations.filter((translation) =>
+      isCurrentTranslationPhrase(translation.english_phrase, dynamicPhrases));
     return NextResponse.json({
-      translations,
-      pendingPhrases: getPendingTranslationPhrases(translations, dynamicPhrases),
+      translations: currentTranslations,
+      pendingPhrases: getPendingTranslationPhrases(currentTranslations, dynamicPhrases),
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Could not load translation pairs." }, { status: 503 });
@@ -123,8 +144,7 @@ export async function PATCH(request: Request) {
       .select("english_phrase").eq("id", id).maybeSingle();
     if (existingPairError) throw existingPairError;
     if (!existingPair) return NextResponse.json({ error: "Translation pair not found." }, { status: 404 });
-    if (!await phraseExistsOnSite(admin, pair.english_phrase) &&
-      normalizeTranslationPhrase(existingPair.english_phrase) !== normalizeTranslationPhrase(pair.english_phrase)) {
+    if (!await phraseExistsOnSite(admin, pair.english_phrase)) {
       return NextResponse.json({ error: "That English phrase does not match a complete phrase in the public interface." }, { status: 400 });
     }
     const { data, error } = await admin.from("translation_pairs").update(pair).eq("id", id)

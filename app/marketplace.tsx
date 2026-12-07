@@ -5475,7 +5475,7 @@ export default function Marketplace() {
             <div><strong>Allow visitors to switch to Swahili</strong><span>{siteContentLoaded ? swahiliEnabled ? "The language switch is visible in the visitor menu." : "The language switch is hidden; visitors use English." : "Loading language settings…"}</span></div>
             <button className={`admin-currency-switch${swahiliEnabled ? " is-on" : ""}`} type="button" role="switch" aria-checked={swahiliEnabled} aria-label="Allow visitors to switch to Swahili" disabled={!siteContentLoaded || busyActions.has("swahili-setting")} onClick={() => void updateSwahiliAvailability(!swahiliEnabled)}><span /></button>
           </div>}
-          <p className="admin-translation-help">Fixed phrases across the customer interface and customer-facing messages are collected during build and appear below until translated. Error messages and accessibility labels are included. User-submitted names and descriptions are not collected. Keep any {"{{valueN}}"} placeholders unchanged in the Swahili phrase.</p>
+          <p className="admin-translation-help">Fixed phrases across the customer interface and customer-facing messages are collected during build. Current homepage headlines and editable welcome-hero text—including slide headlines and descriptions, button labels, and links—are detected from saved settings and appear below until translated. When editable text changes, translations for phrases no longer in use are removed. Error messages and accessibility labels are included; user-submitted names and descriptions are not collected. Keep any {"{{valueN}}"} placeholders unchanged in the Swahili phrase.</p>
           <div className="admin-translation-pending">
             <div className="admin-queue-heading"><div><span>WAITING FOR SWAHILI</span><h3>English phrases awaiting translation</h3></div><strong>{pendingTranslationPhrases.length}</strong></div>
             {pendingTranslationPhrases.length ? <>
@@ -5545,7 +5545,15 @@ export default function Marketplace() {
                 hidden={welcomeHeroHidden}
                 visibilityDisabled={!siteContentLoaded || busyActions.has("welcome-hero-visibility")}
                 onToggleVisibility={(hidden) => void updateWelcomeHeroVisibility(hidden)}
-                onSaved={(settings) => { setWelcomeHeroSettings(settings); setNotice("Welcome hero saved."); }}
+                onSaved={(settings) => {
+                  setWelcomeHeroSettings(settings);
+                  setNotice("Welcome hero saved.");
+                  void refreshAdminTranslations().catch((error) => {
+                    setNotice(error instanceof Error
+                      ? `Welcome hero saved, but translation phrases could not be refreshed: ${error.message}`
+                      : "Welcome hero saved, but translation phrases could not be refreshed.");
+                  });
+                }}
               />
             : <p className="admin-translation-help">{siteContentLoaded ? "Welcome hero settings are unavailable." : "Loading welcome hero settings…"}</p>)}
           <details className="admin-homepage-announcement-disclosure">
