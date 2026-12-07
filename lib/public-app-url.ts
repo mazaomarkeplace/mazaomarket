@@ -1,4 +1,4 @@
-const canonicalAppUrl = new URL("https://www.madinimarket.co.tz");
+const canonicalAppUrl = new URL("https://mazaomarket.co.tz");
 
 function isLoopbackHostname(hostname: string) {
   const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, "");

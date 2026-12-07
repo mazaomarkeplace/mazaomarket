@@ -1,6 +1,7 @@
 import "server-only";
 
 import { sendGmailEmail } from "@/lib/gmail";
+import { getPublicAppUrl } from "@/lib/public-app-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
 type AvailabilityItem = {
@@ -17,7 +18,7 @@ type AvailabilityItem = {
 };
 
 function getSellerSignInUrl() {
-  const url = new URL("https://www.madinimarket.co.tz/");
+  const url = getPublicAppUrl();
   url.searchParams.set("signin", "1");
   url.searchParams.set("returnTo", "orders");
   return url.toString();
