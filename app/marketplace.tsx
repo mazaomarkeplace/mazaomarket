@@ -5646,7 +5646,10 @@ export default function Marketplace() {
                 <ChevronDown className="admin-account-disclosure-chevron" size={16} aria-hidden="true" />
               </summary>
               <StaffTaskClaim type="website_account" taskId={account.id} enabled={role === "staff"} onNotice={setNotice}>{({ canAct }) => <article className="admin-account-row">
-              <div className="admin-account-identity"><strong>{account.display_name}</strong><span>{account.username}{role === "admin" ? ` · ${account.email ?? ""}` : ""}</span>{role === "admin" && <><small>{account.phone || "No phone number"}</small><small>NIDA NIN: {account.nin || "Not recorded"}</small></>}</div>
+              {role === "admin" && <div className="admin-account-contact-details">
+                <small>{account.phone || "No phone number"}</small>
+                <small>NIDA NIN: {account.nin || "Not recorded"}</small>
+              </div>}
               <div className="admin-account-counts">
                 <span><strong>{totalPosts}</strong> total posted</span>
                 <span>Selling: <strong>{account.listings.total}</strong> ({account.listings.pending} pending · {account.listings.approved} approved · {account.listings.rejected} rejected)</span>
