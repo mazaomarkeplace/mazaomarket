@@ -5956,7 +5956,6 @@ export default function Marketplace() {
           <label className="field-label">Tanzania National Identification Number (NIN)
             <input className="text-input" name="nin" type="text" required autoComplete="off" inputMode="numeric" pattern="[0-9]{20}" minLength={20} maxLength={20} title="Enter your 20-digit Tanzania NIDA NIN." placeholder="20 digits" />
           </label>
-          <p className="form-footnote">We check the 20-digit format only; we do not verify it with NIDA. Only administrators can view it.</p>
           <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("website-nin-save")}>{busyActions.has("website-nin-save") ? "Saving…" : "Save NIN and continue"}</button>
         </form>
         <button className="switch-dialog" type="button" onClick={() => void signOut()}>Sign out instead</button>
@@ -5967,7 +5966,7 @@ export default function Marketplace() {
         {accountCreationDisabled
           ? <p className="dialog-copy">Account creation is suspended for now. Please try again later.</p>
           : <>
-            <p className="dialog-copy">Create your account to buy, sell, or both. Your delivery address is shared with a seller only after payment is verified for an order.</p>
+            <p className="dialog-copy">Create your account to buy, sell, or both.</p>
             <form className="form-stack form-scroll" onSubmit={createAccount}>
               <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Surname" name="surname" required autoComplete="family-name" /></div>
               <Field label="Email address" name="email" type="email" required autoComplete="email" />
@@ -5975,7 +5974,6 @@ export default function Marketplace() {
               <label className="field-label">Tanzania National Identification Number (NIN)
                 <input className="text-input" name="nin" type="text" required autoComplete="off" inputMode="numeric" pattern="[0-9]{20}" minLength={20} maxLength={20} title="Enter your 20-digit Tanzania NIDA NIN." placeholder="20 digits" />
               </label>
-              <p className="form-footnote">We check the 20-digit format only; we do not verify it with NIDA. Only administrators can view it.</p>
               <div className="field-row"><Field label="Country" name="deliveryCountry" required autoComplete="country-name" /><Field label="Region" name="deliveryRegion" required autoComplete="address-level1" /></div>
               <div className="field-row"><Field label="District" name="deliveryDistrict" required autoComplete="address-level2" /><Field label="Street / delivery address" name="deliveryAddress" required autoComplete="street-address" /></div>
               <Field label="Password" name="password" type="password" required minLength={8} autoComplete="new-password" />
@@ -5986,7 +5984,24 @@ export default function Marketplace() {
             <button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Already registered? <strong>Sign in</strong></button>
           </>}
       </>}
-      {dialog === "signin" && <><div className="dialog-kicker">WELCOME BACK</div><h2 id="dialog-title">Good to see you.</h2><p className="dialog-copy">Sign in with your Mazaomarket username. Email addresses cannot be used to sign in.</p><form className="form-stack" onSubmit={signIn}><Field label="Username" name="username" required autoComplete="username" /><Field label="Password" name="password" type="password" required autoComplete="current-password" /><button className="button button-dark form-submit" type="submit" disabled={busyActions.has("account-signin")}>{busyActions.has("account-signin") ? "Signing in…" : <>Sign in <ArrowUpRight size={16} /></>}</button></form><p className="form-footnote">{isSupabaseConfigured ? "Use your account username and password to continue." : "Supabase is not configured. This local sign-in is for interface preview only."}</p><Link className="switch-dialog" href="/user-guide">Read the Buyer &amp; Seller Guide</Link><button className="switch-dialog" type="button" onClick={() => setDialog("forgot-password")}>Forgot your password?</button><button className="switch-dialog" type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>{accountCreationDisabled ? "Account creation is currently suspended" : <>New to the market? <strong>Create account</strong></>}</button></>}
+      {dialog === "signin" && <>
+        <div className="dialog-kicker">WELCOME BACK</div>
+        <h2 id="dialog-title">Good to see you.</h2>
+        <p className="dialog-copy">Sign in with your Mazaomarket username. Email addresses cannot be used to sign in.</p>
+        <form className="form-stack" onSubmit={signIn}>
+          <Field label="Username" name="username" required autoComplete="username" />
+          <Field label="Password" name="password" type="password" required autoComplete="current-password" />
+          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("account-signin")}>
+            {busyActions.has("account-signin") ? "Signing in…" : <>Sign in <ArrowUpRight size={16} /></>}
+          </button>
+        </form>
+        <div className="signin-dialog-actions">
+          <button className="switch-dialog" type="button" onClick={() => setDialog("forgot-password")}>Forgot your password?</button>
+          <button className="switch-dialog" type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>
+            {accountCreationDisabled ? "Account creation is currently suspended" : <>New to the market? <strong>Create account</strong></>}
+          </button>
+        </div>
+      </>}
       {dialog === "forgot-password" && <><div className="dialog-kicker">ACCOUNT RECOVERY</div><h2 id="dialog-title">Reset your password.</h2><p className="dialog-copy">Enter your username and registered email. If both match an eligible account, we’ll email a secure reset link. We never email passwords.</p><form className="form-stack" onSubmit={requestPasswordReset}><Field label="Username" name="username" required autoComplete="username" /><Field label="Registered email address" name="email" type="email" required autoComplete="email" /><button className="button button-dark form-submit" type="submit" disabled={busyActions.has("password-reset-request")}>{busyActions.has("password-reset-request") ? "Sending link…" : <>Email reset link <ArrowUpRight size={16} /></>}</button></form><button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Remembered your password? <strong>Sign in</strong></button></>}
       {dialog === "certificate-ready" && <><div className="dialog-kicker">SIGN-IN COMPLETE</div><h2 id="dialog-title">Your certificate is ready.</h2><p className="dialog-copy">The certificate will open in a new tab. Your marketplace dashboard will stay open here.</p><button className="button button-dark form-submit" type="button" onClick={() => { if (certificateReadyListingId !== null) { const certificateTab = window.open("about:blank", "_blank"); if (!certificateTab) setNotice("Allow pop-ups to open this certificate."); else void fetchWithWebsiteSession(`/api/listing-certificate?id=${certificateReadyListingId}`).then(async (response) => { if (!response.ok) throw new Error("Could not open this certificate."); const url = URL.createObjectURL(await response.blob()); certificateTab.location.href = url; window.setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch((error: unknown) => { certificateTab.close(); setNotice(error instanceof Error ? error.message : "Could not open this certificate."); }); } setCertificateReadyListingId(null); setDialog(null); }}>Open certificate <ArrowUpRight size={16} /></button></>}
       {dialog === "sell" && <>
