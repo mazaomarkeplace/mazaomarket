@@ -902,6 +902,10 @@ export default function Marketplace() {
   const [listingFeePercentInput, setListingFeePercentInput] = useState("5");
   const [listingFeeUpdatedAt, setListingFeeUpdatedAt] = useState<string | null>(null);
   const [listingFeeSettingsLoaded, setListingFeeSettingsLoaded] = useState(!isSupabaseConfigured);
+  const [autoPublishSubmissions, setAutoPublishSubmissions] = useState(false);
+  const [autoPublishSettingsLoaded, setAutoPublishSettingsLoaded] = useState(!isSupabaseConfigured);
+  const [autoPublishSettingsError, setAutoPublishSettingsError] = useState("");
+  const [autoPublishSettingsBusy, setAutoPublishSettingsBusy] = useState(false);
   const listingFeeDraftDirty = useRef(false);
   const [marketHours, setMarketHours] = useState<MarketHoursSchedule>(defaultMarketHours);
   const [marketHoursDraft, setMarketHoursDraft] = useState<MarketHoursSchedule>(defaultMarketHours);
@@ -2048,6 +2052,38 @@ export default function Marketplace() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let active = true;
+    const refreshAutoPublishSetting = async () => {
+      try {
+        const response = await fetch("/api/marketplace-posting-settings", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? "Could not load automatic posting settings.");
+        if (typeof result.autoPublishSubmissions !== "boolean") {
+          throw new Error("Automatic posting settings are invalid.");
+        }
+        if (!active) return;
+        setAutoPublishSubmissions(result.autoPublishSubmissions);
+        setAutoPublishSettingsLoaded(true);
+        setAutoPublishSettingsError("");
+      } catch (error) {
+        if (!active) return;
+        setAutoPublishSettingsLoaded(false);
+        setAutoPublishSettingsError(error instanceof Error ? error.message : "Could not load automatic posting settings.");
+      }
+    };
+    void refreshAutoPublishSetting();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshAutoPublishSetting();
+    }, 30_000);
+    const removeResumeListener = onBrowserResume(refreshAutoPublishSetting);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      removeResumeListener();
+    };
+  }, []);
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
     let boundaryTimer: number | undefined;
     const refreshMarketHours = async () => {
       try {
@@ -2524,7 +2560,11 @@ export default function Marketplace() {
   const openListing = async (type: "sell" | "buy") => {
     await withProgress(`open-${type}`, async () => {
     if (!user) { setNotice("Sign in first to post."); openDialog("signin"); return; }
-    if (type === "sell" && role === "user" && !hasApprovedCertificate) {
+    if (isSupabaseConfigured && role === "user" && !autoPublishSettingsLoaded) {
+      setNotice(autoPublishSettingsError || "Posting settings are still loading. Please try again.");
+      return;
+    }
+    if (type === "sell" && role === "user" && !hasApprovedCertificate && !autoPublishSubmissions) {
       setNotice("An approved produce trader licence is required before listing a product.");
       await openAccountLicences();
       return;
@@ -2956,8 +2996,50 @@ export default function Marketplace() {
   const updateReviewMessage = (key: string, message: string) => {
     setRejectionMessages((current) => ({ ...current, [key]: message }));
   };
+  const updateAutoPublishSubmissions = async (enabled: boolean) => {
+    if (role !== "admin" || !autoPublishSettingsLoaded || autoPublishSettingsBusy) return;
+    setAutoPublishSettingsBusy(true);
+    try {
+      const { data: { session }, error: sessionError } = await getSupabaseBrowserClient().auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!session) throw new Error("Administrator session expired.");
+      const response = await fetch("/api/marketplace-posting-settings", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ autoPublishSubmissions: enabled }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not save automatic posting settings.");
+      if (typeof result.autoPublishSubmissions !== "boolean") {
+        throw new Error("Automatic posting settings response is invalid.");
+      }
+      setAutoPublishSubmissions(result.autoPublishSubmissions);
+      setAutoPublishSettingsLoaded(true);
+      setAutoPublishSettingsError("");
+      try {
+        await refreshRemoteListings();
+      } catch {
+        setNotice("The setting was saved, but the review queue could not be refreshed.");
+        return;
+      }
+      setNotice(enabled
+        ? "Automatic posting is on. Eligible pending listings and requests were published."
+        : "Automatic posting is off. New listings and requests require admin or authorized staff approval.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save automatic posting settings.");
+    } finally {
+      setAutoPublishSettingsBusy(false);
+    }
+  };
   const reviewSubmission = async (kind: "seller" | "buyer", id: number, approved: boolean) => {
     if ((role !== "admin" && role !== "staff") || !isSupabaseConfigured) return;
+    if (autoPublishSubmissions) {
+      setNotice("Administrative review is disabled while automatic publishing is on.");
+      return;
+    }
     const key = `${kind}-${id}`;
     const message = rejectionMessages[key]?.trim() ?? "";
     if (!approved && !message) { setNotice("Add a rejection message before rejecting this submission."); return; }
@@ -4331,6 +4413,10 @@ export default function Marketplace() {
     const formElement = event.currentTarget;
     await withProgress("seller-submit", async () => {
     const form = new FormData(formElement);
+    if (isSupabaseConfigured && role === "user" && !autoPublishSettingsLoaded) {
+      setNotice(autoPublishSettingsError || "Posting settings are unavailable. Please try again later.");
+      return;
+    }
     const file = form.get("image");
     const existing = editingSubmission?.kind === "seller" ? editingSubmission.item : null;
     const listingType = form.get("listing_type") === "batch" ? "batch" : "single";
@@ -4431,7 +4517,16 @@ export default function Marketplace() {
       if (!response.ok) { setNotice(result.error ?? "The listing could not be saved."); return; }
       setWebsiteDrafts((current) => ({ ...current, seller: null }));
       void refreshRemoteListings().catch(() => setNotice("Submitted, but the listings could not be refreshed."));
-      setNotice(existing ? "Listing updated and resubmitted for admin approval." : "Seller listing submitted for admin approval.");
+      if (autoPublishSubmissions) {
+        const requirements = Array.isArray(result.pendingRequirements)
+          ? result.pendingRequirements.filter((requirement: unknown): requirement is string => typeof requirement === "string")
+          : [];
+        setNotice(result.status === "approved"
+          ? "Seller listing published. It will be visible during marketplace hours."
+          : `Listing saved. It will publish automatically once ${requirements.length ? `these requirements are met: ${requirements.join(", ")}` : "all account requirements are met"}.`);
+      } else {
+        setNotice(existing ? "Listing updated and resubmitted for admin approval." : "Seller listing submitted for admin approval.");
+      }
     } else if (isSupabaseConfigured) {
       if (!userId) { setNotice("Sign in again before submitting this listing."); return; }
       const supabase = getSupabaseBrowserClient();
@@ -4470,11 +4565,23 @@ export default function Marketplace() {
       };
       const result = existing
         ? await supabase.from("listings").update(values).eq("id", existing.id).select("id").maybeSingle()
-        : await supabase.from("listings").insert(values);
+        : await supabase.from("listings").insert(values).select("id").single();
       const error = result.error;
       if (error) {
         if (uploadedGalleryPaths.length) await supabase.storage.from("produce-images").remove(uploadedGalleryPaths);
         setNotice(error.message);
+        return;
+      }
+      if (!result.data) {
+        setNotice("The listing could not be saved. Refresh your submissions and try again.");
+        return;
+      }
+      const { data: savedListing, error: savedListingError } = await supabase.from("listings")
+        .select("status")
+        .eq("id", existing?.id ?? result.data.id)
+        .single();
+      if (savedListingError) {
+        setNotice("The listing was saved, but its publishing status could not be confirmed. Refresh your submissions before trying again.");
         return;
       }
       if (existing?.image_path && existing.image_path !== imagePath) {
@@ -4484,7 +4591,11 @@ export default function Marketplace() {
       if (removedGalleryPaths.length) await supabase.storage.from("produce-images").remove(removedGalleryPaths);
       listing.image_gallery_paths = imageGalleryPaths;
       void refreshRemoteListings().catch(() => setNotice("Submitted, but the listings could not be refreshed."));
-      setNotice(existing ? "Listing updated and resubmitted for admin approval." : "Seller listing submitted for admin approval.");
+      setNotice(autoPublishSubmissions
+        ? savedListing.status === "approved"
+          ? "Seller listing published. It will be visible during marketplace hours."
+          : "Listing saved. It will publish automatically once all account requirements are met."
+        : existing ? "Listing updated and resubmitted for admin approval." : "Seller listing submitted for admin approval.");
     } else {
       setSellers((current) => existing ? current.map((item) => item.id === existing.id ? listing : item) : [listing, ...current]);
       setLastUpdated(new Date());
@@ -4504,6 +4615,10 @@ export default function Marketplace() {
     const formElement = event.currentTarget;
     await withProgress("buyer-submit", async () => {
     const form = new FormData(formElement);
+    if (isSupabaseConfigured && role === "user" && !autoPublishSettingsLoaded) {
+      setNotice(autoPublishSettingsError || "Posting settings are unavailable. Please try again later.");
+      return;
+    }
     const existing = editingSubmission?.kind === "buyer" ? editingSubmission.item : null;
     const currency = form.get("currency") as Currency;
     if (!["TZS", "USD"].includes(currency) || (currency === "USD" && (!currencySettingsLoaded || !usdEnabled))) {
@@ -4536,7 +4651,16 @@ export default function Marketplace() {
       if (!response.ok) { setNotice(result.error ?? "The request could not be saved."); return; }
       setWebsiteDrafts((current) => ({ ...current, buyer: null }));
       void refreshRemoteListings().catch(() => setNotice("Submitted, but the listings could not be refreshed."));
-      setNotice(existing ? "Request updated and resubmitted for admin approval." : "Buying request submitted for admin approval.");
+      if (autoPublishSubmissions) {
+        const requirements = Array.isArray(result.pendingRequirements)
+          ? result.pendingRequirements.filter((requirement: unknown): requirement is string => typeof requirement === "string")
+          : [];
+        setNotice(result.status === "approved"
+          ? "Buying request published. It will be visible during marketplace hours."
+          : `Request saved. It will publish automatically once ${requirements.length ? `these requirements are met: ${requirements.join(", ")}` : "all account requirements are met"}.`);
+      } else {
+        setNotice(existing ? "Request updated and resubmitted for admin approval." : "Buying request submitted for admin approval.");
+      }
     } else if (isSupabaseConfigured) {
       if (!userId) { setNotice("Sign in again before submitting this request."); return; }
       const supabase = getSupabaseBrowserClient();
@@ -4549,11 +4673,27 @@ export default function Marketplace() {
       };
       const result = existing
         ? await supabase.from("buy_requests").update(values).eq("id", existing.id).select("id").maybeSingle()
-        : await supabase.from("buy_requests").insert(values);
+        : await supabase.from("buy_requests").insert(values).select("id").single();
       const error = result.error;
       if (error) { setNotice(error.message); return; }
+      if (!result.data) {
+        setNotice("The request could not be saved. Refresh your submissions and try again.");
+        return;
+      }
+      const { data: savedRequest, error: savedRequestError } = await supabase.from("buy_requests")
+        .select("status")
+        .eq("id", existing?.id ?? result.data.id)
+        .single();
+      if (savedRequestError) {
+        setNotice("The request was saved, but its publishing status could not be confirmed. Refresh your submissions before trying again.");
+        return;
+      }
       void refreshRemoteListings().catch(() => setNotice("Submitted, but the listings could not be refreshed."));
-      setNotice(existing ? "Request updated and resubmitted for admin approval." : "Buying request submitted for admin approval.");
+      setNotice(autoPublishSubmissions
+        ? savedRequest.status === "approved"
+          ? "Buying request published. It will be visible during marketplace hours."
+          : "Request saved. It will publish automatically once all account requirements are met."
+        : existing ? "Request updated and resubmitted for admin approval." : "Buying request submitted for admin approval.");
     } else {
       setBuyers((current) => existing ? current.map((item) => item.id === existing.id ? listing : item) : [listing, ...current]);
       setLastUpdated(new Date());
@@ -4962,10 +5102,32 @@ export default function Marketplace() {
         </section>}
         {canOpenReviewPanel && <>
         <section className="admin-overview">
-          <div className="admin-page-heading"><div><div className="dialog-kicker">ADMIN WORKSPACE</div><h1>{activeAdminPanel === "seller-reviews" ? "Seller Submission Reviews" : activeAdminPanel === "buyer-reviews" ? "Buyer Submission Reviews" : "Review submissions"}</h1><p>{activeAdminPanel === "seller-reviews" ? "Review submitted seller produce listings." : activeAdminPanel === "buyer-reviews" ? "Review submitted buyer requests." : "Approve licences, listings, and buyer requests before they appear in the market."}</p></div>{role === "admin" && <button className="button button-outline" type="button" disabled={busyActions.has("admin-refresh")} onClick={() => void withProgress("admin-refresh", async () => { try { await Promise.all([refreshRemoteListings(), refreshAdminAccounts(), refreshAdminCertificates(), refreshAdminTranslations(), refreshAdminSiteContent(), refreshAdminSubscriptions()]); } catch { setNotice("Could not refresh admin data."); } })}>{busyActions.has("admin-refresh") ? "Refreshing…" : <><RefreshCw size={15} /> Refresh</>}</button>}</div>
+          <div className="admin-page-heading"><div><div className="dialog-kicker">ADMIN WORKSPACE</div><h1>{activeAdminPanel === "seller-reviews" ? "Seller Submission Reviews" : activeAdminPanel === "buyer-reviews" ? "Buyer Submission Reviews" : "Review submissions"}</h1><p>{autoPublishSubmissions ? "Eligible listings and requests publish automatically; required account checks still apply." : activeAdminPanel === "seller-reviews" ? "Review submitted seller produce listings." : activeAdminPanel === "buyer-reviews" ? "Review submitted buyer requests." : "Approve licences, listings, and buyer requests before they appear in the market."}</p></div>{role === "admin" && <button className="button button-outline" type="button" disabled={busyActions.has("admin-refresh")} onClick={() => void withProgress("admin-refresh", async () => { try { await Promise.all([refreshRemoteListings(), refreshAdminAccounts(), refreshAdminCertificates(), refreshAdminTranslations(), refreshAdminSiteContent(), refreshAdminSubscriptions()]); } catch { setNotice("Could not refresh admin data."); } })}>{busyActions.has("admin-refresh") ? "Refreshing…" : <><RefreshCw size={15} /> Refresh</>}</button>}</div>
+          {role === "admin" && <section className="admin-review-setting" aria-labelledby="admin-auto-publish-heading">
+            <div>
+              <span className="dialog-kicker">LISTINGS AND REQUESTS</span>
+              <h2 id="admin-auto-publish-heading">Administrative review</h2>
+              <p>{!autoPublishSettingsLoaded
+                ? "Checking the saved review setting."
+                : autoPublishSubmissions
+                ? "Administrative review is off. Eligible submissions publish automatically; sellers still need an approved licence and all accounts need an active subscription."
+                : "Administrative review is on. New listings and requests wait for administrator or authorized staff approval."}</p>
+              {autoPublishSettingsError && <p role="alert">{autoPublishSettingsError}</p>}
+              {!autoPublishSettingsLoaded && !autoPublishSettingsError && <p>Loading saved setting…</p>}
+            </div>
+            <button
+              className={`admin-currency-switch${autoPublishSubmissions ? " is-on" : ""}`}
+              type="button"
+              role="switch"
+              aria-checked={autoPublishSubmissions}
+              aria-label="Administrative review for listings and requests"
+              disabled={!autoPublishSettingsLoaded || autoPublishSettingsBusy}
+              onClick={() => void updateAutoPublishSubmissions(!autoPublishSubmissions)}
+            ><span /></button>
+          </section>}
           <div className="admin-summary">
-            {showSellerReviewQueue && <div><span>SELLER LISTINGS</span><strong>{pendingSellers.length}</strong><small>Awaiting review</small></div>}
-            {showBuyerReviewQueue && <div><span>BUYER REQUESTS</span><strong>{pendingBuyers.length}</strong><small>Awaiting review</small></div>}
+            {showSellerReviewQueue && <div><span>SELLER LISTINGS</span><strong>{pendingSellers.length}</strong><small>{!autoPublishSettingsLoaded ? "Checking review mode" : autoPublishSubmissions ? "Waiting for eligibility" : "Awaiting review"}</small></div>}
+            {showBuyerReviewQueue && <div><span>BUYER REQUESTS</span><strong>{pendingBuyers.length}</strong><small>{!autoPublishSettingsLoaded ? "Checking review mode" : autoPublishSubmissions ? "Waiting for eligibility" : "Awaiting review"}</small></div>}
             {role === "admin" && <div><span>TOTAL PENDING</span><strong>{pendingTotal}</strong><small>Across both queues</small></div>}
           </div>
         </section>
@@ -4984,10 +5146,11 @@ export default function Marketplace() {
                   {item.product_certificate_url && <p><a className="certificate-file-link" href={item.product_certificate_url} target="_blank" rel="noreferrer">Review produce quality certificate</a></p>}
                 </div>
                 {item.image && <div className="admin-review-photo-group"><div className="admin-produce-image"><Image src={item.image} alt={`${item.produce} produce submitted by ${item.seller}`} fill sizes="(max-width: 720px) 100vw, 420px" unoptimized /></div>{item.image_gallery?.some(Boolean) && <button className="admin-review-gallery-button" type="button" onClick={() => showSellerGallery(item)}>View all photos</button>}</div>}
-                <StaffTaskClaim type="listing_review" taskId={String(item.id)} enabled={role === "staff"} onNotice={setNotice}>{({ canAct }) => <>
+                {!autoPublishSubmissions && <StaffTaskClaim type="listing_review" taskId={String(item.id)} enabled={role === "staff"} onNotice={setNotice}>{({ canAct }) => <>
                   <textarea className="review-message" aria-label={`Rejection message for ${item.produce}`} placeholder="Message to seller (required to reject)" value={rejectionMessages[`seller-${item.id}`] ?? ""} disabled={!canAct} onChange={(event) => updateReviewMessage(`seller-${item.id}`, event.target.value)} />
                   <div className="submission-actions"><button className="button button-dark" type="button" disabled={!canAct || busyActions.has(`review-seller-${item.id}-approve`) || busyActions.has(`review-seller-${item.id}-reject`)} onClick={() => void withProgress(`review-seller-${item.id}-approve`, () => reviewSubmission("seller", item.id, true))}>{busyActions.has(`review-seller-${item.id}-approve`) ? "Approving…" : "Approve"}</button><button className="button button-outline" type="button" disabled={!canAct || busyActions.has(`review-seller-${item.id}-approve`) || busyActions.has(`review-seller-${item.id}-reject`)} onClick={() => void withProgress(`review-seller-${item.id}-reject`, () => reviewSubmission("seller", item.id, false))}>{busyActions.has(`review-seller-${item.id}-reject`) ? "Rejecting…" : "Reject"}</button></div>
-                </>}</StaffTaskClaim>
+                </>}</StaffTaskClaim>}
+                {autoPublishSubmissions && <p>Waiting for applicable account and licence requirements. Publication will happen automatically when they are satisfied.</p>}
               </div>
             </details>)}</div> : <p className="admin-empty">No seller listings are waiting for review.</p>}
           </section>}
@@ -4997,10 +5160,11 @@ export default function Marketplace() {
               <summary className="admin-review-title admin-submission-toggle"><div><span>BUYER REQUEST</span><h3>{item.produce}</h3><small>{item.buyer} · {item.weight} {item.unit} · {item.location}</small></div><strong>{money(item.offer, item.currency)}</strong><ChevronDown className="admin-submission-chevron" size={17} /></summary>
               <div className="admin-submission-details admin-buyer-submission-details">
                 <p>{item.weight} {item.unit}{item.color ? ` · Variety: ${item.color}` : ""}{item.quality && item.quality !== "Not specified" ? ` · Grade: ${item.quality}` : ""}</p>{role === "admin" && <p>{item.location} · {item.buyer} · {item.phone} · {item.email}</p>}
-                <StaffTaskClaim type="buyer_request_review" taskId={String(item.id)} enabled={role === "staff"} onNotice={setNotice}>{({ canAct }) => <>
+                {!autoPublishSubmissions && <StaffTaskClaim type="buyer_request_review" taskId={String(item.id)} enabled={role === "staff"} onNotice={setNotice}>{({ canAct }) => <>
                   <textarea className="review-message" aria-label={`Rejection message for ${item.produce}`} placeholder="Message to buyer (required to reject)" value={rejectionMessages[`buyer-${item.id}`] ?? ""} disabled={!canAct} onChange={(event) => updateReviewMessage(`buyer-${item.id}`, event.target.value)} />
                   <div className="submission-actions"><button className="button button-dark" type="button" disabled={!canAct || busyActions.has(`review-buyer-${item.id}-approve`) || busyActions.has(`review-buyer-${item.id}-reject`)} onClick={() => void withProgress(`review-buyer-${item.id}-approve`, () => reviewSubmission("buyer", item.id, true))}>{busyActions.has(`review-buyer-${item.id}-approve`) ? "Approving…" : "Approve"}</button><button className="button button-outline" type="button" disabled={!canAct || busyActions.has(`review-buyer-${item.id}-approve`) || busyActions.has(`review-buyer-${item.id}-reject`)} onClick={() => void withProgress(`review-buyer-${item.id}-reject`, () => reviewSubmission("buyer", item.id, false))}>{busyActions.has(`review-buyer-${item.id}-reject`) ? "Rejecting…" : "Reject"}</button></div>
-                </>}</StaffTaskClaim>
+                </>}</StaffTaskClaim>}
+                {autoPublishSubmissions && <p>Waiting for applicable account requirements. Publication will happen automatically when they are satisfied.</p>}
               </div>
             </details>)}</div> : <p className="admin-empty">No buyer requests are waiting for review.</p>}
           </section>}
@@ -5558,7 +5722,7 @@ export default function Marketplace() {
     </main>;
   }
 
-  return <main className={`market-shell${role === "user" && !hasApprovedCertificate ? " seller-locked" : ""}`}>
+  return <main className={`market-shell${role === "user" && !hasApprovedCertificate && !autoPublishSubmissions ? " seller-locked" : ""}`}>
     {appUpdateAvailable && <div className="app-update-banner" role="status">
       <span>A new version of Mazaomarket is available.</span>
       <button type="button" onClick={() => window.location.reload()}>Reload to update</button>
@@ -5790,7 +5954,9 @@ export default function Marketplace() {
       {dialog === "sell" && <>
         <div className="dialog-kicker">SELL PRODUCE</div>
         <h2 id="dialog-title">{editingSeller ? "Edit your listing." : "Submit a listing."}</h2>
-        <p className="dialog-copy">An admin must approve the listing before it appears on the market.</p>
+        <p className="dialog-copy">{autoPublishSubmissions
+          ? "Eligible listings publish automatically. An approved seller licence and active account subscription are still required."
+          : "An admin must approve the listing before it appears on the market."}</p>
         <form className="form-stack form-scroll" onSubmit={addSeller}>
           <Field label="Product name" name="produce" placeholder="e.g. Maize" defaultValue={editingSeller?.produce ?? ""} required />
           <div className="field-row">
@@ -5839,14 +6005,16 @@ export default function Marketplace() {
             <Field label="Email address" name="email" type="email" defaultValue={editingSeller?.email ?? ""} required />
             <Field label="Phone number" name="phone" type="tel" defaultValue={editingSeller?.phone ?? ""} required />
           </div>
-          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("seller-submit") || sellerGallerySaving}>{sellerGallerySaving ? "Saving additional photos…" : busyActions.has("seller-submit") ? (editingSeller ? "Resubmitting listing…" : "Submitting for approval…") : editingSeller ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
+          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("seller-submit") || sellerGallerySaving}>{sellerGallerySaving ? "Saving additional photos…" : busyActions.has("seller-submit") ? (autoPublishSubmissions ? "Posting…" : editingSeller ? "Resubmitting listing…" : "Submitting for approval…") : autoPublishSubmissions ? "Post on Market" : editingSeller ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
           {editingSeller && <button className="button button-outline form-submit" type="button" disabled={busyActions.has("seller-submit")} onClick={() => { setEditingSubmission(null); setSellerImagePreview(null); setDialog("submissions"); }}>Cancel</button>}
         </form>
       </>}
       {dialog === "buy" && <>
         <div className="dialog-kicker">POST A BUYING REQUEST</div>
         <h2 id="dialog-title">{editingBuyer ? "Edit your request." : "Submit a request."}</h2>
-        <p className="dialog-copy">An admin must approve the request before it appears on the market.</p>
+        <p className="dialog-copy">{autoPublishSubmissions
+          ? "Eligible requests publish automatically after your active account subscription is confirmed."
+          : "An admin must approve the request before it appears on the market."}</p>
         <form className="form-stack form-scroll" onSubmit={addBuyer}>
           <Field label="Product name" name="produce" placeholder="e.g. Beans" defaultValue={editingBuyer?.produce ?? ""} required />
           <div className="field-row field-row-weight">
@@ -5868,7 +6036,7 @@ export default function Marketplace() {
             <Field label="Email address" name="email" type="email" defaultValue={editingBuyer?.email ?? ""} required />
             <Field label="Phone number" name="phone" type="tel" defaultValue={editingBuyer?.phone ?? ""} required />
           </div>
-          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("buyer-submit")}>{busyActions.has("buyer-submit") ? (editingBuyer ? "Updating request…" : "Submitting request…") : editingBuyer ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
+          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("buyer-submit")}>{busyActions.has("buyer-submit") ? (autoPublishSubmissions ? "Posting…" : editingBuyer ? "Updating request…" : "Submitting request…") : autoPublishSubmissions ? "Post on Market" : editingBuyer ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
           {editingBuyer && <button className="button button-outline form-submit" type="button" disabled={busyActions.has("buyer-submit")} onClick={() => { setEditingSubmission(null); setDialog("submissions"); }}>Cancel</button>}
         </form>
       </>}
@@ -5945,7 +6113,9 @@ export default function Marketplace() {
       {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} />}
       {dialog === "bank-information" && role === "user" && <BankInformationPanel onNotice={setNotice} />}
       {dialog === "private-offer" && privateOfferRequest && <><div className="dialog-kicker">PRIVATE OFFER · REQUEST #{privateOfferRequest.id}</div><h2 id="dialog-title">Offer produce privately.</h2><p className="dialog-copy">Send a produce listing and price to this buyer. Your contact details stay private. The current marketplace fee is saved with this offer and included in the buyer total.</p><div className="private-offer-request-summary"><strong>{privateOfferRequest.produce}</strong><span>{privateOfferRequest.weight} {privateOfferRequest.unit} · {produceDetails(privateOfferRequest.color, privateOfferRequest.quality)}</span><span>Buyer’s request offer: {money(privateOfferRequest.offer, privateOfferRequest.currency)}</span></div>{listingFeeSettingsLoaded ? <PrivateOfferForm requestId={privateOfferRequest.id} threadId={null} feeRate={listingFeePercent / 100} usdEnabled={usdEnabled && currencySettingsLoaded} defaultCurrency={usdEnabled && currencySettingsLoaded ? privateOfferRequest.currency : "TZS"} submitting={busyActions.has("private-offer-submit")} onSubmit={(details) => void sendPrivateOffer(details)} /> : <p className="admin-empty">Loading current marketplace pricing…</p>}</>}
-      {dialog === "submissions" && <><div className="dialog-kicker">YOUR ACCOUNT</div><h2 id="dialog-title">Your submissions</h2><p className="dialog-copy">Pending items are waiting for admin review. Rejected items can be edited or deleted.</p>
+      {dialog === "submissions" && <><div className="dialog-kicker">YOUR ACCOUNT</div><h2 id="dialog-title">Your submissions</h2><p className="dialog-copy">{autoPublishSubmissions
+        ? "Pending items are waiting for required account eligibility checks and will publish automatically when eligible. Rejected items can be edited or deleted."
+        : "Pending items are waiting for admin review. Rejected items can be edited or deleted."}</p>
         <div className="user-account-list-tools"><label className="user-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search submissions by product" placeholder="Search submissions" value={userAccountListSearch} onChange={(event) => { setUserAccountListSearch(event.target.value); setUserAccountListPage(1); accountListScroll.current.submissions = 0; if (submissionsListRef.current) submissionsListRef.current.scrollTop = 0; }} /></label>
           <div className="user-account-filter-buttons" aria-label="Filter submissions">{(["all", "pending", "rejected"] as const).map((filter) => <button type="button" className={userAccountListFilter === filter ? "is-selected" : ""} aria-pressed={userAccountListFilter === filter} key={filter} onClick={() => { setUserAccountListFilter(filter); setUserAccountListPage(1); accountListScroll.current.submissions = 0; if (submissionsListRef.current) submissionsListRef.current.scrollTop = 0; }}>{filter === "all" ? "All" : filter === "pending" ? "Pending" : "Rejected"}</button>)}</div>
         </div>

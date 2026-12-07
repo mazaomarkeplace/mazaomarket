@@ -196,6 +196,14 @@ export async function POST(request: Request) {
 
   const table = kind === "seller" ? "listings" : "buy_requests";
   const admin = createSupabaseAdminClient();
+  const { data: postingSettings, error: postingSettingsError } = await admin.from("marketplace_settings")
+    .select("auto_publish_submissions")
+    .eq("id", true)
+    .single();
+  if (postingSettingsError) {
+    return NextResponse.json({ error: "Could not verify marketplace posting settings." }, { status: 503 });
+  }
+  const autoPublishSubmissions = postingSettings.auto_publish_submissions;
   if (text(values, "currency", 3) === "USD") {
     const { data: currencySettings, error } = await admin.from("marketplace_settings")
       .select("usd_enabled")
@@ -206,14 +214,36 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "USD is disabled. Select TSh to submit." }, { status: 400 });
     }
   }
+  let hasApprovedSellerLicence = false;
   if (kind === "seller") {
     const { count, error } = await admin.from("website_account_certificates")
       .select("id", { count: "exact", head: true })
       .eq("website_user_id", accountId)
       .eq("status", "approved");
     if (error) return NextResponse.json({ error: "Could not verify your seller licence." }, { status: 503 });
-    if (!count) return NextResponse.json({ error: "An approved produce trader licence is required before listing produce." }, { status: 403 });
+    hasApprovedSellerLicence = Boolean(count);
+    if (!hasApprovedSellerLicence && !autoPublishSubmissions) {
+      return NextResponse.json({ error: "An approved produce trader licence is required before listing produce." }, { status: 403 });
+    }
   }
+  let hasActiveSubscription = false;
+  if (autoPublishSubmissions) {
+    const now = new Date().toISOString();
+    const { data: activeSubscription, error } = await admin.from("account_subscriptions")
+      .select("id")
+      .eq("website_user_id", accountId)
+      .eq("status", "active")
+      .lte("starts_at", now)
+      .gt("expires_at", now)
+      .limit(1)
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: "Could not verify your account subscription." }, { status: 503 });
+    hasActiveSubscription = Boolean(activeSubscription);
+  }
+  const pendingRequirements = [
+    ...(kind === "seller" && !hasApprovedSellerLicence ? ["approved seller licence"] : []),
+    ...(!hasActiveSubscription ? ["active account subscription"] : []),
+  ];
   const id = Number(body.id);
   const editing = Number.isSafeInteger(id) && id > 0;
   const { data: draft, error: draftError } = await admin.from("website_account_drafts")
@@ -429,8 +459,8 @@ export async function POST(request: Request) {
   }
 
   const result = editing
-    ? await admin.from(table).update(rowValues).eq("id", id).eq("website_user_id", accountId).in("status", ["pending", "rejected"]).select("id").maybeSingle()
-    : await admin.from(table).insert(rowValues).select("id").single();
+    ? await admin.from(table).update(rowValues).eq("id", id).eq("website_user_id", accountId).in("status", ["pending", "rejected"]).select("id, status").maybeSingle()
+    : await admin.from(table).insert(rowValues).select("id, status").single();
   if (result.error || !result.data) {
     if (uploadedPath) await admin.storage.from("produce-images").remove([uploadedPath]);
     if (uploadedGalleryPaths.length) await admin.storage.from("produce-images").remove(uploadedGalleryPaths);
@@ -459,7 +489,21 @@ export async function POST(request: Request) {
   await admin.from("website_account_drafts").delete()
     .eq("website_user_id", accountId)
     .eq("kind", kind);
-  return NextResponse.json({ id: result.data.id }, { status: editing ? 200 : 201 });
+  const { data: savedSubmission, error: savedSubmissionError } = await admin.from(table)
+    .select("status")
+    .eq("id", result.data.id)
+    .single();
+  if (savedSubmissionError) {
+    return NextResponse.json({
+      error: "The submission was saved, but its publishing status could not be confirmed. Refresh your submissions before trying again.",
+      id: result.data.id,
+    }, { status: 503 });
+  }
+  return NextResponse.json({
+    id: result.data.id,
+    status: savedSubmission.status,
+    pendingRequirements: savedSubmission.status === "pending" && autoPublishSubmissions ? pendingRequirements : [],
+  }, { status: editing ? 200 : 201 });
 }
 
 async function readManagementRequest(request: Request) {

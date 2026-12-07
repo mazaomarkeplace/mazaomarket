@@ -34,6 +34,7 @@ create table if not exists public.website_account_drafts (
 create table if not exists public.marketplace_settings (
   id boolean primary key default true check (id),
   usd_enabled boolean not null default true,
+  auto_publish_submissions boolean not null default false,
   listing_fee_rate numeric(5, 4) not null default 0.05 check (listing_fee_rate between 0 and 1),
   listing_fee_updated_at timestamptz not null default now(),
   listing_fee_updated_by uuid references public.profiles (id) on delete set null,
