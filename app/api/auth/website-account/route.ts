@@ -16,8 +16,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid account details." }, { status: 400 });
   }
 
+  const accountType = values.accountType === undefined ? "individual" : values.accountType;
+  if (accountType !== "individual" && accountType !== "company") {
+    return NextResponse.json({ error: "Choose an individual or company account." }, { status: 400 });
+  }
   const firstName = typeof values.firstName === "string" ? values.firstName.trim() : "";
   const surname = typeof values.surname === "string" ? values.surname.trim() : "";
+  const companyName = typeof values.companyName === "string" ? values.companyName.trim() : "";
+  const companyRegistrationNumber = typeof values.companyRegistrationNumber === "string" ? values.companyRegistrationNumber.trim() : "";
+  const companyRepresentativeName = typeof values.companyRepresentativeName === "string" ? values.companyRepresentativeName.trim() : "";
   const email = typeof values.email === "string" ? values.email.trim().toLowerCase() : "";
   const phone = typeof values.phone === "string" ? values.phone.trim() : "";
   const nin = typeof values.nin === "string" ? values.nin.trim() : "";
@@ -26,8 +33,11 @@ export async function POST(request: Request) {
   const deliveryDistrict = typeof values.district === "string" ? values.district.trim() : "";
   const deliveryAddress = typeof values.address === "string" ? values.address.trim() : "";
   const password = typeof values.password === "string" ? values.password : "";
-  if (!firstName || !surname || firstName.length > 100 || surname.length > 100 || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254 || !phone || phone.length > 40 ||
-    !isTanzaniaNinFormat(nin) ||
+  const validIdentity = accountType === "individual"
+    ? Boolean(firstName && surname && firstName.length <= 100 && surname.length <= 100 && isTanzaniaNinFormat(nin))
+    : Boolean(companyName && companyName.length <= 160 && companyRegistrationNumber && companyRegistrationNumber.length <= 100
+      && companyRepresentativeName && companyRepresentativeName.length <= 120);
+  if (!validIdentity || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254 || !phone || phone.length > 40 ||
     !deliveryCountry || deliveryCountry.length > 100 || !deliveryRegion || deliveryRegion.length > 100 ||
     !deliveryDistrict || deliveryDistrict.length > 100 || !deliveryAddress || deliveryAddress.length > 300 ||
     password.length < 8 || password.length > 256) {
@@ -43,14 +53,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Account creation is suspended for now. Please try again later." }, { status: 403 });
     }
     const passwordHash = await hashWebsitePassword(password);
+    const displayName = accountType === "company" ? companyName : `${firstName} ${surname}`;
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const username = generateWebsiteAccountUsername();
       const { data, error } = await admin.from("website_accounts").insert({
-        display_name: `${firstName} ${surname}`,
+        display_name: displayName,
         username,
         email,
         phone,
-        nin,
+        account_type: accountType,
+        company_name: accountType === "company" ? companyName : null,
+        company_registration_number: accountType === "company" ? companyRegistrationNumber : null,
+        company_representative_name: accountType === "company" ? companyRepresentativeName : null,
+        nin: accountType === "individual" ? nin : null,
         delivery_country: deliveryCountry,
         delivery_region: deliveryRegion,
         delivery_district: deliveryDistrict,
@@ -59,10 +74,11 @@ export async function POST(request: Request) {
       }).select("id, username").maybeSingle();
       if (data) {
         try {
+          const greetingName = accountType === "company" ? companyRepresentativeName : firstName;
           await sendGmailEmail({
             to: email,
             subject: "Your Mazaomarket username",
-            text: `Hello ${firstName},\n\nYour Mazaomarket username is ${data.username}. Use it with the password you created to sign in.\n\nMazaomarket`,
+            text: `Hello ${greetingName},\n\nYour Mazaomarket username is ${data.username}. Use it with the password you created to sign in.\n\nMazaomarket`,
           });
         } catch {
           const { error: cleanupError } = await admin.from("website_accounts").delete().eq("id", data.id);
@@ -80,6 +96,9 @@ export async function POST(request: Request) {
       }
       if (error?.code !== "23505") {
         return NextResponse.json({ error: "Account creation is temporarily unavailable." }, { status: 503 });
+      }
+      if (error.message.includes("website_accounts_company_registration_number_unique")) {
+        return NextResponse.json({ error: "A company account with this registration number already exists." }, { status: 409 });
       }
       const { data: existingEmail, error: lookupError } = await admin.from("website_accounts")
         .select("id")

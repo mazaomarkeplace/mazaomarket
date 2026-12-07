@@ -525,13 +525,18 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-account-summary-identity { display: grid; gap: 4px; min-width: 0; }
 .admin-account-summary-identity strong { overflow: hidden; color: var(--ink); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .admin-account-summary-identity small { overflow: hidden; color: #778075; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.admin-account-identity-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.admin-account-type-badge { width: fit-content; padding: 3px 6px; border-radius: 10px; background: #edf2eb; color: #385640 !important; font-size: 8px !important; font-weight: 700; }
+.admin-account-type-badge.is-company { background: #e8eee1; color: #526d39 !important; }
 .admin-account-summary-statuses { display: flex; flex-wrap: wrap; gap: 5px; }
 .admin-account-summary-statuses .admin-account-status { padding: 4px 6px; font-size: 8px; }
 .admin-account-disclosure-chevron { color: #738071; transition: transform 160ms ease; }
 .admin-account-disclosure[open] .admin-account-disclosure-chevron { transform: rotate(180deg); }
 .admin-account-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(310px, 1.7fr) auto; align-items: center; gap: 14px 20px; padding: 15px 0; border-bottom: 1px solid #e8ebe5; }
 .admin-account-disclosure .admin-account-row { border-bottom: 0; }
-.admin-account-contact-details, .admin-account-counts { display: grid; gap: 4px; min-width: 0; }
+.admin-account-contact-details, .admin-account-company-details, .admin-account-counts { display: grid; gap: 4px; min-width: 0; }
+.admin-account-company-details { grid-column: 1 / -1; padding: 10px 12px; border: 1px solid #e1e7dd; background: #f8faf6; color: #59645a; font-size: 10px; }
+.admin-account-company-details > strong { color: #344b38; font-size: 10px; }
 .admin-account-contact-details small { overflow-wrap: anywhere; color: #778075; font-size: 10px; }
 .admin-account-contact-details strong { color: #3b6448; font-weight: 650; }
 .admin-account-counts { color: #778075; font-size: 9px; line-height: 1.5; }
@@ -1198,6 +1203,13 @@ h1, h2, h3, p { margin-top: 0; }
 .form-stack { display: grid; gap: 14px; }
 .form-scroll { padding: 1px 3px 20px 0; }
 .create-account-form { padding-bottom: 4px; }
+.account-type-options { display: grid; gap: 10px; }
+.account-type-option { min-height: 78px; display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-content: center; gap: 5px 10px; padding: 14px; border: 1px solid #d8ded5; border-radius: 2px; background: #fff; color: var(--ink); text-align: left; cursor: pointer; }
+.account-type-option:hover { border-color: #758b72; background: #f7f9f5; }
+.account-type-option strong { font-size: 12px; }
+.account-type-option span { grid-column: 1; color: #747c73; font-size: 10px; }
+.account-type-option svg { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: #526e58; }
+.account-type-back { display: inline-flex; align-items: center; gap: 5px; margin: -7px 0 14px; padding: 4px 0; border: 0; background: transparent; color: #526e58; font: inherit; font-size: 10px; font-weight: 650; cursor: pointer; }
 .field-label { display: grid; gap: 6px; color: #465148; font-size: 10px; font-weight: 650; }
 .text-input { width: 100%; height: 40px; padding: 0 11px; border: 1px solid #d8ded5; border-radius: 2px; background: #fff; color: #263128; font-size: 11px; font-weight: 400; }
 .text-input::placeholder { color: #a0a79e; }

@@ -18,6 +18,10 @@ create table if not exists public.website_accounts (
   username text not null unique check (username ~ '^MZ-[0-9]{4}$'),
   email text not null unique,
   phone text,
+  account_type text not null default 'individual' check (account_type in ('individual', 'company')),
+  company_name text,
+  company_registration_number text,
+  company_representative_name text,
   password_hash text not null,
   is_active boolean not null default true,
   created_at timestamptz default now() not null

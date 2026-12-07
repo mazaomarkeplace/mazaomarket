@@ -8,12 +8,12 @@ export async function GET(request: Request) {
     const id = await getWebsiteAccountId(request);
     if (!id) return NextResponse.json({ account: null }, { headers: { "Cache-Control": "no-store" } });
     const { data, error } = await createSupabaseAdminClient().from("website_accounts")
-      .select("id, username, display_name, nin")
+      .select("id, username, display_name, nin, account_type")
       .eq("id", id)
       .maybeSingle();
     if (error || !data) return NextResponse.json({ account: null }, { headers: { "Cache-Control": "no-store" } });
-    const { nin, ...account } = data;
-    return NextResponse.json({ account, ninRequired: !nin }, { headers: { "Cache-Control": "no-store" } });
+    const { nin, account_type, ...account } = data;
+    return NextResponse.json({ account, ninRequired: account_type !== "company" && !nin }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Session lookup is temporarily unavailable." }, { status: 503 });
   }

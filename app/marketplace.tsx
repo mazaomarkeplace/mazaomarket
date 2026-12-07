@@ -106,7 +106,8 @@ type AccountWantedRequest = {
   can_manage: boolean;
   manage_block_reason?: string | null;
 };
-type WebsiteAccount = { id: string; display_name: string; username: string; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
+type WebsiteAccountType = "individual" | "company";
+type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
 type WebsiteDraft = { kind: "seller" | "buyer"; payload: Record<string, string | number>; image_path: string | null; image_url?: string; image_gallery_paths?: string[]; image_gallery_urls?: string[]; updated_at: string };
 type SalesLedgerTotals = Record<Currency, { transactions: number; grossSales: number; sellerAmount: number; marketplaceFee: number; subscriptionRevenue: number }>;
@@ -895,7 +896,7 @@ export default function Marketplace() {
   const [nextMarketOpenAt, setNextMarketOpenAt] = useState<string | null>(null);
   const [marketHoursError, setMarketHoursError] = useState("");
   const [accountSearch, setAccountSearch] = useState("");
-  const [accountFilter, setAccountFilter] = useState<"all" | "active" | "deactivated" | "approvedLicence" | "subscribed" | "notSubscribed" | "noApprovedLicence" | "licencePending">("all");
+  const [accountFilter, setAccountFilter] = useState<"all" | "individual" | "company" | "active" | "deactivated" | "approvedLicence" | "subscribed" | "notSubscribed" | "noApprovedLicence" | "licencePending">("all");
   const [accountPage, setAccountPage] = useState(1);
   const accountListRef = useRef<HTMLDivElement>(null);
   const accountListScrollTop = useRef<number | null>(null);
@@ -1174,6 +1175,7 @@ export default function Marketplace() {
   const [user, setUser] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [userId, setUserId] = useState("");
+  const [registrationAccountType, setRegistrationAccountType] = useState<WebsiteAccountType | null>(null);
   const [websiteNinRequired, setWebsiteNinRequired] = useState(false);
   const [accountOrderStatusChannel, setAccountOrderStatusChannel] = useState("");
   const [marketplaceOrdersNeedingAction, setMarketplaceOrdersNeedingAction] = useState(0);
@@ -1413,6 +1415,8 @@ export default function Marketplace() {
         const hasApprovedLicence = accountCertificates.some((certificate) => certificate.status === "approved");
         const hasPendingLicence = accountCertificates.some((certificate) => certificate.status === "pending");
         const matchesFilter = accountFilter === "all" ||
+          (accountFilter === "individual" && account.account_type === "individual") ||
+          (accountFilter === "company" && account.account_type === "company") ||
           (accountFilter === "active" && account.is_active) ||
           (accountFilter === "deactivated" && !account.is_active) ||
           (accountFilter === "approvedLicence" && hasApprovedLicence) ||
@@ -1424,6 +1428,10 @@ export default function Marketplace() {
           account.display_name,
           account.username,
           role === "admin" ? account.email : "",
+          role === "admin" ? account.phone : "",
+          role === "admin" ? account.company_name : "",
+          role === "admin" ? account.company_registration_number : "",
+          role === "admin" ? account.company_representative_name : "",
           account.id,
         ].filter(Boolean).join(" ");
         const matchesSearch = !search || searchableAccount.toLocaleLowerCase().includes(search);
@@ -4185,6 +4193,7 @@ export default function Marketplace() {
       return;
     }
     returnToCertificateAfterSignIn.current = null;
+    setRegistrationAccountType(null);
     setDialog("create");
   };
 
@@ -4196,15 +4205,30 @@ export default function Marketplace() {
     }
     returnToCertificateAfterSignIn.current = null;
     const formElement = event.currentTarget;
+    const accountType = registrationAccountType;
+    if (!accountType) {
+      setNotice("Choose an account type before continuing.");
+      return;
+    }
     await withProgress("account-create", async () => {
       const form = new FormData(formElement);
       if (isSupabaseConfigured) {
+        const accountDetails = accountType === "individual"
+          ? {
+            firstName: form.get("firstName"), surname: form.get("surname"),
+            nin: form.get("nin"),
+          }
+          : {
+            companyName: form.get("companyName"),
+            companyRegistrationNumber: form.get("companyRegistrationNumber"),
+            companyRepresentativeName: form.get("companyRepresentativeName"),
+          };
         const response = await fetch("/api/auth/website-account", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            firstName: form.get("firstName"), surname: form.get("surname"), email: form.get("email"),
-            phone: form.get("phone"), nin: form.get("nin"), password: form.get("password"),
+            accountType, ...accountDetails,
+            email: form.get("email"), phone: form.get("phone"), password: form.get("password"),
             country: form.get("deliveryCountry"), region: form.get("deliveryRegion"),
             district: form.get("deliveryDistrict"), address: form.get("deliveryAddress"),
           }),
@@ -5624,6 +5648,8 @@ export default function Marketplace() {
           <div className="admin-account-filters" aria-label="Filter accounts">
             {([
               ["all", "All"],
+              ["individual", "Individuals"],
+              ["company", "Companies"],
               ["active", "Active"],
               ["deactivated", "Deactivated"],
               ["approvedLicence", "Approved licence"],
@@ -5642,7 +5668,7 @@ export default function Marketplace() {
             const busy = busyAccountId === account.id;
             return <details className="admin-account-disclosure" key={account.id}>
               <summary className="admin-account-summary">
-                <span className="admin-account-summary-identity"><strong>{account.display_name}</strong><small>{account.username}</small></span>
+              <span className="admin-account-summary-identity"><strong>{account.account_type === "company" ? account.company_name || account.display_name : account.display_name}</strong><span className="admin-account-identity-line"><small>{account.username}</small><small className={`admin-account-type-badge${account.account_type === "company" ? " is-company" : ""}`}>{account.account_type === "company" ? "Company" : "Individual"}</small></span></span>
                 <span className="admin-account-summary-statuses">
                   <span className={`admin-account-status ${account.is_active ? "is-active" : "is-inactive"}`}>{account.is_active ? "Active" : "Deactivated"}</span>
                   <span className={`admin-account-status ${account.subscription ? "is-subscribed" : "is-not-subscribed"}`}>{account.subscription ? "Subscribed" : "Not subscribed"}</span>
@@ -5652,10 +5678,17 @@ export default function Marketplace() {
                 <ChevronDown className="admin-account-disclosure-chevron" size={16} aria-hidden="true" />
               </summary>
               <StaffTaskClaim type="website_account" taskId={account.id} enabled={role === "staff"} onNotice={setNotice}>{({ canAct }) => <article className="admin-account-row">
+              {role === "admin" && account.account_type === "company" && <div className="admin-account-company-details">
+                <strong>Company information</strong>
+                <small><strong>Company Name:</strong> {account.company_name || account.display_name}</small>
+                <small><strong>Representative Name:</strong> {account.company_representative_name || "Not recorded"}</small>
+                <small><strong>Registration Number:</strong> {account.company_registration_number || "Not recorded"}</small>
+                <small><strong>Company Location:</strong> {[account.delivery_country, account.delivery_region, account.delivery_district, account.delivery_address].filter(Boolean).join(", ") || "Not recorded"}</small>
+              </div>}
               {role === "admin" && <div className="admin-account-contact-details">
                 <small><strong>Phone:</strong> {account.phone || "No phone number"}</small>
                 <small><strong>Email:</strong> {account.email || "Not recorded"}</small>
-                <small><strong>NIDA NIN:</strong> {account.nin || "Not recorded"}</small>
+                {account.account_type === "individual" && <small><strong>NIDA NIN:</strong> {account.nin || "Not recorded"}</small>}
               </div>}
               <div className="admin-account-counts">
                 <span><strong>{totalPosts}</strong> total posted</span>
@@ -5984,20 +6017,46 @@ export default function Marketplace() {
         {accountCreationDisabled
           ? <p className="dialog-copy">Account creation is suspended for now. Please try again later.</p>
           : <>
-            <p className="dialog-copy">Create your account to buy, sell, or both.</p>
-            <form className="form-stack form-scroll create-account-form" onSubmit={createAccount}>
-              <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Surname" name="surname" required autoComplete="family-name" /></div>
-              <Field label="Email address" name="email" type="email" required autoComplete="email" />
-              <Field label="Phone number" name="phone" type="tel" required autoComplete="tel" />
-              <label className="field-label">Tanzania National Identification Number (NIN)
-                <input className="text-input" name="nin" type="text" required autoComplete="off" inputMode="numeric" pattern="[0-9]{20}" minLength={20} maxLength={20} title="Enter your 20-digit Tanzania NIDA NIN." placeholder="20 digits" />
-              </label>
-              <div className="field-row"><Field label="Country" name="deliveryCountry" required autoComplete="country-name" /><Field label="Region" name="deliveryRegion" required autoComplete="address-level1" /></div>
-              <div className="field-row"><Field label="District" name="deliveryDistrict" required autoComplete="address-level2" /><Field label="Street address" name="deliveryAddress" required autoComplete="street-address" /></div>
-              <Field label="Password" name="password" type="password" required minLength={8} autoComplete="new-password" />
-              <button className="button button-dark form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create")}>{busyActions.has("account-create") ? "Creating account…" : <>Create account <ArrowUpRight size={16} /></>}</button>
-            </form>
-            <p className="form-footnote create-account-email-note">We’ll email your username to the email address you provide.</p>
+            <p className="dialog-copy">{registrationAccountType
+              ? registrationAccountType === "individual" ? "Create your individual account to buy, sell, or both." : "Create a company account to buy, sell, or both."
+              : "Choose the type of account you want to create."}</p>
+            {!registrationAccountType
+              ? <div className="account-type-options">
+                <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("individual")}>
+                  <strong>Individual Account</strong><span>Register as an individual.</span><ArrowUpRight size={17} aria-hidden="true" />
+                </button>
+                <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("company")}>
+                  <strong>Company Account</strong><span>Register a business and its representative.</span><ArrowUpRight size={17} aria-hidden="true" />
+                </button>
+              </div>
+              : <>
+                <button className="account-type-back" type="button" onClick={() => setRegistrationAccountType(null)}><ArrowLeft size={14} /> Change account type</button>
+                <form className="form-stack form-scroll create-account-form" onSubmit={createAccount}>
+                  {registrationAccountType === "individual"
+                    ? <>
+                      <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Surname" name="surname" required autoComplete="family-name" /></div>
+                      <Field label="Email address" name="email" type="email" required autoComplete="email" />
+                      <Field label="Phone number" name="phone" type="tel" required autoComplete="tel" />
+                      <label className="field-label">Tanzania National Identification Number (NIN)
+                        <input className="text-input" name="nin" type="text" required autoComplete="off" inputMode="numeric" pattern="[0-9]{20}" minLength={20} maxLength={20} title="Enter your 20-digit Tanzania NIDA NIN." placeholder="20 digits" />
+                      </label>
+                      <div className="field-row"><Field label="Country" name="deliveryCountry" required autoComplete="country-name" /><Field label="Region" name="deliveryRegion" required autoComplete="address-level1" /></div>
+                      <div className="field-row"><Field label="District" name="deliveryDistrict" required autoComplete="address-level2" /><Field label="Street address" name="deliveryAddress" required autoComplete="street-address" /></div>
+                    </>
+                    : <>
+                      <Field label="Company name" name="companyName" required maxLength={160} autoComplete="organization" />
+                      <Field label="Registration number (TIN or BRELA Registration Number)" name="companyRegistrationNumber" required maxLength={100} autoComplete="off" />
+                      <Field label="Company representative name" name="companyRepresentativeName" required maxLength={120} autoComplete="name" />
+                      <Field label="Company phone number" name="phone" type="tel" required maxLength={40} autoComplete="tel" />
+                      <Field label="Company email address" name="email" type="email" required maxLength={254} autoComplete="email" />
+                      <div className="field-row"><Field label="Company country" name="deliveryCountry" required maxLength={100} autoComplete="country-name" /><Field label="Company region" name="deliveryRegion" required maxLength={100} autoComplete="address-level1" /></div>
+                      <div className="field-row"><Field label="Company district" name="deliveryDistrict" required maxLength={100} autoComplete="address-level2" /><Field label="Company street address" name="deliveryAddress" required maxLength={300} autoComplete="street-address" /></div>
+                    </>}
+                  <Field label="Password" name="password" type="password" required minLength={8} autoComplete="new-password" />
+                  <button className="button button-dark form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create")}>{busyActions.has("account-create") ? "Creating account…" : <>Create account <ArrowUpRight size={16} /></>}</button>
+                </form>
+                <p className="form-footnote create-account-email-note">We’ll email your username to the email address you provide.</p>
+              </>}
             <div className="account-dialog-actions">
               <Link className="switch-dialog" href="/user-guide">Read the Buyer &amp; Seller Guide</Link>
               <button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Already registered? <strong>Sign in</strong></button>
@@ -6284,7 +6343,7 @@ export default function Marketplace() {
   </main>;
 }
 
-function Field(props: { label: string; name: string; type?: string; required?: boolean; placeholder?: string; autoComplete?: string; min?: string; step?: string; minLength?: number; pattern?: string; defaultValue?: string }) {
+function Field(props: { label: string; name: string; type?: string; required?: boolean; placeholder?: string; autoComplete?: string; min?: string; step?: string; minLength?: number; maxLength?: number; pattern?: string; defaultValue?: string }) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const { label, ...inputProps } = props;
   if (inputProps.type !== "password") {

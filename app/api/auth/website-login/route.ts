@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   try {
     const admin = createSupabaseAdminClient();
     const { data: account, error } = await admin.from("website_accounts")
-      .select("id, username, display_name, password_hash, is_active, session_version, nin")
+      .select("id, username, display_name, password_hash, is_active, session_version, nin, account_type")
       .eq("username", accountUsername)
       .maybeSingle();
     if (error || !account || !account.is_active || !(await verifyWebsitePassword(password, account.password_hash))) {
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       id: account.id,
       username: account.username,
       displayName: account.display_name,
-      ninRequired: !account.nin,
+      ninRequired: account.account_type !== "company" && !account.nin,
       accessToken: createWebsiteSessionToken(account.id, account.session_version),
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {
