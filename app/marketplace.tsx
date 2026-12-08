@@ -75,8 +75,8 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
 }
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string } };
-type Seller = { id: number; user_id?: string; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; verified_seller?: boolean; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
-type Buyer = { id: number; user_id?: string; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: "Processed" | "Unprocessed"; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; verified_seller?: boolean; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: "Processed" | "Unprocessed"; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type ProduceCount = { name: string; count: number };
 type ProduceDistribution = { total: number; produce: ProduceCount[] };
 type MarketplaceProduceStats = { buyerRequests: ProduceDistribution; sellerListings: ProduceDistribution };
@@ -145,6 +145,16 @@ function parseWebsiteAccountType(value: unknown): WebsiteAccountType | null {
   if (value === "individual" || value === "individual_trader") return "individual_trader";
   if (value === "farmer_producer" || value === "company") return value;
   return null;
+}
+
+function getMarketplaceAccountTypeBadge(accountType: WebsiteAccountType | null | undefined) {
+  if (!accountType) return null;
+  const badgeDetails: Record<WebsiteAccountType, { className: string; label: string }> = {
+    farmer_producer: { className: "is-farmer-producer", label: "Farmer/Producer account type" },
+    individual_trader: { className: "is-individual-trader", label: "Individual Trader account type" },
+    company: { className: "is-company", label: "Company account type" },
+  };
+  return badgeDetails[accountType];
 }
 
 function parseWebsiteSellerProfile(value: unknown): WebsiteSellerProfile | null {
@@ -783,7 +793,7 @@ async function loadMarketplaceListings(
       ? row.signed_image_gallery_urls.filter((url: unknown): url is string => typeof url === "string" && Boolean(url))
       : (await Promise.all(imageGalleryPaths.map((path: string) => getSignedProduceImageUrl(supabase, path)))).filter(Boolean);
     return {
-      id: Number(row.id), user_id: row.website_user_id ?? row.user_id, is_own: ownedSellerListingIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
+      id: Number(row.id), user_id: row.website_user_id ?? row.user_id, account_type: parseWebsiteAccountType(row.account_type), is_own: ownedSellerListingIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
       available_weight: row.available_weight == null ? String(row.weight) : String(row.available_weight),
       minimum_purchase_weight: row.minimum_purchase_weight == null ? undefined : String(row.minimum_purchase_weight),
       color: typeof row.color === "string" ? row.color : "",
@@ -806,7 +816,7 @@ async function loadMarketplaceListings(
     } satisfies Seller;
   }));
   const buyers = buyerRows.map((row) => ({
-    id: Number(row.id), user_id: row.website_user_id ?? row.user_id, is_own: ownedBuyerRequestIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
+    id: Number(row.id), user_id: row.website_user_id ?? row.user_id, account_type: parseWebsiteAccountType(row.account_type), is_own: ownedBuyerRequestIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
     unit: row.unit as Unit, color: row.color, shape: row.shape as Buyer["shape"], quality: row.quality,
     offer: String(row.offer), currency: row.currency as Currency, buyer: row.buyer_name, location: row.location,
     email: row.email ?? "", phone: row.phone ?? "", status: row.status as SubmissionStatus, review_message: row.review_message,
@@ -6204,6 +6214,7 @@ export default function Marketplace() {
           const reservationLabel = "Reserved for a buyer · payment verification";
           const isInCart = role === "user" && cartListingAccountId === userId && cartListingIds.has(listing.id);
           const hasImage = Boolean(listing.image) && !failedSellerImageIds.has(listing.id);
+          const accountTypeBadge = getMarketplaceAccountTypeBadge(listing.account_type);
           return <article className="seller-card" key={listing.id} style={getMarketplaceCardStyleProperties(marketplaceCardAppearance.seller)}>
             <div className="seller-photo" style={{ backgroundColor: listing.accent }} role="group" aria-label={`${listing.produce} photos`}>
               {!hasImage && <Wheat size={38} strokeWidth={1.2} />}
@@ -6212,6 +6223,7 @@ export default function Marketplace() {
               {isReserved && <span className="photo-tag reservation-photo-tag">{reservationLabel}</span>}
               {Boolean(listing.image_gallery?.some(Boolean)) && <button className="seller-gallery-trigger" type="button" onClick={() => showSellerGallery(listing)}>View more images</button>}
             </div>
+            {accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} seller-account-type-pill marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}
             <div className="seller-card-info">
               <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3>{listing.color && <span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "variety")} title={`Variety: ${listing.color}`} data-no-translate>{listing.color}</span>}</div><span className="weight-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "quantity")} data-no-translate>{isReserved ? "Reserved" : "Available"}: {displayedWeight} {formatWeightUnit(listing.unit)} · Min {minimumPurchaseWeight} {formatWeightUnit(listing.unit)}</span></div>
               <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</div>{listing.comment && <span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "grade")} title={`Grade: ${listing.comment}`} data-no-translate>{listing.comment}</span>}</div>
@@ -6229,8 +6241,9 @@ export default function Marketplace() {
       <section className="listing-section buyer-section" aria-labelledby="buyer-heading"><div className="section-head"><div className="section-title-wrap"><span className="section-index buyer-index">02</span><div><div className="section-kicker">MARKET DEMAND</div><div className="section-heading-line"><h2 id="buyer-heading">Buyer requests <span className="count-badge count-badge-light">{visibleBuyers.length}</span></h2><button className="produce-stats-trigger" type="button" aria-haspopup="dialog" onClick={(event) => openProduceStats("buyerRequests", event.currentTarget)}>Demand graph</button></div></div></div><div className="section-controls"><button className="button button-lime section-post" type="button" disabled={busyActions.has("open-buy")} onClick={() => void openListing("buy")}>{busyActions.has("open-buy") ? "Opening…" : <><Plus size={15} /> Post a request</>}</button><button className="round-control round-control-light" type="button" aria-label="Scroll buyer requests left" onClick={() => scrollRail(buyerRail.current, -1)}><ArrowLeft size={17} /></button><button className="round-control round-control-light" type="button" aria-label="Scroll buyer requests right" onClick={() => scrollRail(buyerRail.current, 1)}><ArrowRight size={17} /></button></div></div>
         {query && !visibleBuyers.length ? <div className="empty-search empty-search-dark">{marketplaceSearchLoading ? "Searching requests…" : `No requests match “${query}”.`}</div> : <div className="buyer-rail" ref={buyerRail} style={{ gridTemplateRows: `repeat(${buyerCardsPerColumn}, max-content)` }}>{visibleBuyers.map((request) => {
           const isOwnRequest = role === "user" && (request.is_own || request.user_id === userId);
+          const accountTypeBadge = getMarketplaceAccountTypeBadge(request.account_type);
           return <article className="buyer-card" key={request.id} style={getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer)}>
-            <div className="buyer-card-top"><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location")} data-no-translate>{request.location}</span></div>
+            <div className={accountTypeBadge ? "buyer-card-top has-account-type-pill" : "buyer-card-top"}><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location")} data-no-translate>{request.location}</span>{accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}</div>
             <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "produceName")} data-no-translate>{request.produce}</span></h3>
             <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityValue")} data-no-translate>{request.weight} {formatWeightUnit(request.unit)}</strong></div>{request.color && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "varietyLabel")}>VARIETY</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "varietyValue")} data-no-translate>{request.color}</strong></div>}{request.quality && request.quality !== "Not specified" && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "gradeLabel")}>GRADE</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "gradeValue")} data-no-translate>{request.quality}</strong></div>}</div>
             <div className="buyer-card-bottom">

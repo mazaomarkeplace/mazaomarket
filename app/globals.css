@@ -726,7 +726,7 @@ h1, h2, h3, p { margin-top: 0; }
 .marketplace-load-more { display: flex; justify-content: center; margin-top: 12px; }
 .seller-rail::-webkit-scrollbar, .buyer-rail::-webkit-scrollbar { display: none; }
 .buyer-card { height: 313px; min-height: 227px; }
-.seller-card { display: flex; width: 100%; min-width: 0; height: auto; flex-direction: column; scroll-snap-align: start; border: 1px solid #e5e8e1; background: #fff; }
+.seller-card { position: relative; display: flex; width: 100%; min-width: 0; height: auto; flex-direction: column; scroll-snap-align: start; border: 1px solid #e5e8e1; background: #fff; }
 .seller-empty-card { border-style: dashed; border-color: #cdd7cb; background: #f7f9f5; }
 .seller-photo { position: relative; flex: 0 0 auto; aspect-ratio: 1.57; display: grid; place-items: center; overflow: hidden; background-position: center; background-size: cover; color: #ffffffa8; }
 .seller-empty-photo { border-bottom: 1px dashed #cdd7cb; background: #f1f4ee; color: #869586; }
@@ -737,6 +737,11 @@ h1, h2, h3, p { margin-top: 0; }
 .photo-tag { position: absolute; z-index: 1; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 7px; background: #ffffffed; color: #415446; font-size: 8px; font-weight: 700; }
 .photo-tag span { width: 5px; height: 5px; border-radius: 50%; background: #62a46a; }
 .reservation-photo-tag { top: auto; right: 8px; bottom: 8px; left: 8px; display: block; line-height: 1.4; }
+.marketplace-account-type-pill { display: inline-block; width: 26px; height: 10px; flex: 0 0 auto; border: 1px solid transparent; border-radius: 999px; box-shadow: 0 1px 3px #0004; pointer-events: none; }
+.marketplace-account-type-pill.is-farmer-producer { border-color: #4b7f46; background: #74a96b; }
+.marketplace-account-type-pill.is-individual-trader { border-color: #a5761b; background: #d9aa42; }
+.marketplace-account-type-pill.is-company { border-color: #526f87; background: #8aa5bd; }
+.seller-account-type-pill { position: absolute; z-index: 4; top: 10px; right: 10px; }
 .photo-action { position: absolute; z-index: 1; right: 10px; bottom: 10px; width: 31px; height: 31px; border-color: #ffffff77; border-radius: 50%; background: #ffffffeb; color: #273a2e; transition: transform .2s; }
 .photo-action:hover { transform: rotate(45deg); }
 .seller-card-info { padding: 12px 13px 13px; }
@@ -1144,6 +1149,7 @@ h1, h2, h3, p { margin-top: 0; }
 .buyer-card { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; padding: 16px 16px 13px; scroll-snap-align: start; border: 1px solid #456457; background: #1c4437; color: #f6f7f1; }
 .buyer-empty-card { align-items: center; justify-content: center; border-style: dashed; border-color: #668274; color: #a4b8aa; animation: none; }
 .buyer-card-top, .buyer-card-bottom { display: flex; align-items: center; justify-content: space-between; }
+.buyer-card-top.has-account-type-pill { gap: 8px; }
 .wanted-tag { display: flex; align-items: center; gap: 4px; color: var(--lime); font-size: 8px; font-weight: 700; }
 .buyer-location { max-width: 120px; overflow: hidden; color: #a9b9ae; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .buyer-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 13px; font-family: var(--font-display), Georgia, serif; font-size: 21px; font-weight: 500; }

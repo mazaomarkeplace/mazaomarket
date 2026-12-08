@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 export type MarketplaceCardAlignment = "spread" | "left" | "center" | "right";
 
 export const SELLER_CARD_POSITION_ITEMS = [
+  { key: "accountTypeBadge", label: "Account type pill" },
   { key: "produceName", label: "Produce name" },
   { key: "variety", label: "Variety" },
   { key: "quantity", label: "Quantity" },
@@ -16,6 +17,7 @@ export const SELLER_CARD_POSITION_ITEMS = [
 export const BUYER_CARD_POSITION_ITEMS = [
   { key: "wantedLabel", label: "Needed label" },
   { key: "location", label: "Location" },
+  { key: "accountTypeBadge", label: "Account type pill" },
   { key: "produceName", label: "Produce name" },
   { key: "quantityLabel", label: "Quantity label" },
   { key: "quantityValue", label: "Quantity value" },

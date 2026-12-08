@@ -92,7 +92,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
 
   return <section className="admin-marketplace-card-editor" aria-label="Marketplace card styling editor">
     <div className="admin-marketplace-card-editor-heading">
-      <div><span>CARD TEXT DESIGN</span><h3>Live card preview</h3></div>
+      <div><span>CARD DESIGN</span><h3>Live card preview</h3></div>
       <div className="admin-marketplace-card-tabs" role="group" aria-label="Choose card type">
         <button type="button" className={kind === "seller" ? "is-active" : ""} aria-pressed={kind === "seller"} onClick={() => setKind("seller")}>Seller card</button>
         <button type="button" className={kind === "buyer" ? "is-active" : ""} aria-pressed={kind === "buyer"} onClick={() => setKind("buyer")}>Buyer card</button>
@@ -112,6 +112,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
           ? <div className="seller-rail admin-marketplace-card-preview-rail" style={{ gridTemplateRows: "repeat(1, max-content)" }}>
             <article className="seller-card" style={getMarketplaceCardStyleProperties(settings)}>
               <div className="seller-photo admin-marketplace-card-preview-photo"><Wheat size={38} strokeWidth={1.2} /></div>
+              <span className="marketplace-account-type-pill is-farmer-producer seller-account-type-pill marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" />
               <div className="seller-card-info">
                 <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3><span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "variety")}>Katumani</span></div><span className="weight-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantity")}>50 kg</span></div>
                 <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000</div><span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "grade")}>Grade 1</span></div>
@@ -122,7 +123,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
           </div>
           : <div className="buyer-rail admin-marketplace-card-preview-rail" style={{ gridTemplateRows: "repeat(1, max-content)" }}>
             <article className="buyer-card" style={getMarketplaceCardStyleProperties(settings)}>
-              <div className="buyer-card-top"><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Dodoma</span></div>
+              <div className="buyer-card-top has-account-type-pill"><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Dodoma</span><span className="marketplace-account-type-pill is-farmer-producer marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" /></div>
               <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Dry beans</span></h3>
               <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityValue")}>200 kg</strong></div><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "varietyLabel")}>VARIETY</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "varietyValue")}>Rose coco</strong></div><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gradeLabel")}>GRADE</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gradeValue")}>Premium</strong></div></div>
               <div className="buyer-card-bottom"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerLabel")}>OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerValue")}>TSh 2,000/kg</strong></div><button className="private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Send private offer</button></div>
@@ -145,7 +146,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
       </fieldset>
 
       <section className="admin-marketplace-card-position-controls" aria-labelledby="admin-marketplace-card-position-heading">
-        <div><h4 id="admin-marketplace-card-position-heading">Individual text positions</h4><p>Adjust each text item independently. Controls match the {previewMode} preview.</p></div>
+        <div><h4 id="admin-marketplace-card-position-heading">Individual element positions</h4><p>Adjust each text item or account type pill independently. Controls match the {previewMode} preview.</p></div>
         <div className="admin-marketplace-card-position-list">
           {positionItems.map((item) => {
             const position = settings.positions[item.key] ?? { desktopX: 0, desktopY: 0, phoneX: 0, phoneY: 0 };

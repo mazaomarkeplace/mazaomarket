@@ -92,3 +92,13 @@ Active subscription plan prices are readable through the public Data API. Subscr
 - Only the admin signs in through Supabase Auth. The server checks the profile's admin role before issuing a Supabase session.
 - Website users can submit and manage their own pending or rejected requests; the admin reviews submissions using the Supabase-backed queue.
 - Website users must submit a produce-trader verification document before they can list produce. Verification files are private and accept PDF, JPEG, or PNG up to 10 MB; admin rejection requires a reason before the user can replace and resubmit a document.
+
+## Marketplace account-type pills
+
+Approved seller listings and buyer requests show a color-only pill for the account type; no visible text is added to the cards. The colors are:
+
+- Green: Farmer/Producer
+- Amber: Individual Trader
+- Blue-gray: Company
+
+The pill also has a screen-reader label. In Admin > Marketplace cards, its position can be adjusted independently for seller and buyer cards, with separate desktop and phone offsets. Run `supabase/marketplace-account-type-badges.sql` after `supabase/farmer-producer-accounts.sql`, `supabase/marketplace-private-offers.sql`, `supabase/partial-stock-purchases.sql`, and `supabase/staff-contact-privacy.sql`. Re-run it after any later SQL script that recreates the public listing or buyer-request views.
