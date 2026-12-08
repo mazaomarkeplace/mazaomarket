@@ -86,10 +86,10 @@ export async function sendPendingSellerAvailabilityEmails(orderId?: string) {
       ? new Date(order.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
       : "the deadline shown in My orders";
     const orderItemsText = claimedSellerItems.map((item) =>
-      `- ${item.mineral_name}: ${item.weight} ${item.unit} - ${item.currency} ${Number(item.total_price).toLocaleString()}`,
+      `- ${item.mineral_name}: ${item.weight} ${item.unit} - ${item.currency} ${Number(item.total_price).toLocaleString("en-US")}`,
     ).join("\n");
     const orderItemsHtml = claimedSellerItems.map((item) =>
-      `<li>${escapeHtml(item.mineral_name)}: ${escapeHtml(String(item.weight))} ${escapeHtml(item.unit)} - ${escapeHtml(item.currency)} ${Number(item.total_price).toLocaleString()}</li>`,
+      `<li>${escapeHtml(item.mineral_name)}: ${escapeHtml(String(item.weight))} ${escapeHtml(item.unit)} - ${escapeHtml(item.currency)} ${Number(item.total_price).toLocaleString("en-US")}</li>`,
     ).join("");
     const itemIds = claimedSellerItems.map((item) => item.id);
 

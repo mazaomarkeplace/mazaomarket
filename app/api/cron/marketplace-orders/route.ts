@@ -72,7 +72,7 @@ export async function GET(request: Request) {
         await sendGmailEmail({
           to: buyer.email,
           subject: `New private produce offer from ${seller?.username ?? "a Mazaomarket seller"}`,
-          text: `Hello ${buyer.display_name ?? "buyer"},\n\n${seller?.username ?? "A seller"} has sent you a private offer for ${offer.produce_name}. The total price is ${offer.currency} ${Number(offer.total_price).toLocaleString()}.\n\nSign in to review the product details and quality certificate (if provided), then accept or decline the offer. Accepting does not charge you; you will still confirm checkout details and submit payment proof for admin verification.\n\n${signInUrl.toString()}\n\nMazaomarket`,
+          text: `Hello ${buyer.display_name ?? "buyer"},\n\n${seller?.username ?? "A seller"} has sent you a private offer for ${offer.produce_name}. The total price is ${offer.currency} ${Number(offer.total_price).toLocaleString("en-US")}.\n\nSign in to review the product details and quality certificate (if provided), then accept or decline the offer. Accepting does not charge you; you will still confirm checkout details and submit payment proof for admin verification.\n\n${signInUrl.toString()}\n\nMazaomarket`,
         });
         const { error: sentUpdateError } = await admin.from("marketplace_private_offers")
           .update({
@@ -294,7 +294,7 @@ export async function GET(request: Request) {
         await sendGmailEmail({
           to: item.seller_email,
           subject: `Payment verified: dispatch order ${order.control_number}`,
-          text: `Payment for order ${order.control_number} is verified. Dispatch ${item.produce_name} (${item.weight} ${item.unit}) and record courier tracking in My orders.\n\nBuyer: ${order.buyer_name}\nPhone: ${order.buyer_phone}\nDelivery: ${order.delivery_address}, ${order.delivery_district}, ${order.delivery_region}, ${order.delivery_country}\nSeller payout (excluding Mazaomarket fee): ${item.currency} ${Number(item.seller_amount).toLocaleString()}\n\nThe buyer email is intentionally not included. Sign in at ${getPublicAppUrl()}.`,
+          text: `Payment for order ${order.control_number} is verified. Dispatch ${item.produce_name} (${item.weight} ${item.unit}) and record courier tracking in My orders.\n\nBuyer: ${order.buyer_name}\nPhone: ${order.buyer_phone}\nDelivery: ${order.delivery_address}, ${order.delivery_district}, ${order.delivery_region}, ${order.delivery_country}\nSeller payout (excluding Mazaomarket fee): ${item.currency} ${Number(item.seller_amount).toLocaleString("en-US")}\n\nThe buyer email is intentionally not included. Sign in at ${getPublicAppUrl()}.`,
         });
         const { error } = await admin.from("marketplace_order_items")
           .update({ dispatch_email_sent_at: new Date().toISOString() }).eq("id", item.id).is("dispatch_email_sent_at", null);
@@ -392,7 +392,7 @@ export async function GET(request: Request) {
         await sendGmailEmail({
           to: item.seller_email,
           subject: `Seller payout due for order ${order.control_number}`,
-          text: `Seller payout for your item in order ${order.control_number} is due. The amount excludes the Mazaomarket fee: ${item.currency} ${Number(item.seller_amount).toLocaleString()}. The administrator will transfer it outside the app and record the transaction reference.\n\nMazaomarket`,
+          text: `Seller payout for your item in order ${order.control_number} is due. The amount excludes the Mazaomarket fee: ${item.currency} ${Number(item.seller_amount).toLocaleString("en-US")}. The administrator will transfer it outside the app and record the transaction reference.\n\nMazaomarket`,
         });
         const { error } = await admin.from("marketplace_order_items")
           .update({ payout_due_email_sent_at: new Date().toISOString() }).eq("id", item.id).is("payout_due_email_sent_at", null);

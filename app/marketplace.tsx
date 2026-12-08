@@ -498,7 +498,16 @@ function onBrowserResume(refresh: () => void | Promise<void>) {
   };
 }
 
-const money = (value: string, currency: Currency) => `${currency === "TZS" ? "TSh" : "$"} ${value}`;
+const money = (value: string, currency: Currency) => {
+  const numericValue = value.replace(/,/g, "");
+  const fractionDigits = numericValue.match(/\.(\d+)$/)?.[1].length ?? 0;
+  const formattedValue = new Intl.NumberFormat("en-US", {
+    useGrouping: true,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(Number(numericValue));
+  return `${currency === "TZS" ? "TSh" : "$"} ${formattedValue}`;
+};
 const produceDetails = (variety: string | null | undefined, grade: string | null | undefined) => {
   const details = [
     variety && `Variety: ${variety}`,
@@ -5970,7 +5979,7 @@ export default function Marketplace() {
           <div className="admin-subscription-plans">
             <div className="admin-queue-heading"><div><span>AVAILABLE PLANS</span><h3>Saved durations</h3></div><strong>{subscriptionPlans.length}</strong></div>
             {subscriptionPlans.length ? <div className="admin-subscription-plan-list">{subscriptionPlans.map((plan) => <article className="admin-subscription-plan" key={plan.id}>
-              <div><strong>{plan.months} month{plan.months === 1 ? "" : "s"}</strong><span>{money(plan.price_tzs, "TZS")} · ${Number(plan.price_usd).toFixed(2)} USD</span></div>
+              <div><strong>{plan.months} month{plan.months === 1 ? "" : "s"}</strong><span>{money(plan.price_tzs, "TZS")} · {money(Number(plan.price_usd).toFixed(2), "USD")}</span></div>
               <button className="button button-outline" type="button" onClick={() => { setEditingSubscriptionPlanId(plan.id); setSubscriptionPlanForm({ months: String(plan.months), price_tzs: String(plan.price_tzs), price_usd: String(plan.price_usd) }); }}>Edit</button>
             </article>)}</div> : <p className="admin-empty">No subscription plans saved yet.</p>}
           </div>
@@ -6479,7 +6488,7 @@ export default function Marketplace() {
                   : null;
               return <article className={`user-subscription-plan${isCurrentPlan ? " is-current" : ""}`} key={plan.id}>
                 <div className="user-subscription-plan-heading"><strong>{plan.months} month{plan.months === 1 ? "" : "s"}</strong>{planStatus && <span>{planStatus}</span>}</div>
-                <div className="user-subscription-prices"><span><strong>{money(Number(plan.price_tzs).toFixed(0), "TZS")}</strong></span>{showUsdOption && <span><strong>${Number(plan.price_usd).toFixed(2)} USD</strong></span>}</div>
+                <div className="user-subscription-prices"><span><strong>{money(Number(plan.price_tzs).toFixed(0), "TZS")}</strong></span>{showUsdOption && <span><strong>{money(Number(plan.price_usd).toFixed(2), "USD")}</strong></span>}</div>
                 <div className={`user-subscription-actions${showUsdOption ? "" : " is-single-option"}`}>
                   <button className="button button-dark" type="button" disabled={planLocked || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "TZS" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : pendingUserSubscription ? "Awaiting confirmation" : "Choose plan"}</button>
                   {showUsdOption && <button className="button button-outline" type="button" disabled={planLocked || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "USD" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : pendingUserSubscription ? "Awaiting confirmation" : "Choose USD"}</button>}
