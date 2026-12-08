@@ -6167,11 +6167,11 @@ export default function Marketplace() {
               <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3>{listing.color && <span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "variety")} title={`Variety: ${listing.color}`} data-no-translate>{listing.color}</span>}</div></div>
               <div className="seller-stock-row">
                 <div className="seller-stock-item">
-                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockLabel")}>{isReserved ? "Reserved stock" : "Available stock"}</span>
+                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockLabel")}>{isReserved ? "Reserved" : "Available"}</span>
                   <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockValue")} data-no-translate>{displayedWeight} {formatWeightUnit(listing.unit)}</strong>
                 </div>
                 <div className="seller-stock-item">
-                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderLabel")}>Minimum order</span>
+                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderLabel")}>Min. Order</span>
                   <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.unit)}</strong>
                 </div>
               </div>
