@@ -40,9 +40,6 @@ create table if not exists public.marketplace_private_offers (
   shape text not null check (shape in ('Processed', 'Unprocessed')),
   quality text not null,
   image_path text not null,
-  product_certificate_path text,
-  product_certificate_file_name text,
-  product_certificate_content_type text,
   decline_reason text,
   decline_explanation text,
   declined_at timestamptz,
@@ -80,7 +77,10 @@ alter table public.marketplace_private_offers
   add column if not exists availability_confirmed_at timestamptz,
   add column if not exists checkout_deadline timestamptz,
   add column if not exists buyer_offer_email_sent_at timestamptz,
-  add column if not exists buyer_offer_email_claimed_at timestamptz;
+  add column if not exists buyer_offer_email_claimed_at timestamptz,
+  add column if not exists decline_reason text,
+  add column if not exists decline_explanation text,
+  add column if not exists declined_at timestamptz;
 
 alter table public.marketplace_private_offers
   alter column availability_confirmed_at set default now();

@@ -31,19 +31,6 @@ export type FinalizedOfferDetails = {
   district: string;
 };
 
-async function encodeCertificate(file: File) {
-  if (file.size > 10 * 1024 * 1024 || !["application/pdf", "image/jpeg", "image/png"].includes(file.type)) {
-    throw new Error("Choose a PDF, JPG, or PNG produce quality certificate smaller than 10 MB.");
-  }
-  const bytes = await file.arrayBuffer();
-  let binary = "";
-  const chunk = new Uint8Array(bytes);
-  for (let index = 0; index < chunk.length; index += 0x8000) {
-    binary += String.fromCharCode(...chunk.subarray(index, index + 0x8000));
-  }
-  return { data: `data:${file.type};base64,${btoa(binary)}`, name: file.name.slice(0, 180), type: file.type };
-}
-
 async function encodeProducePhoto(file: File) {
   if (file.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png"].includes(file.type)) {
     throw new Error("Choose a JPG or PNG product photo smaller than 5 MB.");
@@ -148,10 +135,6 @@ export default function PrivateOfferForm({
     setPhotoError("");
     try {
       const imageData = await encodeProducePhoto(photo);
-      const certificate = values.get("certificate");
-      const certificateData = certificate instanceof File && certificate.size > 0
-        ? await encodeCertificate(certificate)
-        : null;
       onSubmit({
         action: "send_offer",
         requestId,
@@ -169,7 +152,6 @@ export default function PrivateOfferForm({
         sellerAmount: Number(sellerAmount),
         currency,
         imageData,
-        certificateData,
       });
     } catch (error) {
       setPhotoError(error instanceof Error ? error.message : "Could not prepare the product photo.");
@@ -205,7 +187,6 @@ export default function PrivateOfferForm({
         <label>District<input name="district" required maxLength={100} /></label>
       </div>
       <label>Product photo<input name="image" type="file" accept="image/jpeg,image/png" required /><small>JPG or PNG · square crop · max 5 MB</small></label>
-      <label>Produce quality certificate <small>(optional — shown privately to buyer and seller)</small><input name="certificate" type="file" accept="application/pdf,image/jpeg,image/png" /><small>PDF, JPG, or PNG · max 10 MB</small></label>
       <label className="private-offer-availability-confirmation">
         <input name="availabilityConfirmed" type="checkbox" required />
         I confirm this product is currently available and I will honor this offer during the buyer’s payment window.

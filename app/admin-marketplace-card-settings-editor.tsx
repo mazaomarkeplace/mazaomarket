@@ -30,13 +30,15 @@ const ELEMENT_DEFAULT_COLORS: Record<CardKind, Partial<Record<MarketplaceCardPos
   seller: {
     produceName: "#26382e",
     variety: "#788277",
-    quantity: "#788277",
+    stockLabel: "#758174",
+    stockValue: "#445b49",
+    minimumOrderLabel: "#758174",
+    minimumOrderValue: "#445b49",
     price: "#395c46",
     grade: "#788277",
     location: "#788277",
     reservation: "#415446",
     gallery: "#395c46",
-    certificate: "#395c46",
     action: "#ffffff",
   },
   buyer: {
@@ -60,7 +62,7 @@ function getDefaultElementColor(kind: CardKind, key: MarketplaceCardPositionKey,
   if (key === "produceName") return settings.titleColor ?? defaultColor;
   if (kind === "seller" && key === "price") return settings.priceColor ?? defaultColor;
   if (kind === "buyer" && key === "offerValue") return settings.priceColor ?? defaultColor;
-  if ((kind === "seller" && ["variety", "quantity", "grade", "location", "certificate"].includes(key)) ||
+  if ((kind === "seller" && ["variety", "stockLabel", "minimumOrderLabel", "grade", "location"].includes(key)) ||
     (kind === "buyer" && ["location", "quantityLabel", "quantityValue", "varietyLabel", "varietyValue", "gradeLabel", "gradeValue", "offerLabel"].includes(key))) {
     return settings.detailsColor ?? defaultColor;
   }
@@ -164,7 +166,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
     </div>
 
     <div className="admin-marketplace-card-preview-heading">
-      <span>{previewMode === "desktop" ? "Desktop" : "Phone"} preview · sample produce</span>
+      <span>{previewMode === "desktop" ? "Desktop · 240px card" : "Phone · 390px viewport"} preview · sample produce</span>
       <div role="group" aria-label="Marketplace card preview size">
         <button type="button" className={previewMode === "desktop" ? "is-active" : ""} aria-pressed={previewMode === "desktop"} onClick={() => setPreviewMode("desktop")}>Desktop</button>
         <button type="button" className={previewMode === "phone" ? "is-active" : ""} aria-pressed={previewMode === "phone"} onClick={() => setPreviewMode("phone")}>Phone</button>
@@ -182,9 +184,13 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
               </div>
               <span className="marketplace-account-type-pill is-farmer-producer seller-account-type-pill marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" />
               <div className="seller-card-info">
-                <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3><span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "variety")}>Katumani</span></div><span className="weight-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantity")}>Reserved: 50 kg · Min 1 kg</span></div>
-                <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000</div><span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "grade")}>Grade 1</span></div>
-                <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Morogoro</span><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "certificate")}>See certificate</span></div>
+                <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3><span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "variety")}>Katumani</span></div></div>
+                <div className="seller-stock-row">
+                  <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockLabel")}>Available stock</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockValue")}>50 kg</strong></div>
+                  <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderLabel")}>Minimum order</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderValue")}>1 kg</strong></div>
+                </div>
+                <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000 / kg</div><span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "grade")}>Grade 1</span></div>
+                <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Morogoro</span></div>
                 <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1} disabled>Temporarily unavailable</button>
               </div>
             </article>

@@ -23,7 +23,6 @@ const customerApiFiles = new Set([
   "app/api/auth/website-session/route.ts",
   "app/api/commerce/payment-proof/route.ts",
   "app/api/commerce/route.ts",
-  "app/api/listing-certificate/route.ts",
   "app/api/marketplace-produce-stats/route.ts",
   "app/api/marketplace-offers/route.ts",
   "app/api/subscriptions/route.ts",

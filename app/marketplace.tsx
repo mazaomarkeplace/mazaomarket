@@ -75,7 +75,7 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
 }
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string } };
-type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: "Processed" | "Unprocessed"; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type ProduceCount = { name: string; count: number };
 type ProduceDistribution = { total: number; produce: ProduceCount[] };
@@ -139,7 +139,7 @@ type SubscriptionPlan = { id: string; months: number; price_tzs: string | number
 type SubscriptionPaymentMethod = { method: string; accountNumber: string };
 type AccountSubscription = { id: string; website_user_id?: string; plan_id: string | null; months: number; currency: Currency; amount: string; status: "pending" | "active" | "expired" | "rejected"; requested_at: string; starts_at: string | null; expires_at: string | null; paid_at: string | null; payment_reference?: string | null; payment_receipt_url?: string | null; review_note?: string | null; account?: { display_name: string; username: string; email: string } | null };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
-type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "certificate-ready" | "support" | "signout" | null;
+type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
 
 function parseWebsiteAccountType(value: unknown): WebsiteAccountType | null {
   if (value === "individual" || value === "individual_trader") return "individual_trader";
@@ -808,9 +808,8 @@ async function loadMarketplaceListings(
       reservation_status: row.reservation_status ?? null,
       marketplace_state: row.marketplace_state,
       is_active: row.is_active,
-      review_message: row.review_message, product_certificate_path: row.product_certificate_path ?? null,
+      review_message: row.review_message,
       pending_reason: typeof row.pending_reason === "string" ? row.pending_reason : undefined,
-      product_certificate_url: row.signed_product_certificate_url ?? null,
       website_account_seller: Boolean(row.website_user_id),
     } satisfies Seller;
   }));
@@ -1235,8 +1234,6 @@ export default function Marketplace() {
   const [editingMarketPost, setEditingMarketPost] = useState<AccountMarketListing | null>(null);
   const [editingMarketPriceUnit, setEditingMarketPriceUnit] = useState<WeightUnit>("kg");
   const returnToOrdersAfterSignIn = useRef(false);
-  const returnToCertificateAfterSignIn = useRef<number | null>(null);
-  const [certificateReadyListingId, setCertificateReadyListingId] = useState<number | null>(null);
   const [privateOfferRequest, setPrivateOfferRequest] = useState<Buyer | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
@@ -1454,10 +1451,6 @@ export default function Marketplace() {
     const url = new URL(window.location.href);
     if (url.searchParams.get("signin") !== "1") return;
     returnToOrdersAfterSignIn.current = url.searchParams.get("returnTo") === "orders";
-    const certificateId = Number(url.searchParams.get("listingId"));
-    if (url.searchParams.get("returnTo") === "certificate" && Number.isSafeInteger(certificateId) && certificateId > 0) {
-      returnToCertificateAfterSignIn.current = certificateId;
-    }
     url.searchParams.delete("signin");
     url.searchParams.delete("returnTo");
     url.searchParams.delete("listingId");
@@ -1743,35 +1736,6 @@ export default function Marketplace() {
         setNotice(error instanceof Error ? error.message : "Could not add this product to your cart.");
       }
     });
-  };
-
-  const openProductCertificate = (event: React.MouseEvent<HTMLAnchorElement>, listingId: number) => {
-    event.preventDefault();
-    if (role === "user") {
-      const certificateTab = window.open("about:blank", "_blank");
-      if (!certificateTab) {
-        setNotice("Allow pop-ups to open this certificate.");
-        return;
-      }
-      void fetchWithWebsiteSession(`/api/listing-certificate?id=${listingId}`)
-        .then(async (response) => {
-          if (!response.ok) {
-            const result = await response.json();
-            throw new Error(result.error ?? "Could not open this certificate.");
-          }
-          const certificateUrl = URL.createObjectURL(await response.blob());
-          certificateTab.location.href = certificateUrl;
-          window.setTimeout(() => URL.revokeObjectURL(certificateUrl), 60_000);
-        })
-        .catch((error: unknown) => {
-          certificateTab.close();
-          setNotice(error instanceof Error ? error.message : "Could not open this certificate.");
-        });
-      return;
-    }
-    returnToCertificateAfterSignIn.current = listingId;
-    setNotice("Sign in to view this produce quality certificate.");
-    setDialog("signin");
   };
 
   const openPrivateOfferForm = (request: Buyer) => {
@@ -4406,7 +4370,6 @@ export default function Marketplace() {
       setNotice("Account creation is suspended for now. Please try again later.");
       return;
     }
-    returnToCertificateAfterSignIn.current = null;
     setRegistrationAccountType(null);
     setDialog("create");
   };
@@ -4417,7 +4380,6 @@ export default function Marketplace() {
       setNotice("Account creation is suspended for now. Please try again later.");
       return;
     }
-    returnToCertificateAfterSignIn.current = null;
     const formElement = event.currentTarget;
     const accountType = registrationAccountType;
     if (!accountType) {
@@ -4482,16 +4444,9 @@ export default function Marketplace() {
         setWebsiteNinRequired(false);
         setRole("user");
         setNotice("NIN saved. Your account is ready.");
-        const certificateListingId = returnToCertificateAfterSignIn.current;
-        if (certificateListingId !== null) {
-          returnToCertificateAfterSignIn.current = null;
-          setCertificateReadyListingId(certificateListingId);
-          setDialog("certificate-ready");
-        } else {
-          const shouldOpenOrders = returnToOrdersAfterSignIn.current;
-          returnToOrdersAfterSignIn.current = false;
-          setDialog(shouldOpenOrders ? "commerce" : null);
-        }
+        const shouldOpenOrders = returnToOrdersAfterSignIn.current;
+        returnToOrdersAfterSignIn.current = false;
+        setDialog(shouldOpenOrders ? "commerce" : null);
         try {
           await Promise.all([refreshCertificates(), refreshRemoteListings(true)]);
         } catch (error) {
@@ -4546,13 +4501,6 @@ export default function Marketplace() {
             await refreshCertificates().catch(() => {});
             await refreshRemoteListings(true);
             setNotice("Signed in successfully.");
-            const certificateListingId = returnToCertificateAfterSignIn.current;
-            if (certificateListingId !== null) {
-              returnToCertificateAfterSignIn.current = null;
-              setCertificateReadyListingId(certificateListingId);
-              setDialog("certificate-ready");
-              return;
-            }
             const shouldOpenOrders = returnToOrdersAfterSignIn.current;
             returnToOrdersAfterSignIn.current = false;
             setDialog(shouldOpenOrders ? "commerce" : null);
@@ -4620,13 +4568,6 @@ export default function Marketplace() {
         setNotice(`Local demo session started as ${username}.`);
       }
       formElement.reset();
-      const certificateListingId = signedInRole === "user" ? returnToCertificateAfterSignIn.current : null;
-      returnToCertificateAfterSignIn.current = null;
-      if (certificateListingId !== null) {
-        setCertificateReadyListingId(certificateListingId);
-        setDialog("certificate-ready");
-        return;
-      }
       const shouldOpenOrders = signedInRole === "user" && returnToOrdersAfterSignIn.current;
       returnToOrdersAfterSignIn.current = false;
       setDialog(shouldOpenOrders ? "commerce" : null);
@@ -5446,7 +5387,6 @@ export default function Marketplace() {
                   {item.platform_fee_rate ? <p>{sellerPriceDetails(item)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)</p> : null}
                   {role === "admin" && <p>{item.location} · {item.phone} · {item.email}</p>}
                   {!item.image && <p className="admin-image-missing">No product photo attached.</p>}
-                  {item.product_certificate_url && <p><a className="certificate-file-link" href={item.product_certificate_url} target="_blank" rel="noreferrer">Review produce quality certificate</a></p>}
                 </div>
                 {item.image && <div className="admin-review-photo-group"><div className="admin-produce-image"><Image src={item.image} alt={`${item.produce} produce submitted by ${item.seller}`} fill sizes="(max-width: 720px) 100vw, 420px" unoptimized /></div>{item.image_gallery?.some(Boolean) && <button className="admin-review-gallery-button" type="button" onClick={() => showSellerGallery(item)}>View all photos</button>}</div>}
                 {!autoPublishSubmissions && <StaffTaskClaim type="listing_review" taskId={String(item.id)} enabled={role === "staff"} onNotice={setNotice}>{({ canAct }) => <>
@@ -6224,9 +6164,19 @@ export default function Marketplace() {
             </div>
             {accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} seller-account-type-pill marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}
             <div className="seller-card-info">
-              <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3>{listing.color && <span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "variety")} title={`Variety: ${listing.color}`} data-no-translate>{listing.color}</span>}</div><span className="weight-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "quantity")} data-no-translate>{isReserved ? "Reserved" : "Available"}: {displayedWeight} {formatWeightUnit(listing.unit)} · Min {minimumPurchaseWeight} {formatWeightUnit(listing.unit)}</span></div>
+              <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3>{listing.color && <span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "variety")} title={`Variety: ${listing.color}`} data-no-translate>{listing.color}</span>}</div></div>
+              <div className="seller-stock-row">
+                <div className="seller-stock-item">
+                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockLabel")}>{isReserved ? "Reserved stock" : "Available stock"}</span>
+                  <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockValue")} data-no-translate>{displayedWeight} {formatWeightUnit(listing.unit)}</strong>
+                </div>
+                <div className="seller-stock-item">
+                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderLabel")}>Minimum order</span>
+                  <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.unit)}</strong>
+                </div>
+              </div>
               <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</div>{listing.comment && <span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "grade")} title={`Grade: ${listing.comment}`} data-no-translate>{listing.comment}</span>}</div>
-              <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span>{listing.product_certificate_path && <a className="seller-certificate-link marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "certificate")} href={`/api/listing-certificate?id=${listing.id}`} target="_blank" rel="noreferrer" onClick={(event) => openProductCertificate(event, listing.id)}>See certificate</a>}</div>
+              <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span></div>
               {isOwnListing
                 ? <span className="button button-dark add-to-cart-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>Listed by you</span>
                 : <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
@@ -6408,7 +6358,6 @@ export default function Marketplace() {
         </div>
       </>}
       {dialog === "forgot-password" && <><div className="dialog-kicker">ACCOUNT RECOVERY</div><h2 id="dialog-title">Reset your password.</h2><p className="dialog-copy">Enter your username and registered email. If both match an eligible account, we’ll email a secure reset link. We never email passwords.</p><form className="form-stack" onSubmit={requestPasswordReset}><Field label="Username" name="username" required autoComplete="username" /><Field label="Registered email address" name="email" type="email" required autoComplete="email" /><button className="button button-dark form-submit" type="submit" disabled={busyActions.has("password-reset-request")}>{busyActions.has("password-reset-request") ? "Sending link…" : <>Email reset link <ArrowUpRight size={16} /></>}</button></form><button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Remembered your password? <strong>Sign in</strong></button></>}
-      {dialog === "certificate-ready" && <><div className="dialog-kicker">SIGN-IN COMPLETE</div><h2 id="dialog-title">Your certificate is ready.</h2><p className="dialog-copy">The certificate will open in a new tab. Your marketplace dashboard will stay open here.</p><button className="button button-dark form-submit" type="button" onClick={() => { if (certificateReadyListingId !== null) { const certificateTab = window.open("about:blank", "_blank"); if (!certificateTab) setNotice("Allow pop-ups to open this certificate."); else void fetchWithWebsiteSession(`/api/listing-certificate?id=${certificateReadyListingId}`).then(async (response) => { if (!response.ok) throw new Error("Could not open this certificate."); const url = URL.createObjectURL(await response.blob()); certificateTab.location.href = url; window.setTimeout(() => URL.revokeObjectURL(url), 60_000); }).catch((error: unknown) => { certificateTab.close(); setNotice(error instanceof Error ? error.message : "Could not open this certificate."); }); } setCertificateReadyListingId(null); setDialog(null); }}>Open certificate <ArrowUpRight size={16} /></button></>}
       {dialog === "sell" && <>
         <div className="dialog-kicker">SELL PRODUCE</div>
         <h2 id="dialog-title">{editingSeller ? "Edit your listing." : "Submit a listing."}</h2>

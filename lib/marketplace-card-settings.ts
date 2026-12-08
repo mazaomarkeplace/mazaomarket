@@ -6,13 +6,15 @@ export const SELLER_CARD_POSITION_ITEMS = [
   { key: "accountTypeBadge", label: "Account type pill" },
   { key: "produceName", label: "Produce name" },
   { key: "variety", label: "Variety" },
-  { key: "quantity", label: "Quantity" },
+  { key: "stockLabel", label: "Stock label" },
+  { key: "stockValue", label: "Stock quantity" },
+  { key: "minimumOrderLabel", label: "Minimum order label" },
+  { key: "minimumOrderValue", label: "Minimum order quantity" },
   { key: "price", label: "Price" },
   { key: "grade", label: "Grade" },
   { key: "location", label: "Location" },
   { key: "reservation", label: "Reserved notice" },
   { key: "gallery", label: "Gallery link" },
-  { key: "certificate", label: "Certificate link" },
   { key: "action", label: "Action button" },
 ] as const;
 

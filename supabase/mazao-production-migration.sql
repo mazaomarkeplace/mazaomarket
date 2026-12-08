@@ -13,7 +13,6 @@ begin
       ('listings', 'smallest_stone_weight', 'smallest_package_weight'),
       ('listings', 'largest_stone_weight', 'largest_package_weight'),
       ('listings', 'stone_weight_unit', 'package_weight_unit'),
-      ('listings', 'stone_certificate_path', 'product_certificate_path'),
       ('buy_requests', 'mineral_name', 'produce_name'),
       ('marketplace_order_items', 'mineral_name', 'produce_name'),
       ('marketplace_order_items', 'mineral_color', 'produce_color'),
@@ -25,10 +24,7 @@ begin
       ('marketplace_private_offers', 'mineral_name', 'produce_name'),
       ('marketplace_private_offers', 'smallest_stone_weight', 'smallest_package_weight'),
       ('marketplace_private_offers', 'largest_stone_weight', 'largest_package_weight'),
-      ('marketplace_private_offers', 'stone_weight_unit', 'package_weight_unit'),
-      ('marketplace_private_offers', 'certificate_path', 'product_certificate_path'),
-      ('marketplace_private_offers', 'certificate_file_name', 'product_certificate_file_name'),
-      ('marketplace_private_offers', 'certificate_content_type', 'product_certificate_content_type')
+      ('marketplace_private_offers', 'stone_weight_unit', 'package_weight_unit')
     ) as renames(table_name, old_name, new_name)
   loop
     select exists (
@@ -177,8 +173,7 @@ begin
       ('market_listing_feed', 'mineral_name', 'produce_name'),
       ('market_listing_feed', 'smallest_stone_weight', 'smallest_package_weight'),
       ('market_listing_feed', 'largest_stone_weight', 'largest_package_weight'),
-      ('market_listing_feed', 'stone_weight_unit', 'package_weight_unit'),
-      ('market_listing_feed', 'stone_certificate_path', 'product_certificate_path')
+      ('market_listing_feed', 'stone_weight_unit', 'package_weight_unit')
     ) as renames(view_name, old_name, new_name)
   loop
     select exists (
@@ -227,16 +222,12 @@ begin
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private')
-      and p.prosrc ~* 'mineral_name|stone_weight|certificate_path|certificate_file_name|certificate_content_type|mineral_(color|shape|quality|country|region|district)'
+      and p.prosrc ~* 'mineral_name|stone_weight|mineral_(color|shape|quality|country|region|district)'
     order by n.nspname, p.proname
   loop
     definition := fn.function_definition;
     definition := replace(definition, 'smallest_stone_weight', 'smallest_package_weight');
     definition := replace(definition, 'largest_stone_weight', 'largest_package_weight');
-    definition := replace(definition, 'stone_certificate_path', 'product_certificate_path');
-    definition := replace(definition, 'certificate_file_name', 'product_certificate_file_name');
-    definition := replace(definition, 'certificate_content_type', 'product_certificate_content_type');
-    definition := replace(definition, 'certificate_path', 'product_certificate_path');
     definition := replace(definition, 'stone_weight_unit', 'package_weight_unit');
     definition := replace(definition, 'mineral_name', 'produce_name');
     definition := replace(definition, 'mineral_color', 'produce_color');
@@ -277,14 +268,6 @@ $migration$;
 
 insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
 values ('produce-images', 'produce-images', false, array['image/png', 'image/jpeg'], 5242880)
-on conflict (id) do update
-set name = excluded.name,
-    public = excluded.public,
-    allowed_mime_types = excluded.allowed_mime_types,
-    file_size_limit = excluded.file_size_limit;
-
-insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
-values ('product-certificates', 'product-certificates', false, array['application/pdf', 'image/jpeg'], 10485760)
 on conflict (id) do update
 set name = excluded.name,
     public = excluded.public,

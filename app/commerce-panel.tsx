@@ -216,7 +216,6 @@ type CartListing = {
   region: string;
   district: string;
   street: string;
-  product_certificate_path: string | null;
   status: string;
   is_active: boolean;
   marketplace_state: string;
@@ -304,9 +303,6 @@ type PrivateOffer = {
   availability_confirmed_at?: string | null;
   checkout_deadline?: string | null;
   signed_image_url: string | null;
-  signed_certificate_url: string | null;
-  product_certificate_file_name: string | null;
-  product_certificate_content_type: string | null;
   decline_reason: string | null;
   decline_explanation: string | null;
 };
@@ -549,27 +545,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
     setAddress((current) => current || commerce.profile.delivery_address || "");
     setLoading(false);
   }, [onCounters]);
-
-  const openCartListingCertificate = async (listingId: number) => {
-    const certificateTab = window.open("about:blank", "_blank");
-    if (!certificateTab) {
-      onNotice("Allow pop-ups to open this certificate.");
-      return;
-    }
-    try {
-      const response = await fetchWithWebsiteSession(`/api/listing-certificate?id=${listingId}`);
-      if (!response.ok) {
-        const result = await response.json();
-        throw new Error(result.error ?? "Could not open this certificate.");
-      }
-      const certificateUrl = URL.createObjectURL(await response.blob());
-      certificateTab.location.href = certificateUrl;
-      window.setTimeout(() => URL.revokeObjectURL(certificateUrl), 60_000);
-    } catch (error) {
-      certificateTab.close();
-      onNotice(error instanceof Error ? error.message : "Could not open this certificate.");
-    }
-  };
 
   useEffect(() => {
     let active = true;
@@ -1092,10 +1067,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
                       {item.listing.comment && <span>{item.listing.comment}</span>}
                       <span>{amount(item.listing.price, item.listing.currency)} per {formatWeightUnit(item.listing.unit)}</span>
                       <span>{[item.listing.street, item.listing.district, item.listing.region, item.listing.country].filter(Boolean).join(", ") || "Location not provided"}</span>
-                      {item.listing.product_certificate_path && <a href={`/api/listing-certificate?id=${item.listing.id}`} onClick={(event) => {
-                        event.preventDefault();
-                        void openCartListingCertificate(item.listing!.id);
-                      }}>See certificate</a>}
                     </div>
                   </div>}
                 </article>;
@@ -1256,11 +1227,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
                 {selectedPrivateThread.request.currency === offer.currency && <p className="private-offer-difference">{offerDifference(selectedPrivateThread.request.offer, offer.total_price, offer.currency, selectedPrivateThread.side)}</p>}
               </div>
             : <p>Seller’s offer — buyer should pay a total of: <strong>{amount(offer.total_price, offer.currency)}</strong>{offer.seller_amount !== undefined && offer.platform_fee_amount !== undefined ? ` · Seller price ${amount(offer.seller_amount, offer.currency)} + Mazaomarket fee ${amount(offer.platform_fee_amount, offer.currency)}` : ""}</p>}
-          {offer.signed_certificate_url
-            ? <a className="certificate-file-link" href={offer.signed_certificate_url} target="_blank" rel="noreferrer">View produce quality certificate{offer.product_certificate_file_name ? `: ${offer.product_certificate_file_name}` : ""}</a>
-            : selectedPrivateThread.side === "buyer"
-              ? <p className="commerce-warning"><strong>No produce quality certificate uploaded. Accept this offer at your own risk.</strong></p>
-              : <p className="commerce-note"><strong>No produce quality certificate was uploaded with this offer.</strong></p>}
           {selectedPrivateThread.side === "buyer" && offer.status === "pending" && <div className="commerce-private-actions"><button className="button button-dark" type="button" onClick={() => { setAcceptOffer(offer); setAcceptRequestOffer(selectedPrivateThread.request?.offer ?? null); setAcceptRequestCurrency(selectedPrivateThread.request?.currency ?? offer.currency); setAcceptRequestDetails(selectedPrivateThread.request); }}>Accept to buy</button><button className="button button-outline" type="button" onClick={() => { setDeclineOffer(offer); setDeclineReason(""); setDeclineExplanation(""); }}>Decline offer</button></div>}
           {selectedPrivateThread.side === "seller" && offer.status === "declined" && <p className="commerce-warning"><strong>Buyer declined:</strong> {offer.decline_reason}{offer.decline_explanation ? ` — ${offer.decline_explanation}` : ""}<br />Remaining offer attempts: {Math.max(0, 3 - offer.attempt_number)}.</p>}
           {selectedPrivateThread.side === "seller" && (offer.status === "accepted" || offer.status === "awaiting_buyer_checkout") && <p className="commerce-note"><strong>Buyer accepted your offer.</strong> The buyer can now enter delivery details.</p>}
@@ -1303,9 +1269,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
         {acceptRequestOffer !== null && <p><strong>Your requested offer:</strong> {amount(acceptRequestOffer, acceptRequestCurrency)}</p>}
         <p><strong>Seller’s offer — buyer should pay a total of:</strong> {amount(acceptOffer.total_price, acceptOffer.currency)}</p>
         {acceptRequestDetails && <div className="commerce-note"><strong>Compared product details</strong><br />Your request: {acceptRequestDetails.produce_name}, {acceptRequestDetails.weight} {formatWeightUnit(acceptRequestDetails.unit)}, {produceDetails(acceptRequestDetails.color, acceptRequestDetails.quality)}, {acceptRequestDetails.location}<br />Seller offer: {acceptOffer.produce_name}, {acceptOffer.weight} {formatWeightUnit(acceptOffer.unit)}, {produceDetails(acceptOffer.color, acceptOffer.quality)}, {acceptOffer.district}, {acceptOffer.region}, {acceptOffer.country}</div>}
-        {acceptOffer.signed_certificate_url
-          ? <p><strong>Produce quality certificate:</strong> Available to view privately.</p>
-          : <p className="commerce-warning"><strong>No produce quality certificate uploaded. Accept this offer at your own risk.</strong></p>}
         <p className="commerce-note"><strong>You will not pay until checkout.</strong> {acceptOffer.availability_confirmed_at
           ? "The seller confirmed availability with this offer. Confirming your delivery details starts the payment window."
           : "The seller will confirm availability after checkout."}</p>
@@ -1316,7 +1279,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
         <div className="dialog-kicker">DECLINE OFFER</div>
         <h2 id="decline-offer-title">Decline this offer?</h2>
         <p className="commerce-note">The seller will see your reason. <strong>This action cannot be undone.</strong></p>
-        <label className="field-label">Reason<select className="text-input" required value={declineReason} onChange={(event) => setDeclineReason(event.target.value)}><option value="">Choose a reason</option><option>Price is too high</option><option>Product details do not match</option><option>Quality certificate is missing or unsuitable</option><option>Photo is unclear</option><option>Changed my mind</option><option>Other reason</option></select></label>
+        <label className="field-label">Reason<select className="text-input" required value={declineReason} onChange={(event) => setDeclineReason(event.target.value)}><option value="">Choose a reason</option><option>Price is too high</option><option>Product details do not match</option><option>Photo is unclear</option><option>Changed my mind</option><option>Other reason</option></select></label>
         <label className="field-label">Additional explanation<textarea className="text-input" maxLength={500} value={declineExplanation} onChange={(event) => setDeclineExplanation(event.target.value)} /></label>
         <div className="dialog-actions"><button type="button" className="button button-outline" onClick={() => setDeclineOffer(null)}>Cancel</button><button type="submit" className="button button-dark" disabled={busy !== "" || !declineReason}>Yes, decline offer</button></div>
       </form>}

@@ -64,7 +64,7 @@ export async function GET(request: Request) {
     const requestIds = [...new Set((threads ?? []).map((thread) => thread.request_id))];
     const accountIds = [...new Set((threads ?? []).flatMap((thread) => [thread.seller_id, thread.buyer_id]))];
     const [{ data: offers, error: offerError }, { data: requests, error: requestError }, { data: accounts, error: accountError }] = await Promise.all([
-      admin.from("marketplace_private_offers").select("id, thread_id, attempt_number, produce_name, weight, unit, color, shape, quality, image_path, product_certificate_path, product_certificate_file_name, product_certificate_content_type, decline_reason, decline_explanation, declined_at, country, region, district, seller_amount, platform_fee_rate, platform_fee_amount, total_price, currency, status, availability_confirmed_at, checkout_deadline, created_at").in("thread_id", threadIds).order("attempt_number"),
+      admin.from("marketplace_private_offers").select("id, thread_id, attempt_number, produce_name, weight, unit, color, shape, quality, image_path, decline_reason, decline_explanation, declined_at, country, region, district, seller_amount, platform_fee_rate, platform_fee_amount, total_price, currency, status, availability_confirmed_at, checkout_deadline, created_at").in("thread_id", threadIds).order("attempt_number"),
       admin.from("buy_requests").select("id, produce_name, weight, unit, color, shape, quality, offer, currency, location")
         .in("id", requestIds),
       admin.from("website_accounts").select("id, username").in("id", accountIds),
@@ -91,9 +91,6 @@ export async function GET(request: Request) {
     const safeOffers = await Promise.all(visibleOffers.map(async (offer) => {
       const {
         image_path: imagePath,
-        product_certificate_path: certificatePath,
-        product_certificate_file_name: certificateFileName,
-        product_certificate_content_type: certificateContentType,
         seller_amount: sellerAmount,
         platform_fee_rate: platformFeeRate,
         platform_fee_amount: platformFeeAmount,
@@ -105,12 +102,6 @@ export async function GET(request: Request) {
         if (error || !signed?.signedUrl) throw error ?? new Error("Could not sign a private offer image.");
         signedImageUrl = signed.signedUrl;
       }
-      let signedCertificateUrl: string | null = null;
-      if (certificatePath) {
-        const { data: signed, error } = await admin.storage.from("private-offer-certificates").createSignedUrl(certificatePath, 3600);
-        if (error || !signed?.signedUrl) throw error ?? new Error("Could not sign the private produce quality certificate.");
-        signedCertificateUrl = signed.signedUrl;
-      }
       return {
         thread_id: offer.thread_id,
         offer: {
@@ -119,9 +110,6 @@ export async function GET(request: Request) {
             ? { seller_amount: sellerAmount, platform_fee_rate: platformFeeRate, platform_fee_amount: platformFeeAmount }
             : {}),
           signed_image_url: signedImageUrl,
-          signed_certificate_url: signedCertificateUrl,
-          product_certificate_file_name: certificateFileName,
-          product_certificate_content_type: certificateContentType,
         },
       };
     }));
@@ -257,48 +245,11 @@ export async function POST(request: Request) {
         imageBytes[0] !== 0xff || imageBytes[1] !== 0xd8 || imageBytes[2] !== 0xff) {
         return NextResponse.json({ error: "Choose a product photo smaller than 5 MB." }, { status: 400 });
       }
-      const certificateData = typeof body.certificateData === "object" && body.certificateData !== null
-        ? body.certificateData as Record<string, unknown> : null;
-      let certificatePath: string | null = null;
-      let certificateFileName: string | null = null;
-      let certificateContentType: string | null = null;
-      if (certificateData) {
-        const certificateType = text(certificateData.type, 50);
-        const certificateRaw = typeof certificateData.data === "string" ? certificateData.data : "";
-        const certificateMatch = /^data:(application\/pdf|image\/jpeg|image\/png);base64,([A-Za-z\d+/=]+)$/.exec(certificateRaw);
-        if (!certificateMatch || !["application/pdf", "image/jpeg", "image/png"].includes(certificateType) || certificateType !== certificateMatch[1]) {
-          return NextResponse.json({ error: "Choose a valid PDF, JPG, or PNG produce quality certificate." }, { status: 400 });
-        }
-        const certificateBytes = Buffer.from(certificateMatch[2], "base64");
-        if (certificateBytes.length < 1 || certificateBytes.length > 10 * 1024 * 1024) {
-          return NextResponse.json({ error: "Choose a produce quality certificate smaller than 10 MB." }, { status: 400 });
-        }
-        certificateFileName = text(certificateData.name, 180);
-        certificateContentType = certificateType;
-        const extension = certificateType === "application/pdf" ? "pdf" : certificateType === "image/png" ? "png" : "jpg";
-        certificatePath = `${accountId}/${randomUUID()}.${extension}`;
-      }
       const imagePath = `${accountId}/${randomUUID()}.jpg`;
       const { error: uploadError } = await admin.storage.from("produce-images").upload(imagePath, imageBytes, {
         contentType: "image/jpeg",
       });
       if (uploadError) throw uploadError;
-      let uploadedCertificatePath: string | null = null;
-      if (certificatePath && certificateContentType && certificateData?.data) {
-        const certificateMatch = /^data:[^;]+;base64,([A-Za-z\d+/=]+)$/.exec(String(certificateData.data));
-        if (certificateMatch) {
-          const { error: certificateUploadError } = await admin.storage.from("private-offer-certificates").upload(
-            certificatePath,
-            Buffer.from(certificateMatch[1], "base64"),
-            { contentType: certificateContentType },
-          );
-          if (certificateUploadError) {
-            await admin.storage.from("produce-images").remove([imagePath]);
-            throw certificateUploadError;
-          }
-          uploadedCertificatePath = certificatePath;
-        }
-      }
       const { data: offerId, error } = await admin.rpc("send_marketplace_private_offer", {
         p_seller_id: accountId,
         p_request_id: requestId,
@@ -322,22 +273,7 @@ export async function POST(request: Request) {
       });
       if (error) {
         await admin.storage.from("produce-images").remove([imagePath]);
-        if (uploadedCertificatePath) await admin.storage.from("private-offer-certificates").remove([uploadedCertificatePath]);
         return fail(error);
-      }
-      if (uploadedCertificatePath && typeof offerId === "string") {
-        const { error: metadataError } = await admin.from("marketplace_private_offers")
-          .update({
-            product_certificate_path: uploadedCertificatePath,
-            product_certificate_file_name: certificateFileName,
-            product_certificate_content_type: certificateContentType,
-          })
-          .eq("id", offerId);
-        if (metadataError) {
-          await admin.storage.from("produce-images").remove([imagePath]);
-          await admin.storage.from("private-offer-certificates").remove([uploadedCertificatePath]);
-          throw metadataError;
-        }
       }
       return NextResponse.json({ ok: true, offerId });
     }

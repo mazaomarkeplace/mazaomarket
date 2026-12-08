@@ -84,8 +84,7 @@ begin
       where id = p_post_id and website_user_id = p_website_user_id;
       return jsonb_build_object(
         'deleted', true,
-        'image_path', listing_row.image_path,
-        'product_certificate_path', listing_row.product_certificate_path
+        'image_path', listing_row.image_path
       );
     end if;
 

@@ -105,7 +105,6 @@ alter table public.listings
   alter column user_id drop not null,
   add column if not exists website_user_id uuid references public.website_accounts (id) on delete cascade,
   add column if not exists image_path text,
-  add column if not exists product_certificate_path text,
   add column if not exists listing_type text not null default 'single',
   add column if not exists smallest_package_weight numeric,
   add column if not exists largest_package_weight numeric,
@@ -474,10 +473,6 @@ grant select on public.market_listing_feed to anon, authenticated;
 
 insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
 values ('produce-images', 'produce-images', false, array['image/png', 'image/jpeg'], 5242880)
-on conflict (id) do update set public = false, allowed_mime_types = excluded.allowed_mime_types, file_size_limit = excluded.file_size_limit;
-
-insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
-values ('product-certificates', 'product-certificates', false, array['application/pdf', 'image/jpeg'], 10485760)
 on conflict (id) do update set public = false, allowed_mime_types = excluded.allowed_mime_types, file_size_limit = excluded.file_size_limit;
 
 drop policy if exists "Owners upload produce images" on storage.objects;

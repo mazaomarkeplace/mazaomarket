@@ -36,7 +36,6 @@ select
   listing.image_url,
   listing.image_path,
   listing.image_gallery_paths,
-  listing.product_certificate_path,
   listing.status,
   listing.is_active,
   listing.created_at,

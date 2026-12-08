@@ -491,7 +491,6 @@ export async function POST(request: Request) {
       platform_fee_rate: pricing.platformFeeRate, platform_fee_amount: pricing.platformFeeAmount,
       price: pricing.marketPrice, currency, seller_name: sellerName,
       country, region, district, street, email, phone, image_path: imagePath, image_gallery_paths: galleryPaths,
-      product_certificate_path: null,
     };
   } else {
     const produceName = text(values, "produce_name", 120);
@@ -652,15 +651,6 @@ async function manageMarketplacePost(
       } catch (error) {
         console.error("Could not remove deleted produce gallery images.", error);
         cleanupFailures.push("additional produce photos");
-      }
-    }
-    if (kind === "seller" && typeof result.product_certificate_path === "string" && result.product_certificate_path) {
-      try {
-        const { error: certificateError } = await admin.storage.from("product-certificates").remove([result.product_certificate_path]);
-        if (certificateError) throw certificateError;
-      } catch (error) {
-        console.error("Could not remove deleted produce certificate.", error);
-        cleanupFailures.push("product certificate");
       }
     }
     return NextResponse.json({
