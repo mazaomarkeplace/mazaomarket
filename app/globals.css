@@ -753,8 +753,8 @@ h1, h2, h3, p { margin-top: 0; }
 .seller-name-row h3 { min-width: 0; margin: 0; overflow: hidden; font-family: var(--font-display), Georgia, serif; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .seller-color-tag { min-width: 0; flex: 0 1 auto; overflow: hidden; color: #788277; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .seller-stock-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 7px; }
-.seller-stock-item { min-width: 0; display: grid; gap: 3px; padding: 6px 7px; border: 1px solid #e6ebe3; background: #f7f9f5; }
-.seller-stock-item > span { overflow: hidden; color: #758174; font-size: 8px; font-weight: 700; letter-spacing: .04em; line-height: 1.2; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.seller-stock-item { min-width: 0; display: flex; align-items: baseline; gap: 4px; padding: 0; }
+.seller-stock-item > span { overflow: hidden; color: #758174; font-size: 8px; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .seller-stock-item > strong { overflow: hidden; color: #445b49; font-size: 11px; font-weight: 750; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .seller-price-row { min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .seller-price { min-width: 0; overflow: hidden; color: #395c46; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
@@ -1779,7 +1779,7 @@ h1, h2, h3, p { margin-top: 0; }
   .seller-empty-info { display: grid; min-height: 86px; }
   .seller-name-row h3 { font-size: 12px; }
   .seller-stock-row { gap: 4px; margin-top: 5px; }
-  .seller-stock-item { gap: 2px; padding: 4px 5px; }
+  .seller-stock-item { gap: 3px; padding: 0; }
   .seller-stock-item > span { font-size: 7px; }
   .seller-stock-item > strong { font-size: 9px; }
   .seller-price-row { margin-top: 2px; }
@@ -1808,7 +1808,7 @@ h1, h2, h3, p { margin-top: 0; }
   .seller-empty-info { min-height: 56px; }
   .seller-name-row h3 { font-size: 10px; }
   .seller-stock-row { gap: 3px; margin-top: 3px; }
-  .seller-stock-item { padding: 3px 4px; }
+  .seller-stock-item { padding: 0; }
   .seller-stock-item > span { font-size: 7px; }
   .seller-stock-item > strong { font-size: 8px; }
   .seller-price-row { margin-top: 1px; }
@@ -2043,7 +2043,7 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-preview-stage.is-phone .seller-comment { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
 .admin-marketplace-card-preview-stage.is-phone .seller-meta { margin-top: 4px; padding-top: 4px; font-size: var(--marketplace-card-details-phone-size, 9px); }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-row { gap: 4px; margin-top: 5px; }
-.admin-marketplace-card-preview-stage.is-phone .seller-stock-item { gap: 2px; padding: 4px 5px; }
+.admin-marketplace-card-preview-stage.is-phone .seller-stock-item { gap: 2px; padding: 0; }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item > span { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 7px)); }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item > strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
 .admin-marketplace-card-preview-stage.is-phone .seller-meta .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
