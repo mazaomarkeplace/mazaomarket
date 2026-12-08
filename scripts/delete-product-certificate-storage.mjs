@@ -1,6 +1,7 @@
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 
+const { loadEnvConfig } = nextEnv;
 const certificateBuckets = ["product-certificates", "private-offer-certificates"];
 const pageSize = 1000;
 const removalBatchSize = 100;
