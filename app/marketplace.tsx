@@ -1266,6 +1266,8 @@ export default function Marketplace() {
   const [sellerGalleryPaths, setSellerGalleryPaths] = useState<string[]>([]);
   const [sellerGalleryUrls, setSellerGalleryUrls] = useState<string[]>([]);
   const [sellerGalleryPreviewUrls, setSellerGalleryPreviewUrls] = useState<string[]>([]);
+  const sellerGallerySavedCount = Math.max(sellerGalleryPaths.length, sellerGalleryUrls.length);
+  const sellerGalleryDisplayCount = sellerGalleryPreviewUrls.length || sellerGallerySavedCount;
   const [sellerGallerySaving, setSellerGallerySaving] = useState(false);
   const [galleryViewer, setGalleryViewer] = useState<{ images: string[]; produce: string; index: number } | null>(null);
   const galleryTouchStartX = useRef<number | null>(null);
@@ -1428,8 +1430,10 @@ export default function Marketplace() {
   const [websiteDrafts, setWebsiteDrafts] = useState<{ seller: WebsiteDraft | null; buyer: WebsiteDraft | null }>({ seller: null, buyer: null });
   const [editingSubmission, setEditingSubmission] = useState<EditingSubmission>(null);
   const currencyOptions: [string, string][] = currencySettingsLoaded && usdEnabled
-    ? [["TZS", "TZS"], ["USD", "USD"]]
+    ? [["TZS", "TSh"], ["USD", "USD"]]
     : [["TZS", "TSh"]];
+  const getCurrencyDefault = (currency?: Currency): Currency =>
+    currency && currencyOptions.some(([value]) => value === currency) ? currency : "TZS";
   const marketHoursChanged = marketHoursDraft.openTime !== marketHours.openTime ||
     marketHoursDraft.closeTime !== marketHours.closeTime ||
     marketHoursDraft.openDays.length !== marketHours.openDays.length ||
@@ -2840,7 +2844,7 @@ export default function Marketplace() {
     setWebsiteDrafts((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
     return next;
   };
-  const persistWebsiteDraft = async (kind: "seller" | "buyer", formElement: HTMLFormElement, saveImage: boolean, keepalive = false) => {
+  const persistWebsiteDraft = async (kind: "seller" | "buyer", formElement: HTMLFormElement, saveImage: boolean, keepalive = false, replaceGallery = false) => {
     if (!isSupabaseConfigured || role !== "user" || !userId) return;
     const form = new FormData(formElement);
     const payload: Record<string, string | number> = {};
@@ -2871,7 +2875,7 @@ export default function Marketplace() {
     let imageGalleryPaths: string[] = [];
     if (kind === "seller") {
       const rawPaths = form.get("image_gallery_paths");
-      if (typeof rawPaths === "string") {
+      if (!replaceGallery && typeof rawPaths === "string") {
         try {
           const parsed: unknown = JSON.parse(rawPaths);
           if (Array.isArray(parsed) && parsed.every((path) => typeof path === "string")) imageGalleryPaths = parsed;
@@ -2912,14 +2916,14 @@ export default function Marketplace() {
       setNotice("Your draft could not be synchronized. Keep this page open and try again.");
     }
   };
-  const queueWebsiteDraftSave = (kind: "seller" | "buyer", formElement: HTMLFormElement, saveImage = false) => {
+  const queueWebsiteDraftSave = (kind: "seller" | "buyer", formElement: HTMLFormElement, saveImage = false, replaceGallery = false) => {
     if (!isSupabaseConfigured || role !== "user") return;
     if (kind === "seller" && sellerGallerySaving && !saveImage) return;
     const previousTimer = draftSaveTimers.current[kind];
     if (previousTimer !== null) window.clearTimeout(previousTimer);
     if (saveImage) {
       draftSaveTimers.current[kind] = null;
-      void persistWebsiteDraft(kind, formElement, true);
+      void persistWebsiteDraft(kind, formElement, true, false, replaceGallery);
       return;
     }
     draftSaveTimers.current[kind] = window.setTimeout(() => {
@@ -2938,17 +2942,20 @@ export default function Marketplace() {
       const kind = form.dataset.submissionKind;
       if (kind !== "seller" && kind !== "buyer") return;
       const saveImage = event.type === "change" && target instanceof HTMLInputElement && target.type === "file" && (target.name === "image" || target.name === "galleryImages");
+      let replaceGallery = false;
       if (saveImage && target instanceof HTMLInputElement && target.name === "galleryImages") {
         const files = [...(target.files ?? [])];
-        if (files.length > Math.max(0, 2 - sellerGalleryPaths.length)) {
-          setNotice(`Choose no more than ${Math.max(0, 2 - sellerGalleryPaths.length)} additional photo${sellerGalleryPaths.length === 1 ? "" : "s"}.`);
+        replaceGallery = files.length > 0 && sellerGallerySavedCount > 0;
+        const available = replaceGallery ? 2 : Math.max(0, 2 - sellerGallerySavedCount);
+        if (files.length > available) {
+          setNotice(`Choose no more than ${available} additional photo${available === 1 ? "" : "s"}.`);
           target.value = "";
           setSellerGalleryPreviewUrls([]);
           return;
         }
         setSellerGalleryPreviewUrls(files.map((file) => URL.createObjectURL(file)));
       }
-      queueWebsiteDraftSaveEvent(kind, form, saveImage);
+      queueWebsiteDraftSaveEvent(kind, form, saveImage, replaceGallery);
     };
     const flushOpenDraft = () => {
       const form = document.querySelector<HTMLFormElement>(".dialog-panel form.form-scroll");
@@ -2964,7 +2971,7 @@ export default function Marketplace() {
       document.removeEventListener("change", saveFormChange);
       window.removeEventListener("pagehide", flushOpenDraft);
     };
-  }, [role, sellerGalleryPaths.length, userId]);
+  }, [role, sellerGallerySavedCount, userId]);
   useEffect(() => {
     if (dialog !== "sell" && dialog !== "buy") {
       draftRestoreDialog.current = null;
@@ -2987,6 +2994,11 @@ export default function Marketplace() {
         continue;
       }
       const field = form.elements.namedItem(name);
+      if (name === "currency" && field instanceof HTMLSelectElement) {
+        const currency = String(value);
+        field.value = Array.from(field.options).some((option) => option.value === currency) ? currency : "TZS";
+        continue;
+      }
       if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = String(value);
     }
     if (kind === "seller" && draft.image_path) {
@@ -4649,7 +4661,9 @@ export default function Marketplace() {
     let imagePath = existing?.image_path ?? null;
     let imageData = "";
     const galleryFiles = form.getAll("galleryImages").filter((entry): entry is File => entry instanceof File && entry.size > 0);
-    if (sellerGalleryPaths.length + galleryFiles.length > 2) {
+    const replaceSavedGallery = galleryFiles.length > 0 && sellerGallerySavedCount > 0;
+    const retainedGalleryPaths = replaceSavedGallery ? [] : sellerGalleryPaths;
+    if (retainedGalleryPaths.length + galleryFiles.length > 2) {
       setNotice("A listing can have no more than two additional photos.");
       return;
     }
@@ -4693,8 +4707,8 @@ export default function Marketplace() {
       currency, seller: sellerName,
       location: [street, district, region, country].filter(Boolean).join(", "),
       country, region, district, street, email, phone, image, image_path: null,
-      image_gallery_paths: sellerGalleryPaths,
-      image_gallery: [...sellerGalleryUrls, ...galleryImageData],
+      image_gallery_paths: retainedGalleryPaths,
+      image_gallery: [...(replaceSavedGallery ? [] : sellerGalleryUrls), ...galleryImageData],
       accent: "#448363",
       user_id: userId, status: "pending", review_message: null,
     };
@@ -4711,7 +4725,7 @@ export default function Marketplace() {
         minimum_purchase_weight: listing.minimum_purchase_weight,
         unit: listing.unit, price: listing.seller_price,
         currency: listing.currency,
-        image_gallery_paths: sellerGalleryPaths,
+        image_gallery_paths: retainedGalleryPaths,
       }));
       const response = await fetchWithWebsiteSession("/api/website-submissions", {
         method: "POST",
@@ -4753,7 +4767,7 @@ export default function Marketplace() {
         }
         uploadedGalleryPaths.push(path);
       }
-      const imageGalleryPaths = [...sellerGalleryPaths, ...uploadedGalleryPaths];
+      const imageGalleryPaths = [...retainedGalleryPaths, ...uploadedGalleryPaths];
       const values = {
         user_id: userId, produce_name: listing.produce, color: listing.color || null, comment: listing.comment || null,
         listing_type: "single",
@@ -6315,26 +6329,27 @@ export default function Marketplace() {
           <div className="field-row seller-pricing-row">
             <Field label="Your price per unit" name="price" type="number" min="0.000001" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />
             <SelectField key={`price-unit-${sellerStockUnit}`} label="Unit" name="price_unit" defaultValue={sellerStockUnit} options={sellerMeasureUnitOptions} />
-            <SelectField label="Currency" name="currency" defaultValue={currencyOptions.length > 1 ? editingSeller?.currency ?? "" : editingSeller?.currency === "TZS" ? "TZS" : ""} options={currencyOptions} />
+            <SelectField key={`seller-currency-${currencyOptions.map(([value]) => value).join("-")}-${editingSeller?.currency ?? "new"}`} label="Currency" name="currency" defaultValue={getCurrencyDefault(editingSeller?.currency)} options={currencyOptions} showPlaceholder={false} />
           </div>
-          <p className="form-footnote">Minimum quantities and prices are converted to the total-stock unit when saved.</p>
-          {sellerImagePreviewUrl && <figure className="seller-image-preview"><Image src={sellerImagePreviewUrl} fill sizes="180px" unoptimized alt="Selected produce" /></figure>}
-          <label className="seller-photo-picker" title={sellerHasPrimaryPhoto ? "Replace product photo" : "Choose product photo"}>
-            <input className="file-input" name="image" type="file" accept="image/png,image/jpeg" required={!editingSeller?.image && !editingSeller?.image_path} aria-label="Choose product photo" onChange={(event) => { const file = event.currentTarget.files?.[0]; setSellerImageFileName(file?.name ?? ""); setSellerImagePreview(file ? URL.createObjectURL(file) : null); }} />
-            <span className="seller-photo-picker-icon"><ImagePlus size={19} aria-hidden="true" /></span>
-            <span>{sellerHasPrimaryPhoto ? "Replace product photo" : "Add product photo"}</span>
-            {sellerImageFileName && <small>{sellerImageFileName}</small>}
-          </label>
-          <input type="hidden" name="image_gallery_paths" value={JSON.stringify(sellerGalleryPaths)} />
-          <div className="seller-gallery-upload">
-            <label className={`seller-photo-picker${sellerGallerySaving || sellerGalleryPaths.length >= 2 ? " is-disabled" : ""}`} title="Add up to two additional product photos">
-              <input className="file-input" name="galleryImages" type="file" accept="image/png,image/jpeg" multiple disabled={sellerGallerySaving || sellerGalleryPaths.length >= 2} aria-label="Choose additional product photos" />
+          <div className="seller-photo-section">
+            {sellerImagePreviewUrl && <figure className="seller-image-preview"><Image src={sellerImagePreviewUrl} fill sizes="180px" unoptimized alt="Selected produce" /></figure>}
+            <label className="seller-photo-picker" title={sellerHasPrimaryPhoto ? "Replace product photo" : "Choose product photo"}>
+              <input className="file-input" name="image" type="file" accept="image/png,image/jpeg" required={!editingSeller?.image && !editingSeller?.image_path} aria-label="Choose product photo" onChange={(event) => { const file = event.currentTarget.files?.[0]; setSellerImageFileName(file?.name ?? ""); setSellerImagePreview(file ? URL.createObjectURL(file) : null); }} />
               <span className="seller-photo-picker-icon"><ImagePlus size={19} aria-hidden="true" /></span>
-              <span>{sellerGallerySaving ? "Saving additional photos…" : "Add more photos"}</span>
-              <small>{sellerGalleryPaths.length}/2 saved</small>
+              <span>{sellerHasPrimaryPhoto ? "Replace product photo" : "Add product photo"}</span>
+              {sellerImageFileName && <small>{sellerImageFileName}</small>}
             </label>
-            {sellerGalleryUrls.length > 0 && <div className="seller-gallery-thumbnails">{sellerGalleryUrls.map((url, index) => <figure className="seller-gallery-thumbnail" key={`${sellerGalleryPaths[index] ?? url}-${index}`}><Image src={url} fill sizes="90px" unoptimized alt={`Additional product photo ${index + 1}`} /><button type="button" aria-label={`Remove saved additional photo ${index + 1}`} onClick={() => removeSellerGalleryImage(index)}><X size={14} /></button></figure>)}</div>}
-            {sellerGalleryPreviewUrls.length > 0 && <div className="seller-gallery-thumbnails">{sellerGalleryPreviewUrls.map((url, index) => <figure className="seller-gallery-thumbnail" key={`${url}-${index}`}><Image src={url} fill sizes="90px" unoptimized alt={`New additional product photo ${index + 1}`} /></figure>)}<button className="seller-gallery-clear" type="button" disabled={sellerGallerySaving} onClick={() => { const input = document.querySelector<HTMLInputElement>('.dialog-panel input[name="galleryImages"]'); if (input) input.value = ""; setSellerGalleryPreviewUrls([]); const form = input?.form; if (form) window.requestAnimationFrame(() => void persistWebsiteDraft("seller", form, false)); }}>Remove selected photos</button></div>}
+            <input type="hidden" name="image_gallery_paths" value={JSON.stringify(sellerGalleryPaths)} />
+            <div className="seller-gallery-upload">
+              <label className={`seller-photo-picker${sellerGallerySaving ? " is-disabled" : ""}`} title={sellerGalleryDisplayCount ? "Replace up to two additional product photos" : "Add up to two additional product photos"}>
+                <input className="file-input" name="galleryImages" type="file" accept="image/png,image/jpeg" multiple disabled={sellerGallerySaving} aria-label="Add or replace additional product photos" />
+                <span className="seller-photo-picker-icon"><ImagePlus size={19} aria-hidden="true" /></span>
+                <span>{sellerGallerySaving ? "Saving additional photos…" : sellerGalleryDisplayCount ? "Replace additional photos" : "Add more photos"}</span>
+                <small>{sellerGalleryDisplayCount}/2 {sellerGalleryPreviewUrls.length ? "selected" : "saved"}</small>
+              </label>
+              {sellerGalleryUrls.length > 0 && <div className="seller-gallery-thumbnails">{sellerGalleryUrls.map((url, index) => <figure className="seller-gallery-thumbnail" key={`${sellerGalleryPaths[index] ?? url}-${index}`}><Image src={url} fill sizes="90px" unoptimized alt={`Additional product photo ${index + 1}`} /><button type="button" aria-label={`Remove saved additional photo ${index + 1}`} onClick={() => removeSellerGalleryImage(index)}><X size={14} /></button></figure>)}</div>}
+              {sellerGalleryPreviewUrls.length > 0 && <div className="seller-gallery-thumbnails">{sellerGalleryPreviewUrls.map((url, index) => <figure className="seller-gallery-thumbnail" key={`${url}-${index}`}><Image src={url} fill sizes="90px" unoptimized alt={`New additional product photo ${index + 1}`} /></figure>)}<button className="seller-gallery-clear" type="button" disabled={sellerGallerySaving} onClick={() => { const input = document.querySelector<HTMLInputElement>('.dialog-panel input[name="galleryImages"]'); if (input) input.value = ""; setSellerGalleryPreviewUrls([]); const form = input?.form; if (form) window.requestAnimationFrame(() => void persistWebsiteDraft("seller", form, false)); }}>Remove selected photos</button></div>}
+            </div>
           </div>
           <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("seller-submit") || sellerGallerySaving}>{sellerGallerySaving ? "Saving additional photos…" : busyActions.has("seller-submit") ? (autoPublishSubmissions ? "Posting…" : editingSeller ? "Resubmitting listing…" : "Submitting for approval…") : autoPublishSubmissions ? "Post on Market" : editingSeller ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
           {editingSeller && <button className="button button-outline form-submit" type="button" disabled={busyActions.has("seller-submit")} onClick={() => { setEditingSubmission(null); setSellerImagePreview(null); setDialog("submissions"); }}>Cancel</button>}
@@ -6360,7 +6375,7 @@ export default function Marketplace() {
           <SelectField label="Processing" name="shape" defaultValue={editingBuyer?.shape ?? "Unprocessed"} options={[["Unprocessed", "Unprocessed"], ["Processed", "Processed"]]} />
           <div className="field-row field-row-weight">
             <Field label="Offer price" name="offer" type="number" min="0.01" step="any" defaultValue={editingBuyer?.offer ?? ""} required />
-            <SelectField label="Currency" name="currency" defaultValue={currencyOptions.length > 1 ? editingBuyer?.currency ?? "" : editingBuyer?.currency === "TZS" ? "TZS" : ""} options={currencyOptions} />
+            <SelectField key={`buyer-currency-${currencyOptions.map(([value]) => value).join("-")}-${editingBuyer?.currency ?? "new"}`} label="Currency" name="currency" defaultValue={getCurrencyDefault(editingBuyer?.currency)} options={currencyOptions} showPlaceholder={false} />
           </div>
           <Field label="Buyer name" name="buyer" defaultValue={editingBuyer?.buyer ?? ""} required />
           <Field label="Location" name="location" placeholder="City, region" defaultValue={editingBuyer?.location ?? ""} required />
@@ -6557,6 +6572,6 @@ function Field(props: { label: string; name: string; type?: string; required?: b
   return <label className="field-label">{label}<span className="password-input-wrap"><input className="text-input" {...inputProps} type={passwordVisible ? "text" : "password"} /><button className="password-visibility" type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button></span></label>;
 }
 
-function SelectField({ label, name, options, defaultValue = "", onChange }: { label: string; name: string; options: [string, string][]; defaultValue?: string; onChange?: (value: string, form: HTMLFormElement | null) => void }) {
-  return <label className="field-label">{label}<span className="select-wrap"><select className="text-input" name={name} defaultValue={defaultValue} required onChange={(event) => onChange?.(event.currentTarget.value, event.currentTarget.form)}><option value="" disabled>Select {label.toLowerCase()}</option>{options.map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select><ChevronDown size={15} /></span></label>;
+function SelectField({ label, name, options, defaultValue = "", onChange, showPlaceholder = true }: { label: string; name: string; options: [string, string][]; defaultValue?: string; onChange?: (value: string, form: HTMLFormElement | null) => void; showPlaceholder?: boolean }) {
+  return <label className="field-label">{label}<span className="select-wrap"><select className="text-input" name={name} defaultValue={defaultValue} required onChange={(event) => onChange?.(event.currentTarget.value, event.currentTarget.form)}>{showPlaceholder && <option value="" disabled>Select {label.toLowerCase()}</option>}{options.map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select><ChevronDown size={15} /></span></label>;
 }
