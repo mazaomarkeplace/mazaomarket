@@ -135,7 +135,7 @@ type SalesLedgerPeriodFilter = "all" | "today" | "thisWeek" | "thisMonth" | "thi
 type SalesLedgerChartGranularity = "day" | "week" | "month" | "year";
 type SalesLedgerChartMetric = "grossSales" | "sellerAmount" | "marketplaceFee" | "subscriptionRevenue";
 type SalesLedgerChartBucket = { key: string; label: string; values: Record<SalesLedgerChartMetric, number> };
-type SubscriptionPlan = { id: string; months: number; price_tzs: string; price_usd: string; is_active: boolean; updated_at?: string };
+type SubscriptionPlan = { id: string; months: number; price_tzs: string | number; price_usd: string | number; is_active: boolean; updated_at?: string };
 type SubscriptionPaymentMethod = { method: string; accountNumber: string };
 type AccountSubscription = { id: string; website_user_id?: string; plan_id: string | null; months: number; currency: Currency; amount: string; status: "pending" | "active" | "expired" | "rejected"; requested_at: string; starts_at: string | null; expires_at: string | null; paid_at: string | null; payment_reference?: string | null; payment_receipt_url?: string | null; review_note?: string | null; account?: { display_name: string; username: string; email: string } | null };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
@@ -498,8 +498,8 @@ function onBrowserResume(refresh: () => void | Promise<void>) {
   };
 }
 
-const money = (value: string, currency: Currency) => {
-  const numericValue = value.replace(/,/g, "");
+const money = (value: string | number, currency: Currency) => {
+  const numericValue = String(value).replace(/,/g, "");
   const fractionDigits = numericValue.match(/\.(\d+)$/)?.[1].length ?? 0;
   const formattedValue = new Intl.NumberFormat("en-US", {
     useGrouping: true,
