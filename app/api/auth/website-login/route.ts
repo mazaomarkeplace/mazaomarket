@@ -44,6 +44,7 @@ export async function POST(request: Request) {
       id: account.id,
       username: account.username,
       displayName: account.display_name,
+      accountType: account.account_type,
       ninRequired: account.account_type !== "company" && !account.nin,
       accessToken: createWebsiteSessionToken(account.id, account.session_version),
     }, { headers: { "Cache-Control": "no-store" } });

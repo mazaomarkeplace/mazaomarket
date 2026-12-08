@@ -8,7 +8,7 @@ import { isWeightUnit } from "@/lib/weight-units";
 
 type WebsiteSellerProfile = {
   display_name: string;
-  account_type: "individual" | "company";
+  account_type: "individual_trader" | "farmer_producer" | "company";
   company_name: string | null;
   email: string;
   phone: string | null;
@@ -39,9 +39,9 @@ function validEmail(value: string | null) {
   return Boolean(value && value.length <= 254 && /^\S+@\S+\.\S+$/.test(value));
 }
 
-function getPendingSubmissionRequirements(kind: "seller" | "buyer", hasApprovedSellerLicence: boolean, hasActiveSubscription: boolean) {
+function getPendingSubmissionRequirements(kind: "seller" | "buyer", sellerLicenceRequired: boolean, hasApprovedSellerLicence: boolean, hasActiveSubscription: boolean) {
   return [
-    ...(kind === "seller" && !hasApprovedSellerLicence ? ["approved seller licence"] : []),
+    ...(kind === "seller" && sellerLicenceRequired && !hasApprovedSellerLicence ? ["approved seller licence"] : []),
     ...(!hasActiveSubscription ? ["active account subscription"] : []),
   ];
 }
@@ -183,15 +183,18 @@ export async function GET(request: Request) {
     ]);
     const hasPendingSubmissions = sellers.some((item) => item.status === "pending") || buyers.some((item) => item.status === "pending");
     let autoPublishSubmissions = false;
+    let sellerLicenceRequired = true;
     let hasApprovedSellerLicence = false;
     let hasActiveSubscription = false;
     if (hasPendingSubmissions) {
-      const { data: postingSettings, error: postingSettingsError } = await admin.from("marketplace_settings")
-        .select("auto_publish_submissions")
-        .eq("id", true)
-        .single();
-      if (postingSettingsError) throw postingSettingsError;
+      const [postingSettingsResult, accountResult] = await Promise.all([
+        admin.from("marketplace_settings").select("auto_publish_submissions").eq("id", true).single(),
+        admin.from("website_accounts").select("account_type").eq("id", accountId).single(),
+      ]);
+      if (postingSettingsResult.error || accountResult.error) throw postingSettingsResult.error ?? accountResult.error;
+      const postingSettings = postingSettingsResult.data;
       autoPublishSubmissions = postingSettings.auto_publish_submissions;
+      sellerLicenceRequired = accountResult.data.account_type !== "farmer_producer";
       if (autoPublishSubmissions) {
         const now = new Date().toISOString();
         const [licenceResult, subscriptionResult] = await Promise.all([
@@ -216,7 +219,7 @@ export async function GET(request: Request) {
     const withPendingReason = (rows: typeof sellers, kind: "seller" | "buyer") => rows.map((item) => {
       if (item.status !== "pending") return item;
       if (!autoPublishSubmissions) return { ...item, pending_reason: "Your submission is waiting for admin review." };
-      const requirements = getPendingSubmissionRequirements(kind, hasApprovedSellerLicence, hasActiveSubscription);
+      const requirements = getPendingSubmissionRequirements(kind, sellerLicenceRequired, hasApprovedSellerLicence, hasActiveSubscription);
       return {
         ...item,
         pending_reason: requirements.length
@@ -293,6 +296,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not verify marketplace posting settings." }, { status: 503 });
   }
   const autoPublishSubmissions = postingSettings.auto_publish_submissions;
+  const sellerLicenceRequired = sellerProfile?.account_type !== "farmer_producer";
   if (text(values, "currency", 3) === "USD") {
     const { data: currencySettings, error } = await admin.from("marketplace_settings")
       .select("usd_enabled")
@@ -304,7 +308,7 @@ export async function POST(request: Request) {
     }
   }
   let hasApprovedSellerLicence = false;
-  if (kind === "seller") {
+  if (kind === "seller" && sellerLicenceRequired) {
     const { count, error } = await admin.from("website_account_certificates")
       .select("id", { count: "exact", head: true })
       .eq("website_user_id", accountId)
@@ -329,7 +333,7 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: "Could not verify your account subscription." }, { status: 503 });
     hasActiveSubscription = Boolean(activeSubscription);
   }
-  const pendingRequirements = getPendingSubmissionRequirements(kind, hasApprovedSellerLicence, hasActiveSubscription);
+  const pendingRequirements = getPendingSubmissionRequirements(kind, sellerLicenceRequired, hasApprovedSellerLicence, hasActiveSubscription);
   const id = Number(body.id);
   const editing = Number.isSafeInteger(id) && id > 0;
   const { data: draft, error: draftError } = await admin.from("website_account_drafts")

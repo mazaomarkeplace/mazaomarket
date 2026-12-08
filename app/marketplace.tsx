@@ -110,7 +110,7 @@ type AccountWantedRequest = {
   can_manage: boolean;
   manage_block_reason?: string | null;
 };
-type WebsiteAccountType = "individual" | "company";
+type WebsiteAccountType = "individual_trader" | "farmer_producer" | "company";
 type WebsiteSellerProfile = {
   id: string;
   display_name: string;
@@ -141,17 +141,24 @@ type AccountSubscription = { id: string; website_user_id?: string; plan_id: stri
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
 type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "certificate-ready" | "support" | "signout" | null;
 
+function parseWebsiteAccountType(value: unknown): WebsiteAccountType | null {
+  if (value === "individual" || value === "individual_trader") return "individual_trader";
+  if (value === "farmer_producer" || value === "company") return value;
+  return null;
+}
+
 function parseWebsiteSellerProfile(value: unknown): WebsiteSellerProfile | null {
   if (typeof value !== "object" || value === null) return null;
   const profile = value as Record<string, unknown>;
+  const accountType = parseWebsiteAccountType(profile.account_type);
   if (typeof profile.id !== "string" || typeof profile.display_name !== "string" ||
-    (profile.account_type !== "individual" && profile.account_type !== "company") ||
+    !accountType ||
     typeof profile.email !== "string") return null;
   const optionalText = (field: unknown) => typeof field === "string" ? field : null;
   return {
     id: profile.id,
     display_name: profile.display_name,
-    account_type: profile.account_type,
+    account_type: accountType,
     company_name: optionalText(profile.company_name),
     email: profile.email,
     phone: optionalText(profile.phone),
@@ -946,7 +953,7 @@ export default function Marketplace() {
   const [nextMarketOpenAt, setNextMarketOpenAt] = useState<string | null>(null);
   const [marketHoursError, setMarketHoursError] = useState("");
   const [accountSearch, setAccountSearch] = useState("");
-  const [accountFilter, setAccountFilter] = useState<"all" | "individual" | "company" | "active" | "deactivated" | "approvedLicence" | "subscribed" | "notSubscribed" | "noApprovedLicence" | "licencePending">("all");
+  const [accountFilter, setAccountFilter] = useState<"all" | "individual_trader" | "farmer_producer" | "company" | "active" | "deactivated" | "approvedLicence" | "subscribed" | "notSubscribed" | "noApprovedLicence" | "licencePending">("all");
   const [accountPage, setAccountPage] = useState(1);
   const accountListRef = useRef<HTMLDivElement>(null);
   const accountListScrollTop = useRef<number | null>(null);
@@ -1228,6 +1235,7 @@ export default function Marketplace() {
   const [user, setUser] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [userId, setUserId] = useState("");
+  const [websiteAccountType, setWebsiteAccountType] = useState<WebsiteAccountType | null>(null);
   const [registrationAccountType, setRegistrationAccountType] = useState<WebsiteAccountType | null>(null);
   const [websiteNinRequired, setWebsiteNinRequired] = useState(false);
   const [accountOrderStatusChannel, setAccountOrderStatusChannel] = useState("");
@@ -1479,14 +1487,15 @@ export default function Marketplace() {
         const hasApprovedLicence = accountCertificates.some((certificate) => certificate.status === "approved");
         const hasPendingLicence = accountCertificates.some((certificate) => certificate.status === "pending");
         const matchesFilter = accountFilter === "all" ||
-          (accountFilter === "individual" && account.account_type === "individual") ||
+          (accountFilter === "individual_trader" && account.account_type === "individual_trader") ||
+          (accountFilter === "farmer_producer" && account.account_type === "farmer_producer") ||
           (accountFilter === "company" && account.account_type === "company") ||
           (accountFilter === "active" && account.is_active) ||
           (accountFilter === "deactivated" && !account.is_active) ||
           (accountFilter === "approvedLicence" && hasApprovedLicence) ||
           (accountFilter === "subscribed" && Boolean(account.subscription)) ||
           (accountFilter === "notSubscribed" && !account.subscription) ||
-          (accountFilter === "noApprovedLicence" && !hasApprovedLicence) ||
+          (accountFilter === "noApprovedLicence" && !hasApprovedLicence && account.account_type !== "farmer_producer") ||
           (accountFilter === "licencePending" && hasPendingLicence);
         const searchableAccount = [
           account.display_name,
@@ -1766,7 +1775,7 @@ export default function Marketplace() {
       setDialog("signin");
       return;
     }
-    if (!hasApprovedCertificate) {
+    if (!hasApprovedCertificate && websiteAccountType !== "farmer_producer") {
       setNotice("An approved produce trader licence is required before sending a private product offer.");
       void openAccountLicences();
       return;
@@ -1897,6 +1906,7 @@ export default function Marketplace() {
         const result = response.ok ? await response.json() : null;
         if (!active) return;
         if (result?.account) {
+          setWebsiteAccountType(parseWebsiteAccountType(result.account.account_type));
           const ninRequired = result.ninRequired === true;
           setWebsiteNinRequired(ninRequired);
           if (ninRequired) {
@@ -1912,6 +1922,7 @@ export default function Marketplace() {
         setUser("");
         setDisplayName("");
         setUserId("");
+        setWebsiteAccountType(null);
         setRole(null);
         setWebsiteNinRequired(false);
         setStaffPermissions([]);
@@ -2262,6 +2273,7 @@ export default function Marketplace() {
               setUser(result?.account?.username ?? "");
               setDisplayName(result?.account?.display_name ?? "");
               setUserId(result?.account?.id ?? "");
+              setWebsiteAccountType(parseWebsiteAccountType(result?.account?.account_type));
               setWebsiteNinRequired(ninRequired);
               setRole(result?.account && !ninRequired ? "user" : null);
               if (ninRequired) setDialog("nin-required");
@@ -2621,14 +2633,14 @@ export default function Marketplace() {
     await withProgress(`open-${type}`, async () => {
     if (!user) { setNotice("Sign in first to post."); openDialog("signin"); return; }
     if (type === "sell" && role !== "user") {
-      setNotice("Sign in with an individual or company account to submit a seller listing.");
+      setNotice("Sign in with a Farmer/Producer, Individual Trader, or Company account to submit a seller listing.");
       return;
     }
     if (isSupabaseConfigured && role === "user" && !autoPublishSettingsLoaded) {
       setNotice(autoPublishSettingsError || "Posting settings are still loading. Please try again.");
       return;
     }
-    if (type === "sell" && role === "user" && !hasApprovedCertificate && !autoPublishSubmissions) {
+    if (type === "sell" && role === "user" && websiteAccountType !== "farmer_producer" && !hasApprovedCertificate && !autoPublishSubmissions) {
       setNotice("An approved produce trader licence is required before listing a product.");
       await openAccountLicences();
       return;
@@ -4405,15 +4417,15 @@ export default function Marketplace() {
     await withProgress("account-create", async () => {
       const form = new FormData(formElement);
       if (isSupabaseConfigured) {
-        const accountDetails = accountType === "individual"
+        const accountDetails = accountType === "company"
           ? {
-            firstName: form.get("firstName"), surname: form.get("surname"),
-            nin: form.get("nin"),
-          }
-          : {
             companyName: form.get("companyName"),
             companyRegistrationNumber: form.get("companyRegistrationNumber"),
             companyRepresentativeName: form.get("companyRepresentativeName"),
+          }
+          : {
+            firstName: form.get("firstName"), surname: form.get("surname"),
+            nin: form.get("nin"),
           };
         const response = await fetch("/api/auth/website-account", {
           method: "POST",
@@ -4494,7 +4506,7 @@ export default function Marketplace() {
       let signedInRole: "user" | "admin" | "staff" = "user";
       if (isSupabaseConfigured) {
         try {
-          let websiteAccount: { id: string; username: string; displayName: string; accessToken: string; ninRequired: boolean } | null = null;
+          let websiteAccount: { id: string; username: string; displayName: string; accountType: WebsiteAccountType; accessToken: string; ninRequired: boolean } | null = null;
           if (normalizeWebsiteAccountUsername(username)) {
             const websiteResponse = await fetch("/api/auth/website-login", {
               method: "POST",
@@ -4509,6 +4521,7 @@ export default function Marketplace() {
             setUser(websiteAccount.username);
             setDisplayName(websiteAccount.displayName);
             setUserId(websiteAccount.id);
+            setWebsiteAccountType(parseWebsiteAccountType(websiteAccount.accountType));
             setWebsiteNinRequired(websiteAccount.ninRequired);
             setRole(websiteAccount.ninRequired ? null : "user");
             setStaffAccessStatus("idle");
@@ -4638,6 +4651,7 @@ export default function Marketplace() {
     setUser("");
     setDisplayName("");
     setUserId("");
+    setWebsiteAccountType(null);
     setRole(null);
     setWebsiteNinRequired(false);
     setStaffChatUnreadCount(0);
@@ -5390,7 +5404,7 @@ export default function Marketplace() {
               <p>{!autoPublishSettingsLoaded
                 ? "Checking the saved review setting."
                 : autoPublishSubmissions
-                ? "Administrative review is off. Eligible submissions publish automatically; sellers still need an approved licence and all accounts need an active subscription."
+                ? "Administrative review is off. Eligible submissions publish automatically. Individual Trader and Company sellers need an approved licence; Farmer/Producer accounts are exempt. All accounts need an active subscription."
                 : "Administrative review is on. New listings and requests wait for administrator or authorized staff approval."}</p>
               {autoPublishSettingsError && <p role="alert">{autoPublishSettingsError}</p>}
               {!autoPublishSettingsLoaded && !autoPublishSettingsError && <p>Loading saved setting…</p>}
@@ -5871,7 +5885,8 @@ export default function Marketplace() {
           <div className="admin-account-filters" aria-label="Filter accounts">
             {([
               ["all", "All"],
-              ["individual", "Individuals"],
+              ["individual_trader", "Individual traders"],
+              ["farmer_producer", "Farmers/producers"],
               ["company", "Companies"],
               ["active", "Active"],
               ["deactivated", "Deactivated"],
@@ -5891,11 +5906,11 @@ export default function Marketplace() {
             const busy = busyAccountId === account.id;
             return <details className="admin-account-disclosure" key={account.id}>
               <summary className="admin-account-summary">
-              <span className="admin-account-summary-identity"><strong>{account.account_type === "company" ? account.company_name || account.display_name : account.display_name}</strong><span className="admin-account-identity-line"><small>{account.username}</small><small className={`admin-account-type-badge${account.account_type === "company" ? " is-company" : ""}`}>{account.account_type === "company" ? "Company" : "Individual"}</small></span></span>
+              <span className="admin-account-summary-identity"><strong>{account.account_type === "company" ? account.company_name || account.display_name : account.display_name}</strong><span className="admin-account-identity-line"><small>{account.username}</small><small className={`admin-account-type-badge${account.account_type === "company" ? " is-company" : ""}`}>{account.account_type === "company" ? "Company" : account.account_type === "farmer_producer" ? "Farmer/Producer" : "Individual Trader"}</small></span></span>
                 <span className="admin-account-summary-statuses">
                   <span className={`admin-account-status ${account.is_active ? "is-active" : "is-inactive"}`}>{account.is_active ? "Active" : "Deactivated"}</span>
                   <span className={`admin-account-status ${account.subscription ? "is-subscribed" : "is-not-subscribed"}`}>{account.subscription ? "Subscribed" : "Not subscribed"}</span>
-                  <span className={`admin-account-status ${approvedAccountCertificates.length ? "is-license-approved" : "is-license-unavailable"}`}>{approvedAccountCertificates.length ? "Approved licence" : "No approved licence"}</span>
+                  <span className={`admin-account-status ${approvedAccountCertificates.length || account.account_type === "farmer_producer" ? "is-license-approved" : "is-license-unavailable"}`}>{approvedAccountCertificates.length ? "Approved licence" : account.account_type === "farmer_producer" ? "Licence exempt" : "No approved licence"}</span>
                   {pendingAccountCertificates.length > 0 && <span className="admin-account-status is-license-pending">Licence pending</span>}
                 </span>
                 <ChevronDown className="admin-account-disclosure-chevron" size={16} aria-hidden="true" />
@@ -5911,7 +5926,7 @@ export default function Marketplace() {
               {role === "admin" && <div className="admin-account-contact-details">
                 <small><strong>Phone:</strong> {account.phone || "No phone number"}</small>
                 <small><strong>Email:</strong> {account.email || "Not recorded"}</small>
-                {account.account_type === "individual" && <small><strong>NIDA NIN:</strong> {account.nin || "Not recorded"}</small>}
+                {account.account_type !== "company" && <small><strong>NIDA NIN:</strong> {account.nin || "Not recorded"}</small>}
               </div>}
               <div className="admin-account-counts">
                 <span><strong>{totalPosts}</strong> total posted</span>
@@ -5949,7 +5964,7 @@ export default function Marketplace() {
                     panel.scrollIntoView({ behavior: "smooth", block: "center" });
                   }
                 }}>Licence pending</button>}
-                {approvedAccountCertificates.length > 0 ? approvedAccountCertificates.map((certificate) => <a className="admin-account-status is-license-approved" key={certificate.id} href={certificate.signed_url} target="_blank" rel="noreferrer" aria-label={`Open approved ${certificate.kind} licence for ${account.display_name}`} title={`Approved ${certificate.kind} licence`}>Approved licence</a>) : <button className="admin-account-status is-license-unavailable" type="button" disabled>Approved licence</button>}
+                {approvedAccountCertificates.length > 0 ? approvedAccountCertificates.map((certificate) => <a className="admin-account-status is-license-approved" key={certificate.id} href={certificate.signed_url} target="_blank" rel="noreferrer" aria-label={`Open approved ${certificate.kind} licence for ${account.display_name}`} title={`Approved ${certificate.kind} licence`}>Approved licence</a>) : <span className={`admin-account-status ${account.account_type === "farmer_producer" ? "is-license-approved" : "is-license-unavailable"}`}>{account.account_type === "farmer_producer" ? "Licence exempt" : "No approved licence"}</span>}
                 <span className={`admin-account-status ${account.is_active ? "is-active" : "is-inactive"}`}>{account.is_active ? "Active" : "Inactive"}</span>
                 <span className={`admin-account-status ${account.subscription ? "is-subscribed" : "is-not-subscribed"}`}>{account.subscription ? "Subscribed" : "Not subscribed"}</span>
               </div>
@@ -6035,7 +6050,7 @@ export default function Marketplace() {
     </main>;
   }
 
-  return <main className={`market-shell${role === "user" && !hasApprovedCertificate && !autoPublishSubmissions ? " seller-locked" : ""}`}>
+  return <main className={`market-shell${role === "user" && websiteAccountType !== "farmer_producer" && !hasApprovedCertificate && !autoPublishSubmissions ? " seller-locked" : ""}`}>
     {appUpdateAvailable && <div className="app-update-banner" role="status">
       <span>A new version of Mazaomarket is available.</span>
       <button type="button" onClick={() => window.location.reload()}>Reload to update</button>
@@ -6304,12 +6319,19 @@ export default function Marketplace() {
           ? <p className="dialog-copy">Account creation is suspended for now. Please try again later.</p>
           : <>
             <p className="dialog-copy">{registrationAccountType
-              ? registrationAccountType === "individual" ? "Create your individual account to buy, sell, or both." : "Create a company account to buy, sell, or both."
+                  ? registrationAccountType === "company"
+                    ? "Create a company account to buy, sell, or both."
+                    : registrationAccountType === "farmer_producer"
+                      ? "Create your Farmer/Producer account. A business licence is not required."
+                      : "Create your Individual Trader account to buy, sell, or both."
               : "Choose the type of account you want to create."}</p>
             {!registrationAccountType
               ? <div className="account-type-options">
-                <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("individual")}>
-                  <strong>Individual Account</strong><span>For individual business.</span><ArrowUpRight size={14} aria-hidden="true" />
+                    <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("individual_trader")}>
+                      <strong>Individual Trader Account</strong><span>For individuals who buy and resell produce.</span><ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                    <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("farmer_producer")}>
+                      <strong>Farmer/Producer Account</strong><span>For farmers selling produce they grow; no business licence required.</span><ArrowUpRight size={14} aria-hidden="true" />
                 </button>
                 <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("company")}>
                   <strong>Company Account</strong><span>For company business.</span><ArrowUpRight size={14} aria-hidden="true" />
@@ -6318,7 +6340,7 @@ export default function Marketplace() {
               : <>
                 <button className="account-type-back" type="button" onClick={() => setRegistrationAccountType(null)}><ArrowLeft size={14} /> Change account type</button>
                 <form className="form-stack form-scroll create-account-form" onSubmit={createAccount}>
-                  {registrationAccountType === "individual"
+                  {registrationAccountType !== "company"
                     ? <>
                       <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Surname" name="surname" required autoComplete="family-name" /></div>
                       <Field label="Email address" name="email" type="email" required autoComplete="email" />
@@ -6373,8 +6395,12 @@ export default function Marketplace() {
         <div className="dialog-kicker">SELL PRODUCE</div>
         <h2 id="dialog-title">{editingSeller ? "Edit your listing." : "Submit a listing."}</h2>
         <p className="dialog-copy">{autoPublishSubmissions
-          ? "Eligible listings publish automatically. An approved seller licence and active account subscription are still required."
-          : "An admin must approve the listing before it appears on the market."}</p>
+          ? websiteAccountType === "farmer_producer"
+            ? "Eligible listings publish automatically after your active account subscription is confirmed. Farmer/Producer accounts do not require a business licence."
+            : "Eligible listings publish automatically. An approved seller licence and active account subscription are still required."
+          : websiteAccountType === "farmer_producer"
+            ? "An admin must approve the listing before it appears on the market. Farmer/Producer accounts do not require a business licence."
+            : "An admin must approve the listing before it appears on the market."}</p>
         <form className="form-stack form-scroll" data-submission-kind="seller" onSubmit={addSeller}>
           <Field label="Product name" name="produce" placeholder="e.g. Maize" defaultValue={editingSeller?.produce ?? ""} required />
           <div className="field-row">
@@ -6633,7 +6659,7 @@ export default function Marketplace() {
         </div>
         {filteredWantedProduce.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredWantedProduce.length)} of {filteredWantedProduce.length} requests</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
-      {dialog === "my-licenses" && role === "user" && <><div className="dialog-kicker">PRODUCE TRADER VERIFICATION</div><h2 id="dialog-title">Your licences</h2><p className="dialog-copy">An approved produce trader or broker licence is required to list produce.</p><div className="certificate-options certificate-options-account">{(["dealer", "broker"] as const).map((kind) => {
+      {dialog === "my-licenses" && role === "user" && <><div className="dialog-kicker">PRODUCE TRADER VERIFICATION</div><h2 id="dialog-title">Your licences</h2><p className="dialog-copy">{websiteAccountType === "farmer_producer" ? "A licence is not required for Farmer/Producer accounts. You can still add a licence if you have one." : "An approved produce trader or broker licence is required to list produce."}</p><div className="certificate-options certificate-options-account">{(["dealer", "broker"] as const).map((kind) => {
         const certificate = certificates[kind];
         const canUpload = !certificate || certificate.status === "rejected";
         const title = kind === "dealer" ? "Produce trader licence" : "Produce broker licence";

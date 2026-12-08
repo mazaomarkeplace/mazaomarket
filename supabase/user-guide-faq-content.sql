@@ -10,7 +10,13 @@ set english_faq_content = $english_faq$## Getting started
 Mazaomarket connects buyers and sellers of grains and other agricultural produce. Buyers can browse produce or post a request; sellers can list produce or respond to requests.
 
 ### Can I use one account to buy and sell?
-Yes. One account can be used for both. Seller features require an approved produce trader or broker licence.
+Yes. Any account type can buy, and one account can be used for buying and selling.
+
+### What account types are available?
+Individual Trader is for people who buy and resell produce; Company is for businesses; Farmer/Producer is for farmers selling what they grow.
+
+### Do Farmer/Producer accounts need a business licence?
+No. Farmer/Producer accounts are exempt from the seller-licence requirement. Individual Trader and Company accounts need an approved produce trader or broker licence for seller features.
 
 ### Why is my Tanzania NIN required?
 Account setup requires a 20-digit Tanzania NIDA NIN. The site checks its format but does not verify it with NIDA. Only administrators can view it.
@@ -55,7 +61,13 @@ set swahili_faq_content = $swahili_faq$## Kuanza kutumia
 Mazaomarket huwaunganisha wanunuzi na wauzaji wa nafaka na mazao mengine ya kilimo. Wanunuzi wanaweza kuvinjari mazao au kutuma ombi; wauzaji wanaweza kutangaza mazao au kujibu maombi.
 
 ### Je, ninaweza kutumia akaunti moja kununua na kuuza?
-Ndiyo. Akaunti moja inaweza kutumika kwa yote mawili. Huduma za muuzaji zinahitaji leseni iliyoidhinishwa ya mfanyabiashara au dalali wa mazao.
+Ndiyo. Aina yoyote ya akaunti inaweza kununua, na akaunti moja inaweza kutumika kununua na kuuza.
+
+### Ni aina gani za akaunti zinazopatikana?
+Individual Trader ni kwa watu wanaonunua na kuuza tena mazao; Company ni kwa biashara; Farmer/Producer ni kwa wakulima wanaouza mazao wanayolima.
+
+### Je, akaunti za Farmer/Producer zinahitaji leseni ya biashara?
+Hapana. Akaunti za Farmer/Producer hazihitaji leseni ya muuzaji. Akaunti za Individual Trader na Company zinahitaji leseni iliyoidhinishwa ya mfanyabiashara au dalali wa mazao ili kutumia huduma za muuzaji.
 
 ### Kwa nini NIN ya Tanzania inahitajika?
 Usajili wa akaunti unahitaji NIN ya NIDA ya Tanzania yenye tarakimu 20. Tovuti hukagua muundo wake lakini haihakiki kupitia NIDA. Wasimamizi pekee ndio wanaoweza kuiona.

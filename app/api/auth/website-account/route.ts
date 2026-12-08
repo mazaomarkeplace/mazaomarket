@@ -16,9 +16,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid account details." }, { status: 400 });
   }
 
-  const accountType = values.accountType === undefined ? "individual" : values.accountType;
-  if (accountType !== "individual" && accountType !== "company") {
-    return NextResponse.json({ error: "Choose an individual or company account." }, { status: 400 });
+  const requestedAccountType = values.accountType === undefined ? "individual_trader" : values.accountType;
+  const accountType = requestedAccountType === "individual" ? "individual_trader" : requestedAccountType;
+  if (accountType !== "individual_trader" && accountType !== "farmer_producer" && accountType !== "company") {
+    return NextResponse.json({ error: "Choose a Farmer/Producer, Individual Trader, or Company account." }, { status: 400 });
   }
   const firstName = typeof values.firstName === "string" ? values.firstName.trim() : "";
   const surname = typeof values.surname === "string" ? values.surname.trim() : "";
@@ -33,10 +34,10 @@ export async function POST(request: Request) {
   const deliveryDistrict = typeof values.district === "string" ? values.district.trim() : "";
   const deliveryAddress = typeof values.address === "string" ? values.address.trim() : "";
   const password = typeof values.password === "string" ? values.password : "";
-  const validIdentity = accountType === "individual"
-    ? Boolean(firstName && surname && firstName.length <= 100 && surname.length <= 100 && isTanzaniaNinFormat(nin))
-    : Boolean(companyName && companyName.length <= 160 && companyRegistrationNumber && companyRegistrationNumber.length <= 100
-      && companyRepresentativeName && companyRepresentativeName.length <= 120);
+  const validIdentity = accountType === "company"
+    ? Boolean(companyName && companyName.length <= 160 && companyRegistrationNumber && companyRegistrationNumber.length <= 100
+      && companyRepresentativeName && companyRepresentativeName.length <= 120)
+    : Boolean(firstName && surname && firstName.length <= 100 && surname.length <= 100 && isTanzaniaNinFormat(nin));
   if (!validIdentity || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254 || !phone || phone.length > 40 ||
     !deliveryCountry || deliveryCountry.length > 100 || !deliveryRegion || deliveryRegion.length > 100 ||
     !deliveryDistrict || deliveryDistrict.length > 100 || !deliveryAddress || deliveryAddress.length > 300 ||
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
         company_name: accountType === "company" ? companyName : null,
         company_registration_number: accountType === "company" ? companyRegistrationNumber : null,
         company_representative_name: accountType === "company" ? companyRepresentativeName : null,
-        nin: accountType === "individual" ? nin : null,
+        nin: accountType !== "company" ? nin : null,
         delivery_country: deliveryCountry,
         delivery_region: deliveryRegion,
         delivery_district: deliveryDistrict,

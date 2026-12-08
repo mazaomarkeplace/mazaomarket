@@ -11,7 +11,7 @@ type WebsiteAccountRow = {
   id: string;
   display_name: string;
   username: string;
-  account_type: "individual" | "company";
+  account_type: "individual_trader" | "farmer_producer" | "company";
   company_name?: string | null;
   company_registration_number?: string | null;
   company_representative_name?: string | null;

@@ -375,8 +375,15 @@ begin
     raise exception 'An active seller subscription is required to send a private offer.' using errcode = '42501';
   end if;
   if not exists (
-    select 1 from public.website_account_certificates as certificate
-    where certificate.website_user_id = p_seller_id and certificate.status = 'approved'
+    select 1 from public.website_accounts as account
+    where account.id = p_seller_id
+      and (
+        account.account_type = 'farmer_producer'
+        or exists (
+          select 1 from public.website_account_certificates as certificate
+          where certificate.website_user_id = account.id and certificate.status = 'approved'
+        )
+      )
   ) then
     raise exception 'An approved dealer or broker licence is required to send a private produce offer.' using errcode = '42501';
   end if;

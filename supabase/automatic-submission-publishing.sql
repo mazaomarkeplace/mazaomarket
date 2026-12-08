@@ -41,11 +41,19 @@ begin
       listing.website_user_id is null
       or (
         private.is_website_account_active(listing.website_user_id)
-        and exists (
-          select 1
-          from public.website_account_certificates as certificate
-          where certificate.website_user_id = listing.website_user_id
-            and certificate.status = 'approved'
+        and (
+          exists (
+            select 1
+            from public.website_accounts as account
+            where account.id = listing.website_user_id
+              and account.account_type = 'farmer_producer'
+          )
+          or exists (
+            select 1
+            from public.website_account_certificates as certificate
+            where certificate.website_user_id = listing.website_user_id
+              and certificate.status = 'approved'
+          )
         )
       )
     );
@@ -111,9 +119,17 @@ begin
 
   if tg_table_name = 'listings' and not exists (
     select 1
-    from public.website_account_certificates as certificate
-    where certificate.website_user_id = new.website_user_id
-      and certificate.status = 'approved'
+    from public.website_accounts as account
+    where account.id = new.website_user_id
+      and (
+        account.account_type = 'farmer_producer'
+        or exists (
+          select 1
+          from public.website_account_certificates as certificate
+          where certificate.website_user_id = account.id
+            and certificate.status = 'approved'
+        )
+      )
   ) then
     raise exception 'An approved seller licence is required before this listing can be published.'
       using errcode = '23514';
