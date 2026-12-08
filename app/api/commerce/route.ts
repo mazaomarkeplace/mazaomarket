@@ -158,6 +158,19 @@ export async function GET(request: Request) {
       return NextResponse.json({ sellerItems: safeItems, hasMore: safeItems.length === pageSize }, { headers: { "Cache-Control": "no-store" } });
     }
 
+    if (url.searchParams.get("cartOnly") === "true") {
+      const { data: cartItems, error: cartError } = await admin.from("marketplace_cart_items")
+        .select("listing_id")
+        .eq("buyer_id", accountId);
+      if (cartError) {
+        console.error("Failed to load cart listing counts", cartError);
+        return NextResponse.json({ error: "Could not refresh cart count." }, { status: 503 });
+      }
+      return NextResponse.json({
+        cartListingIds: (cartItems ?? []).map((item) => item.listing_id),
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+
     if (url.searchParams.get("countsOnly") === "true") {
       const now = new Date().toISOString();
       const [
@@ -182,6 +195,95 @@ export async function GET(request: Request) {
       return NextResponse.json({
         sellingCount: canShowCounts ? sellingCount ?? 0 : 0,
         buyingCount: canShowCounts ? buyingCount ?? 0 : 0,
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (url.searchParams.get("summaryOnly") === "true") {
+      const now = new Date().toISOString();
+      const [
+        { data: profile, error: profileError },
+        { data: cart, error: cartError },
+        { data: buyerOrderStates, error: buyerOrderStatesError },
+        { data: sellerOrderStates, error: sellerOrderStatesError },
+        { count: sellingCount, error: sellingCountError },
+        { count: buyingCount, error: buyingCountError },
+        { data: privateOfferThreads, error: privateOffersCountError },
+        { data: activeSubscription, error: activeSubscriptionError },
+      ] = await Promise.all([
+        admin.from("website_accounts").select("is_active").eq("id", accountId).single(),
+        admin.from("marketplace_cart_items").select("listing_id").eq("buyer_id", accountId),
+        admin.from("marketplace_orders").select("id, payment_status, buyer_history_hidden_at, items:marketplace_order_items(status)").eq("buyer_id", accountId),
+        admin.from("marketplace_order_items").select("order_id, status, seller_history_hidden_at").eq("seller_id", accountId),
+        admin.from("listings").select("id", { count: "exact", head: true }).eq("website_user_id", accountId).eq("status", "approved").eq("is_active", true),
+        admin.from("buy_requests").select("id", { count: "exact", head: true }).eq("website_user_id", accountId).eq("status", "approved").eq("is_active", true),
+        admin.from("marketplace_private_offer_threads").select("id, buyer_id, seller_id, state, buyer_deleted_at, seller_deleted_at")
+          .or(`buyer_id.eq.${accountId},seller_id.eq.${accountId}`),
+        admin.from("account_subscriptions").select("id").eq("website_user_id", accountId).eq("status", "active")
+          .lte("starts_at", now).gt("expires_at", now).limit(1).maybeSingle(),
+      ]);
+      const summaryError = profileError ?? cartError ?? buyerOrderStatesError ?? sellerOrderStatesError ??
+        sellingCountError ?? buyingCountError ?? privateOffersCountError ?? activeSubscriptionError;
+      if (summaryError || !profile) {
+        console.error("Failed to load account menu summary", summaryError ?? "Account profile not found.");
+        return NextResponse.json({ error: "Could not load your account summary." }, { status: 503 });
+      }
+
+      const { data: realtimeAccount, error: realtimeAccountError } = await admin.from("website_accounts")
+        .select("order_status_channel_token").eq("id", accountId).single();
+      let orderStatusChannel: string | null = null;
+      if (realtimeAccountError && ["42703", "PGRST204"].includes(realtimeAccountError.code ?? "")) {
+        console.warn("Live order status refresh is not configured. Apply supabase/marketplace-order-status-realtime.sql.");
+      } else if (realtimeAccountError) {
+        throw realtimeAccountError;
+      } else {
+        orderStatusChannel = realtimeAccount.order_status_channel_token;
+      }
+
+      const completedItemStatuses = new Set(completedHistoryItemStatuses);
+      const buyerOpenOrderIds = new Set((buyerOrderStates ?? []).filter((order) => {
+        if (["expired", "cancelled"].includes(order.payment_status)) return false;
+        const items = Array.isArray(order.items) ? order.items : [];
+        return order.payment_status !== "paid" || items.length === 0 || items.some((item) => !completedItemStatuses.has(item.status));
+      }).map((order) => order.id));
+      const sellerOpenOrderIds = new Set((sellerOrderStates ?? [])
+        .filter((item) => !completedItemStatuses.has(item.status))
+        .map((item) => item.order_id));
+      const privateOfferThreadIds = (privateOfferThreads ?? []).map((thread) => thread.id);
+      const { data: privateOfferRows, error: privateOfferRowsError } = privateOfferThreadIds.length
+        ? await admin.from("marketplace_private_offers").select("id, thread_id").in("thread_id", privateOfferThreadIds)
+        : { data: [], error: null };
+      if (privateOfferRowsError) {
+        console.error("Failed to load private offer completion status", privateOfferRowsError);
+        return NextResponse.json({ error: "Could not load your account summary." }, { status: 503 });
+      }
+      const privateOfferIds = (privateOfferRows ?? []).map((offer) => offer.id);
+      const { data: completedPrivateOrderItems, error: completedPrivateOrderItemsError } = privateOfferIds.length
+        ? await admin.from("marketplace_order_items").select("private_offer_id")
+          .in("private_offer_id", privateOfferIds).eq("status", "payout_paid")
+        : { data: [], error: null };
+      if (completedPrivateOrderItemsError) {
+        console.error("Failed to load completed private offers", completedPrivateOrderItemsError);
+        return NextResponse.json({ error: "Could not load your account summary." }, { status: 503 });
+      }
+      const completedPrivateOfferIds = new Set((completedPrivateOrderItems ?? []).map((item) => item.private_offer_id));
+      const completedPrivateThreadIds = new Set(
+        (privateOfferRows ?? [])
+          .filter((offer) => completedPrivateOfferIds.has(offer.id))
+          .map((offer) => offer.thread_id),
+      );
+
+      return NextResponse.json({
+        orderStatusChannel,
+        cartListingIds: (cart ?? []).map((item) => item.listing_id),
+        sellerOpenOrdersCount: sellerOpenOrderIds.size,
+        buyerOpenOrdersCount: buyerOpenOrderIds.size,
+        privateOffersCount: (privateOfferThreads ?? []).filter((thread) =>
+          thread.state !== "ordered" &&
+          !completedPrivateThreadIds.has(thread.id) &&
+          (thread.buyer_id === accountId ? !thread.buyer_deleted_at : !thread.seller_deleted_at)
+        ).length,
+        sellingCount: profile.is_active && activeSubscription ? sellingCount ?? 0 : 0,
+        buyingCount: profile.is_active && activeSubscription ? buyingCount ?? 0 : 0,
       }, { headers: { "Cache-Control": "no-store" } });
     }
 

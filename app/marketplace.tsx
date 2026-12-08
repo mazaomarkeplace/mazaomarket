@@ -1569,7 +1569,7 @@ export default function Marketplace() {
       if (loading || document.visibilityState !== "visible") return;
       loading = true;
       try {
-        const response = await fetchWithWebsiteSession("/api/commerce", { cache: "no-store" });
+        const response = await fetchWithWebsiteSession("/api/commerce?summaryOnly=true", { cache: "no-store" });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not load account counts.");
         if (active) {
@@ -1578,7 +1578,7 @@ export default function Marketplace() {
           setPrivateOffersCount(Number(result.privateOffersCount) || 0);
           setSellingCount(Number(result.sellingCount) || 0);
           setBuyingCount(Number(result.buyingCount) || 0);
-          setCartListingIds(new Set((result.cartItems ?? []).map((item: { listing_id: number }) => Number(item.listing_id)).filter(Number.isSafeInteger)));
+          setCartListingIds(new Set((result.cartListingIds ?? []).map(Number).filter(Number.isSafeInteger)));
           setCartListingAccountId(userId);
           setAccountOrderStatusChannel(typeof result.orderStatusChannel === "string" ? result.orderStatusChannel : "");
         }
@@ -1589,7 +1589,7 @@ export default function Marketplace() {
       }
     };
     void refreshAccountCounts();
-    const interval = window.setInterval(() => void refreshAccountCounts(), 60_000);
+    const interval = window.setInterval(() => void refreshAccountCounts(), 5 * 60_000);
     const removeResumeListener = onBrowserResume(refreshAccountCounts);
     return () => {
       active = false;
@@ -1606,11 +1606,11 @@ export default function Marketplace() {
       if (loading || document.visibilityState !== "visible") return;
       loading = true;
       try {
-        const response = await fetchWithWebsiteSession("/api/commerce", { cache: "no-store" });
+        const response = await fetchWithWebsiteSession("/api/commerce?cartOnly=true", { cache: "no-store" });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not refresh cart count.");
         if (active) {
-          setCartListingIds(new Set((result.cartItems ?? []).map((item: { listing_id: number }) => Number(item.listing_id)).filter(Number.isSafeInteger)));
+          setCartListingIds(new Set((result.cartListingIds ?? []).map(Number).filter(Number.isSafeInteger)));
           setCartListingAccountId(userId);
         }
       } catch (error) {
