@@ -12,8 +12,8 @@ export async function GET(request: Request) {
       .eq("id", id)
       .maybeSingle();
     if (error || !data) return NextResponse.json({ account: null }, { headers: { "Cache-Control": "no-store" } });
-    const { nin, account_type, ...account } = data;
-    return NextResponse.json({ account, ninRequired: account_type !== "company" && !nin }, { headers: { "Cache-Control": "no-store" } });
+    const { nin, ...account } = data;
+    return NextResponse.json({ account, ninRequired: data.account_type !== "company" && !nin }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Session lookup is temporarily unavailable." }, { status: 503 });
   }
