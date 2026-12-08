@@ -197,9 +197,10 @@ export default function BankInformationPanel({ onNotice }: { onNotice: (message:
             </fieldset>;
           })}
         </div>
-        {canEdit && payoutMethods.length < 10 && <button className="button button-outline payout-method-add" type="button" disabled={saving} onClick={() => setPayoutMethods((current) => [...current, createPayoutMethod(current.length === 0)])}>{payoutMethods.length ? "Add another payout method" : "Add a payout method"}</button>}
+        {payoutMethods.length >= 3 && <p className="admin-empty">{payoutMethods.length > 3 ? "Maximum of 3 payout methods. Remove extras before saving." : "Maximum of 3 payout methods. Remove one to add another."}</p>}
+        {canEdit && payoutMethods.length < 3 && <button className="button button-outline payout-method-add" type="button" disabled={saving} onClick={() => setPayoutMethods((current) => [...current, createPayoutMethod(current.length === 0)])}>{payoutMethods.length ? "Add another payout method" : "Add a payout method"}</button>}
         {addedAt && <p className="bank-information-added-date">Payout information first added: {formatPayoutDate(addedAt)}</p>}
-        {canEdit && <button className="button button-dark form-submit" type="submit" disabled={saving || payoutMethods.length === 0 || !payoutMethods.some((method) => method.isPrimary)}>{saving ? "Saving…" : hasPayoutInformation ? "Save payout information" : "Save payout methods"}</button>}
+        {canEdit && <button className="button button-dark form-submit" type="submit" disabled={saving || payoutMethods.length === 0 || payoutMethods.length > 3 || !payoutMethods.some((method) => method.isPrimary)}>{saving ? "Saving…" : hasPayoutInformation ? "Save payout information" : "Save payout methods"}</button>}
       </form>
     </>}
   </section>;

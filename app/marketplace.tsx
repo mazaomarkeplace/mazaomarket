@@ -6478,7 +6478,7 @@ export default function Marketplace() {
       {dialog === "subscription" && role === "user" && <>
         <div className="dialog-kicker">YOUR ACCOUNT</div>
         <h2 id="dialog-title">Seller/buyer subscription</h2>
-        <p className="dialog-copy">An approved listing or buying request appears on the market only while your account subscription is active. Your subscription begins when an administrator confirms payment. Duration follows calendar months in Tanzania time, not fixed 30-day periods; for example, one month confirmed on 12 December 2026 at 10:00 expires on 11 January 2027 at 10:00 Tanzania time.</p>
+        <p className="dialog-copy">An approved listing or buying request appears on the market only while your account subscription is active. Your subscription begins when an administrator confirms payment.</p>
         {!userSubscriptionLoaded ? <p className="admin-empty">Loading subscription options…</p> : userSubscriptionError ? <div className="user-subscription-status is-rejected"><strong>Could not load subscription information</strong><span>{userSubscriptionError}</span><button className="button button-outline" type="button" onClick={() => void loadUserSubscriptions()}>Try again</button></div> : <>
           <section className="subscription-payment-instructions" aria-labelledby="subscription-payment-heading">
             <h3 id="subscription-payment-heading">Payment methods and instructions</h3>

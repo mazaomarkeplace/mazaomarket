@@ -146,7 +146,7 @@ begin
   end if;
 
   method_count := jsonb_array_length(p_methods);
-  if method_count < 1 or method_count > 10 then
+  if method_count < 1 or method_count > 3 then
     raise exception using errcode = '22023', message = 'INVALID_PAYOUT_METHOD_COUNT';
   end if;
 

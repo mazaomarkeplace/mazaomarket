@@ -39,7 +39,7 @@ function sixMonthsAfter(value: string) {
 }
 
 function readPayoutMethods(value: unknown): PayoutMethodInput[] | null {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 10) return null;
+  if (!Array.isArray(value) || value.length < 1 || value.length > 3) return null;
   const methods: PayoutMethodInput[] = [];
   for (const candidate of value) {
     if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) return null;
@@ -134,9 +134,13 @@ export async function POST(request: Request) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return NextResponse.json({ error: "Enter valid payout information." }, { status: 400 });
   }
-  const methods = readPayoutMethods((body as Record<string, unknown>).payoutMethods);
+  const payoutMethods = (body as Record<string, unknown>).payoutMethods;
+  if (Array.isArray(payoutMethods) && payoutMethods.length > 3) {
+    return NextResponse.json({ error: "You can save a maximum of 3 payout methods." }, { status: 400 });
+  }
+  const methods = readPayoutMethods(payoutMethods);
   if (!methods) {
-    return NextResponse.json({ error: "Add 1–10 valid payout methods and choose exactly one primary method." }, { status: 400 });
+    return NextResponse.json({ error: "Add 1–3 valid payout methods and choose exactly one primary method." }, { status: 400 });
   }
 
   try {
