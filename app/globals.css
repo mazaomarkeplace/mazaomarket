@@ -269,7 +269,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-subscription-pending { padding: 5px 8px; background: #f5eddc; color: #806131; font-size: 9px; font-weight: 700; }
 .admin-subscription-request-actions { margin-top: 12px; }
 .admin-subscription-request-actions .button { min-height: 34px; font-size: 10px; }
-.user-subscription-status { display: grid; gap: 6px; margin: 14px 0; padding: 13px; border: 1px solid #dfe5dc; background: #f8faf6; }
+.user-subscription-status { display: grid; gap: 6px; width: 100%; max-width: 390px; margin: 14px auto; padding: 13px; border: 1px solid #dfe5dc; background: #f8faf6; }
 .user-subscription-status strong { color: #35553e; font-size: 12px; }
 .user-subscription-status span { color: #697369; font-size: 10px; line-height: 1.5; }
 .user-subscription-status.is-pending { border-color: #e8ddc4; background: #fcf8ed; }
@@ -278,11 +278,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .user-subscription-status.is-scheduled strong { color: #435b79; }
 .user-subscription-status.is-rejected { border-color: #ecd4ce; background: #fbf2ef; }
 .user-subscription-status.is-rejected strong { color: #8b4b3d; }
-.subscription-payment-instructions { display: grid; gap: 9px; margin: 14px 0; padding: 13px; border: 1px solid #dfe5dc; background: #f8faf6; }
+.subscription-payment-instructions { display: grid; gap: 9px; width: 100%; max-width: 390px; margin: 14px auto; padding: 13px; border: 1px solid #dfe5dc; background: #f8faf6; }
 .subscription-payment-instructions h3 { margin: 0; color: #35553e; font-size: 12px; }
 .subscription-payment-instructions > p { margin: 0; color: #697369; font-size: 10px; line-height: 1.5; }
 .user-subscription-status a, .admin-subscription-request a { color: #35553e; font-size: 10px; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
-.user-subscription-plan-list { display: grid; gap: 10px; max-height: min(46vh, 430px); overflow-y: auto; padding: 2px 3px 2px 0; }
+.user-subscription-plan-list { display: grid; gap: 10px; width: 100%; max-width: 390px; margin: 0 auto; padding: 2px 3px; }
 .user-subscription-plan { padding: 13px; border: 1px solid #e1e5dd; background: #fff; }
 .user-subscription-plan.is-current { border-color: #93a68d; box-shadow: 0 0 0 1px #93a68d; }
 .user-subscription-plan-heading, .user-subscription-prices { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -290,6 +290,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .user-subscription-plan-heading > span { color: #486d50; font-size: 9px; font-weight: 700; }
 .user-subscription-prices { margin: 9px 0 12px; color: #697369; font-size: 10px; }
 .user-subscription-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.user-subscription-actions.is-single-option { grid-template-columns: 1fr; }
 .user-subscription-actions .button { min-height: 37px; padding: 0 8px; font-size: 10px; }
 .user-subscription-actions .button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 .user-subscription-request-form { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border: 1px solid #e1e5dd; background: #fbfcf9; }

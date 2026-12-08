@@ -1431,7 +1431,8 @@ export default function Marketplace() {
   }, []);
   const [websiteDrafts, setWebsiteDrafts] = useState<{ seller: WebsiteDraft | null; buyer: WebsiteDraft | null }>({ seller: null, buyer: null });
   const [editingSubmission, setEditingSubmission] = useState<EditingSubmission>(null);
-  const currencyOptions: [string, string][] = currencySettingsLoaded && usdEnabled
+  const showUsdOption = currencySettingsLoaded && usdEnabled;
+  const currencyOptions: [string, string][] = showUsdOption
     ? [["TZS", "TSh"], ["USD", "USD"]]
     : [["TZS", "TSh"]];
   const getCurrencyDefault = (currency?: Currency): Currency =>
@@ -6478,12 +6479,14 @@ export default function Marketplace() {
                   : null;
               return <article className={`user-subscription-plan${isCurrentPlan ? " is-current" : ""}`} key={plan.id}>
                 <div className="user-subscription-plan-heading"><strong>{plan.months} month{plan.months === 1 ? "" : "s"}</strong>{planStatus && <span>{planStatus}</span>}</div>
-                <div className="user-subscription-prices"><span>{money(Number(plan.price_tzs).toFixed(0), "TZS")}</span><span>${Number(plan.price_usd).toFixed(2)} USD</span></div>
-                <div className="user-subscription-actions">
+                <div className="user-subscription-prices"><span>{money(Number(plan.price_tzs).toFixed(0), "TZS")}</span>{showUsdOption && <span>${Number(plan.price_usd).toFixed(2)} USD</span>}</div>
+                <div className={`user-subscription-actions${showUsdOption ? "" : " is-single-option"}`}>
                   <button className="button button-dark" type="button" disabled={planLocked || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "TZS" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : pendingUserSubscription ? "Awaiting confirmation" : "Choose TSh"}</button>
-                  <button className="button button-outline" type="button" disabled={planLocked || !usdEnabled || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "USD" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : pendingUserSubscription ? "Awaiting confirmation" : !usdEnabled ? "USD unavailable" : "Choose USD"}</button>
+                  {showUsdOption && <button className="button button-outline" type="button" disabled={planLocked || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "USD" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : pendingUserSubscription ? "Awaiting confirmation" : "Choose USD"}</button>}
                 </div>
-                {selectedSubscriptionRequest?.planId === plan.id && !planLocked && <form className="user-subscription-request-form" onSubmit={(event) => void requestSubscription(event, plan)}>
+                {selectedSubscriptionRequest?.planId === plan.id && !planLocked &&
+                  (selectedSubscriptionRequest.currency !== "USD" || showUsdOption) &&
+                  <form className="user-subscription-request-form" onSubmit={(event) => void requestSubscription(event, plan)}>
                   <input type="hidden" name="planId" value={plan.id} />
                   <input type="hidden" name="currency" value={selectedSubscriptionRequest.currency} />
                   <p>After paying <strong>{money(Number(selectedSubscriptionRequest.currency === "USD" ? plan.price_usd : plan.price_tzs).toFixed(selectedSubscriptionRequest.currency === "USD" ? 2 : 0), selectedSubscriptionRequest.currency)}</strong>, enter the transaction reference and attach the receipt.</p>
