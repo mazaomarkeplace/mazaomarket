@@ -6,6 +6,25 @@ import { getWebsiteAccountId } from "@/lib/website-session";
 import { calculateListingPrice, type ListingCurrency } from "@/lib/listing-pricing";
 import { isWeightUnit } from "@/lib/weight-units";
 
+type WebsiteSellerProfile = {
+  display_name: string;
+  account_type: "individual" | "company";
+  company_name: string | null;
+  email: string;
+  phone: string | null;
+  delivery_country: string | null;
+  delivery_region: string | null;
+  delivery_district: string | null;
+  delivery_address: string | null;
+};
+
+type ListingLocation = {
+  country: string;
+  region: string;
+  district: string;
+  street: string;
+};
+
 function text(values: Record<string, unknown>, key: string, maxLength = 500) {
   const value = typeof values[key] === "string" ? values[key].trim() : "";
   return value && value.length <= maxLength ? value : null;
@@ -47,7 +66,7 @@ async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>
 async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   if (table === "listings") {
     const { data, error } = await admin.from("listings")
-      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, image_path, image_gallery_paths, marketplace_state")
+      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
       .eq("website_user_id", accountId)
       .eq("status", "approved")
       .eq("is_active", true)
@@ -164,7 +183,6 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   let body: Record<string, unknown>;
-  let productCertificate: File | null = null;
   try {
     if (request.headers.get("content-type")?.includes("multipart/form-data")) {
       const form = await request.formData();
@@ -175,8 +193,6 @@ export async function POST(request: Request) {
         imageData: form.get("imageData"),
         values: typeof rawValues === "string" ? JSON.parse(rawValues) : null,
       };
-      const uploadedFile = form.get("productCertificate");
-      if (uploadedFile instanceof File && uploadedFile.size) productCertificate = uploadedFile;
     } else {
       const parsed: unknown = await request.json();
       if (typeof parsed !== "object" || parsed === null) throw new Error("Invalid request");
@@ -191,10 +207,29 @@ export async function POST(request: Request) {
   const accountId = await getWebsiteAccountId(request);
   if (!accountId) return NextResponse.json({ error: "Sign in again before submitting." }, { status: 401 });
   if (!kind || !values) return NextResponse.json({ error: "Invalid submission details." }, { status: 400 });
-  if (kind !== "seller" && productCertificate) return NextResponse.json({ error: "Produce quality certificates can only be attached to seller listings." }, { status: 400 });
 
   const table = kind === "seller" ? "listings" : "buy_requests";
   const admin = createSupabaseAdminClient();
+  let sellerProfile: WebsiteSellerProfile | null = null;
+  if (kind === "seller") {
+    const { data, error } = await admin.from("website_accounts")
+      .select("display_name, account_type, company_name, email, phone, delivery_country, delivery_region, delivery_district, delivery_address")
+      .eq("id", accountId)
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: "Could not load your account details." }, { status: 503 });
+    if (!data) return NextResponse.json({ error: "Your seller account could not be found." }, { status: 404 });
+    sellerProfile = {
+      display_name: data.display_name,
+      account_type: data.account_type,
+      company_name: data.company_name,
+      email: data.email,
+      phone: data.phone,
+      delivery_country: data.delivery_country,
+      delivery_region: data.delivery_region,
+      delivery_district: data.delivery_district,
+      delivery_address: data.delivery_address,
+    };
+  }
   const { data: postingSettings, error: postingSettingsError } = await admin.from("marketplace_settings")
     .select("auto_publish_submissions")
     .eq("id", true)
@@ -251,17 +286,17 @@ export async function POST(request: Request) {
     .eq("kind", kind)
     .maybeSingle();
   if (draftError) return NextResponse.json({ error: "Could not load your saved draft." }, { status: 503 });
-  let existing: { id: number; image_path: string | null; image_gallery_paths: string[]; product_certificate_path: string | null; platform_fee_rate: number | null } | null = null;
+  let existing: { id: number; image_path: string | null; image_gallery_paths: string[]; platform_fee_rate: number | null } | null = null;
 
   if (editing) {
     if (kind === "seller") {
-      const { data, error } = await admin.from("listings").select("id, image_path, image_gallery_paths, product_certificate_path, platform_fee_rate, status")
+      const { data, error } = await admin.from("listings").select("id, image_path, image_gallery_paths, platform_fee_rate, status")
         .eq("id", id).eq("website_user_id", accountId).maybeSingle();
       if (error) return NextResponse.json({ error: "Could not load that submission." }, { status: 503 });
       if (!data || !["pending", "rejected"].includes(data.status)) {
         return NextResponse.json({ error: "That submission can no longer be edited." }, { status: 404 });
       }
-      existing = { id: data.id, image_path: data.image_path, image_gallery_paths: Array.isArray(data.image_gallery_paths) ? data.image_gallery_paths : [], product_certificate_path: data.product_certificate_path, platform_fee_rate: Number(data.platform_fee_rate) };
+      existing = { id: data.id, image_path: data.image_path, image_gallery_paths: Array.isArray(data.image_gallery_paths) ? data.image_gallery_paths : [], platform_fee_rate: Number(data.platform_fee_rate) };
     } else {
       const { data, error } = await admin.from("buy_requests").select("id, status")
         .eq("id", id).eq("website_user_id", accountId).maybeSingle();
@@ -269,7 +304,7 @@ export async function POST(request: Request) {
       if (!data || !["pending", "rejected"].includes(data.status)) {
         return NextResponse.json({ error: "That submission can no longer be edited." }, { status: 404 });
       }
-      existing = { id: data.id, image_path: null, image_gallery_paths: [], product_certificate_path: null, platform_fee_rate: null };
+      existing = { id: data.id, image_path: null, image_gallery_paths: [], platform_fee_rate: null };
     }
   }
 
@@ -285,8 +320,6 @@ export async function POST(request: Request) {
   let imagePath = existing?.image_path ?? null;
   let uploadedPath: string | null = null;
   const uploadedGalleryPaths: string[] = [];
-  let productCertificatePath = existing?.product_certificate_path ?? null;
-  let uploadedProductCertificatePath: string | null = null;
 
   if (kind === "seller") {
     const produceName = text(values, "produce_name", 120);
@@ -301,17 +334,21 @@ export async function POST(request: Request) {
     const unit = text(values, "unit", 10);
     const sellerPrice = positiveNumber(values, "price");
     const currency = text(values, "currency", 3);
-    const sellerName = text(values, "seller_name", 120);
-    const country = text(values, "country", 100);
-    const region = text(values, "region", 100);
-    const district = text(values, "district", 100);
-    const street = text(values, "street", 200);
-    const email = text(values, "email", 254);
-    const phone = text(values, "phone", 40);
+    const sellerName = sellerProfile?.account_type === "company"
+      ? sellerProfile.company_name?.trim() ?? ""
+      : sellerProfile?.display_name.trim() ?? "";
+    const country = sellerProfile?.delivery_country?.trim() ?? "";
+    const region = sellerProfile?.delivery_region?.trim() ?? "";
+    const district = sellerProfile?.delivery_district?.trim() ?? "";
+    const street = sellerProfile?.delivery_address?.trim() ?? "";
+    const email = sellerProfile?.email.trim() ?? "";
+    const phone = sellerProfile?.phone?.trim() ?? "";
     if (!produceName || !weight || !minimumPurchaseWeight || minimumPurchaseWeight > weight ||
       !isWeightUnit(unit) || !sellerPrice || !["TZS", "USD"].includes(currency ?? "") ||
-      !sellerName || !country || !region || !district || !street || !validEmail(email) || !phone) {
-      return NextResponse.json({ error: "Check the seller listing details and try again." }, { status: 400 });
+      !sellerName || sellerName.length > 250 || !country || country.length > 100 ||
+      !region || region.length > 100 || !district || district.length > 100 ||
+      !street || street.length > 300 || !validEmail(email) || !phone || phone.length > 40) {
+      return NextResponse.json({ error: "Complete your account location and contact details before submitting a listing." }, { status: 400 });
     }
     let feeRate = existing?.platform_fee_rate;
     if (feeRate == null) {
@@ -348,41 +385,24 @@ export async function POST(request: Request) {
       !galleryImageData.every((image) => typeof image === "string")) {
       return NextResponse.json({ error: "A listing can have no more than two additional photos." }, { status: 400 });
     }
-    if (productCertificate) {
-      if (productCertificate.size > 10 * 1024 * 1024) return NextResponse.json({ error: "Choose a PDF or JPEG produce quality certificate no larger than 10 MB." }, { status: 400 });
-      const certificateBytes = new Uint8Array(await productCertificate.arrayBuffer());
-      const isPdf = certificateBytes.length >= 5 && new TextDecoder().decode(certificateBytes.slice(0, 5)) === "%PDF-";
-      const isJpeg = certificateBytes.length >= 3 && certificateBytes[0] === 0xff && certificateBytes[1] === 0xd8 && certificateBytes[2] === 0xff;
-      if (!isPdf && !isJpeg) return NextResponse.json({ error: "Choose a valid PDF or JPEG produce quality certificate." }, { status: 400 });
-      const extension = isPdf ? "pdf" : "jpg";
-      const contentType = isPdf ? "application/pdf" : "image/jpeg";
-      uploadedProductCertificatePath = `${accountId}/${randomUUID()}.${extension}`;
-      const { error } = await admin.storage.from("product-certificates").upload(uploadedProductCertificatePath, Buffer.from(certificateBytes), { contentType });
-      if (error) return NextResponse.json({ error: "The produce quality certificate could not be uploaded." }, { status: 503 });
-      productCertificatePath = uploadedProductCertificatePath;
-    }
     const imageData = typeof body.imageData === "string" ? body.imageData : "";
     if (imageData) {
       const match = /^data:image\/jpeg;base64,([A-Za-z\d+/=]+)$/.exec(imageData);
       if (!match || match[1].length > 7_000_000) {
-        if (uploadedProductCertificatePath) await admin.storage.from("product-certificates").remove([uploadedProductCertificatePath]);
         return NextResponse.json({ error: "Choose a PNG or JPG photo under 5 MB." }, { status: 400 });
       }
       const image = Buffer.from(match[1], "base64");
       if (image.length > 5 * 1024 * 1024) {
-        if (uploadedProductCertificatePath) await admin.storage.from("product-certificates").remove([uploadedProductCertificatePath]);
         return NextResponse.json({ error: "Choose a PNG or JPG photo under 5 MB." }, { status: 400 });
       }
       uploadedPath = `${accountId}/${randomUUID()}.jpg`;
       const { error } = await admin.storage.from("produce-images").upload(uploadedPath, image, { contentType: "image/jpeg" });
       if (error) {
-        if (uploadedProductCertificatePath) await admin.storage.from("product-certificates").remove([uploadedProductCertificatePath]);
         return NextResponse.json({ error: "The photo could not be uploaded." }, { status: 503 });
       }
       imagePath = uploadedPath;
     } else if (draft?.image_path) imagePath = draft.image_path;
     if (!imagePath) {
-      if (uploadedProductCertificatePath) await admin.storage.from("product-certificates").remove([uploadedProductCertificatePath]);
       return NextResponse.json({ error: "Choose a product photo before submitting." }, { status: 400 });
     }
     const galleryPaths = [...retainedGalleryPaths];
@@ -390,13 +410,11 @@ export async function POST(request: Request) {
       const match = /^data:image\/jpeg;base64,([A-Za-z\d+/=]+)$/.exec(rawImage);
       if (!match || match[1].length > 7_000_000) {
         if (uploadedPath) await admin.storage.from("produce-images").remove([uploadedPath]);
-        if (uploadedProductCertificatePath) await admin.storage.from("product-certificates").remove([uploadedProductCertificatePath]);
         return NextResponse.json({ error: "Choose PNG or JPG additional photos under 5 MB each." }, { status: 400 });
       }
       const image = Buffer.from(match[1], "base64");
       if (image.length > 5 * 1024 * 1024) {
         if (uploadedPath) await admin.storage.from("produce-images").remove([uploadedPath]);
-        if (uploadedProductCertificatePath) await admin.storage.from("product-certificates").remove([uploadedProductCertificatePath]);
         return NextResponse.json({ error: "Choose PNG or JPG additional photos under 5 MB each." }, { status: 400 });
       }
       const galleryPath = `${accountId}/${randomUUID()}.jpg`;
@@ -404,7 +422,6 @@ export async function POST(request: Request) {
       if (error) {
         if (uploadedGalleryPaths.length) await admin.storage.from("produce-images").remove(uploadedGalleryPaths);
         if (uploadedPath) await admin.storage.from("produce-images").remove([uploadedPath]);
-        if (uploadedProductCertificatePath) await admin.storage.from("product-certificates").remove([uploadedProductCertificatePath]);
         return NextResponse.json({ error: "An additional photo could not be uploaded." }, { status: 503 });
       }
       uploadedGalleryPaths.push(galleryPath);
@@ -418,7 +435,7 @@ export async function POST(request: Request) {
       platform_fee_rate: pricing.platformFeeRate, platform_fee_amount: pricing.platformFeeAmount,
       price: pricing.marketPrice, currency, seller_name: sellerName,
       country, region, district, street, email, phone, image_path: imagePath, image_gallery_paths: galleryPaths,
-      product_certificate_path: productCertificatePath,
+      product_certificate_path: null,
     };
   } else {
     const produceName = text(values, "produce_name", 120);
@@ -453,7 +470,6 @@ export async function POST(request: Request) {
   if (result.error || !result.data) {
     if (uploadedPath) await admin.storage.from("produce-images").remove([uploadedPath]);
     if (uploadedGalleryPaths.length) await admin.storage.from("produce-images").remove(uploadedGalleryPaths);
-    if (uploadedProductCertificatePath) await admin.storage.from("product-certificates").remove([uploadedProductCertificatePath]);
     return NextResponse.json({ error: "The submission could not be saved." }, { status: 503 });
   }
   if (kind === "seller" && existing?.image_path && existing.image_path !== imagePath) {
@@ -463,9 +479,6 @@ export async function POST(request: Request) {
     const retained = new Set(rowValues.image_gallery_paths as string[]);
     const removed = existing.image_gallery_paths.filter((path) => !retained.has(path));
     if (removed.length) await admin.storage.from("produce-images").remove(removed);
-  }
-  if (kind === "seller" && existing?.product_certificate_path && existing.product_certificate_path !== productCertificatePath) {
-    await admin.storage.from("product-certificates").remove([existing.product_certificate_path]);
   }
   if (kind === "seller" && draft?.image_path && draft.image_path !== imagePath) {
     await admin.storage.from("produce-images").remove([draft.image_path]);
@@ -521,6 +534,7 @@ async function manageMarketplacePost(
   id: number,
   action: "delete" | "update_price",
   price: number | null,
+  location: ListingLocation | null,
 ) {
   const admin = createSupabaseAdminClient();
   let galleryPaths: string[] = [];
@@ -542,6 +556,10 @@ async function manageMarketplacePost(
     p_post_id: id,
     p_action: action,
     p_price: price,
+    p_country: location?.country ?? null,
+    p_region: location?.region ?? null,
+    p_district: location?.district ?? null,
+    p_street: location?.street ?? null,
   });
   if (error) {
     if (error.code === "P0002") return NextResponse.json({ error: error.message }, { status: 404 });
@@ -598,6 +616,8 @@ async function manageMarketplacePost(
   const hasUpdatedPrice = kind === "seller"
     ? isNumericValue(result.seller_price) && isNumericValue(result.platform_fee_rate)
       && isNumericValue(result.platform_fee_amount) && isNumericValue(result.price)
+      && typeof result.country === "string" && typeof result.region === "string"
+      && typeof result.district === "string" && typeof result.street === "string"
     : isNumericValue(result.offer);
   if (result.deleted !== false || !hasUpdatedPrice) {
     console.error("Marketplace post price update returned an invalid response.", { kind, id });
@@ -631,11 +651,22 @@ export async function PATCH(request: Request) {
   }
   const price = positiveNumber(parsed.values, "price");
   if (price === null) return NextResponse.json({ error: "Enter a price greater than zero." }, { status: 400 });
-  return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "update_price", price);
+  let location: ListingLocation | null = null;
+  if (parsed.kind === "seller") {
+    const country = text(parsed.values, "country", 100);
+    const region = text(parsed.values, "region", 100);
+    const district = text(parsed.values, "district", 100);
+    const street = text(parsed.values, "street", 300);
+    if (!country || !region || !district || !street) {
+      return NextResponse.json({ error: "Enter the listing's country, region, district, and street address." }, { status: 400 });
+    }
+    location = { country, region, district, street };
+  }
+  return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "update_price", price, location);
 }
 
 export async function DELETE(request: Request) {
   const parsed = await readManagementRequest(request);
   if ("response" in parsed) return parsed.response;
-  return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "delete", null);
+  return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "delete", null, null);
 }

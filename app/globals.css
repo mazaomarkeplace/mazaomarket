@@ -1294,6 +1294,11 @@ h1, h2, h3, p { margin-top: 0; }
 .file-drop span { color: #46594b; font-size: 10px; }
 .file-drop small { margin-left: auto; color: #939a92; font-size: 9px; font-weight: 400; }
 .file-input:focus-visible + .file-drop { outline: 2px solid #58805e; outline-offset: 3px; }
+.seller-photo-picker { position: relative; width: fit-content; max-width: 100%; display: inline-flex; align-items: center; gap: 8px; color: #46594b; font-size: 10px; cursor: pointer; }
+.seller-photo-picker-icon { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #d5dfd1; border-radius: 6px; background: #fbfcf9; color: #466b4d; }
+.seller-photo-picker .file-input:focus-visible + .seller-photo-picker-icon { outline: 2px solid #58805e; outline-offset: 3px; }
+.seller-photo-picker small { max-width: 180px; overflow: hidden; color: #7d887d; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.seller-photo-picker.is-disabled { cursor: not-allowed; opacity: .55; }
 .seller-gallery-upload { display: grid; gap: 9px; }
 .seller-gallery-thumbnails { display: flex; flex-wrap: wrap; gap: 8px; }
 .seller-gallery-thumbnail { position: relative; width: 70px; aspect-ratio: 1; margin: 0; overflow: hidden; border: 1px solid #dfe6dc; background: #f0f3ed; }

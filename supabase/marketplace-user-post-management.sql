@@ -29,12 +29,18 @@ create trigger lock_marketplace_cart_listing
 before insert or update of listing_id on public.marketplace_cart_items
 for each row execute function private.lock_marketplace_cart_listing();
 
+drop function if exists public.manage_marketplace_user_post(uuid, text, bigint, text, numeric);
+
 create or replace function public.manage_marketplace_user_post(
   p_website_user_id uuid,
   p_kind text,
   p_post_id bigint,
   p_action text,
-  p_price numeric default null
+  p_price numeric default null,
+  p_country text default null,
+  p_region text default null,
+  p_district text default null,
+  p_street text default null
 )
 returns jsonb
 language plpgsql
@@ -54,6 +60,13 @@ begin
   end if;
   if p_action = 'update_price' and (p_price is null or p_price <= 0) then
     raise exception 'Enter a price greater than zero.' using errcode = '22023';
+  end if;
+  if p_action = 'update_price' and p_kind = 'seller'
+    and (p_country is null or length(trim(p_country)) not between 1 and 100
+      or p_region is null or length(trim(p_region)) not between 1 and 100
+      or p_district is null or length(trim(p_district)) not between 1 and 100
+      or p_street is null or length(trim(p_street)) not between 1 and 300) then
+    raise exception 'Enter the listing country, region, district, and street address.' using errcode = '22023';
   end if;
 
   if p_kind = 'seller' then
@@ -113,7 +126,11 @@ begin
     update public.listings
     set seller_price = rounded_price,
         platform_fee_amount = fee_amount,
-        price = rounded_price + fee_amount
+        price = rounded_price + fee_amount,
+        country = trim(p_country),
+        region = trim(p_region),
+        district = trim(p_district),
+        street = trim(p_street)
     where id = p_post_id and website_user_id = p_website_user_id;
 
     return jsonb_build_object(
@@ -121,7 +138,11 @@ begin
       'seller_price', rounded_price,
       'platform_fee_rate', listing_row.platform_fee_rate,
       'platform_fee_amount', fee_amount,
-      'price', rounded_price + fee_amount
+      'price', rounded_price + fee_amount,
+      'country', trim(p_country),
+      'region', trim(p_region),
+      'district', trim(p_district),
+      'street', trim(p_street)
     );
   end if;
 
@@ -167,5 +188,5 @@ begin
 end;
 $manage_marketplace_user_post$;
 
-revoke all on function public.manage_marketplace_user_post(uuid, text, bigint, text, numeric) from public, anon, authenticated;
-grant execute on function public.manage_marketplace_user_post(uuid, text, bigint, text, numeric) to service_role;
+revoke all on function public.manage_marketplace_user_post(uuid, text, bigint, text, numeric, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.manage_marketplace_user_post(uuid, text, bigint, text, numeric, text, text, text, text) to service_role;

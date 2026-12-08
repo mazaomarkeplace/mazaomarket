@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, Eye, EyeOff, Menu, Plus, RefreshCw, Search, ShieldCheck, Wheat, X } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, Eye, EyeOff, ImagePlus, Menu, Plus, RefreshCw, Search, ShieldCheck, Wheat, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -83,6 +83,10 @@ type MarketplaceProduceStats = { buyerRequests: ProduceDistribution; sellerListi
 type ProduceStatsView = "buyerRequests" | "sellerListings";
 type ProduceChartSegment = ProduceCount & { share: number; color: string };
 type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "weight" | "available_weight" | "minimum_purchase_weight" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
+  country?: string;
+  region?: string;
+  district?: string;
+  street?: string;
   can_manage: boolean;
   manage_block_reason?: string | null;
 };
@@ -107,6 +111,18 @@ type AccountWantedRequest = {
   manage_block_reason?: string | null;
 };
 type WebsiteAccountType = "individual" | "company";
+type WebsiteSellerProfile = {
+  id: string;
+  display_name: string;
+  account_type: WebsiteAccountType;
+  company_name: string | null;
+  email: string;
+  phone: string | null;
+  delivery_country: string | null;
+  delivery_region: string | null;
+  delivery_district: string | null;
+  delivery_address: string | null;
+};
 type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
 type WebsiteDraft = { kind: "seller" | "buyer"; payload: Record<string, string | number>; image_path: string | null; image_url?: string; image_gallery_paths?: string[]; image_gallery_urls?: string[]; updated_at: string };
@@ -123,7 +139,28 @@ type SubscriptionPlan = { id: string; months: number; price_tzs: string; price_u
 type SubscriptionPaymentMethod = { method: string; accountNumber: string };
 type AccountSubscription = { id: string; website_user_id?: string; plan_id: string | null; months: number; currency: Currency; amount: string; status: "pending" | "active" | "expired" | "rejected"; requested_at: string; starts_at: string | null; expires_at: string | null; paid_at: string | null; payment_reference?: string | null; payment_receipt_url?: string | null; review_note?: string | null; account?: { display_name: string; username: string; email: string } | null };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
-type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "bank-information" | "private-offer" | "certificate-ready" | "support" | "signout" | null;
+type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "bank-information" | "private-offer" | "certificate-ready" | "support" | "signout" | null;
+
+function parseWebsiteSellerProfile(value: unknown): WebsiteSellerProfile | null {
+  if (typeof value !== "object" || value === null) return null;
+  const profile = value as Record<string, unknown>;
+  if (typeof profile.id !== "string" || typeof profile.display_name !== "string" ||
+    (profile.account_type !== "individual" && profile.account_type !== "company") ||
+    typeof profile.email !== "string") return null;
+  const optionalText = (field: unknown) => typeof field === "string" ? field : null;
+  return {
+    id: profile.id,
+    display_name: profile.display_name,
+    account_type: profile.account_type,
+    company_name: optionalText(profile.company_name),
+    email: profile.email,
+    phone: optionalText(profile.phone),
+    delivery_country: optionalText(profile.delivery_country),
+    delivery_region: optionalText(profile.delivery_region),
+    delivery_district: optionalText(profile.delivery_district),
+    delivery_address: optionalText(profile.delivery_address),
+  };
+}
 
 const SELLERS_STORAGE_KEY = "mazaomarket:sellers:v1";
 const BUYERS_STORAGE_KEY = "mazaomarket:buyers:v1";
@@ -1165,6 +1202,7 @@ export default function Marketplace() {
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [busyActions, setBusyActions] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [editingMarketPost, setEditingMarketPost] = useState<AccountMarketListing | null>(null);
   const returnToOrdersAfterSignIn = useRef(false);
   const returnToCertificateAfterSignIn = useRef<number | null>(null);
   const [certificateReadyListingId, setCertificateReadyListingId] = useState<number | null>(null);
@@ -1222,6 +1260,8 @@ export default function Marketplace() {
   const lastMarketplaceSearch = useRef("");
   const [notice, setNotice] = useState("");
   const [sellerStockUnit, setSellerStockUnit] = useState<WeightUnit>("kg");
+  const [sellerAccountProfile, setSellerAccountProfile] = useState<WebsiteSellerProfile | null>(null);
+  const [sellerImageFileName, setSellerImageFileName] = useState("");
   const [sellerImagePreview, setSellerImagePreview] = useState<string | null>(null);
   const [sellerGalleryPaths, setSellerGalleryPaths] = useState<string[]>([]);
   const [sellerGalleryUrls, setSellerGalleryUrls] = useState<string[]>([]);
@@ -2488,6 +2528,7 @@ export default function Marketplace() {
             price: string | number;
             seller_price?: string | number | null; platform_fee_rate?: number | null; platform_fee_amount?: string | number | null;
             currency: Currency; country: string; region: string; district: string; signed_image_url: string;
+            street: string;
             can_manage: boolean; manage_block_reason?: string | null;
           }) => ({
             id: Number(item.id), produce: item.produce_name, color: item.color ?? "", comment: item.comment ?? "",
@@ -2497,6 +2538,7 @@ export default function Marketplace() {
             platform_fee_rate: item.platform_fee_rate == null ? undefined : Number(item.platform_fee_rate),
             platform_fee_amount: item.platform_fee_amount == null ? undefined : String(item.platform_fee_amount),
             price: String(item.price), currency: item.currency,
+            country: item.country, region: item.region, district: item.district, street: item.street,
             location: [item.district, item.region, item.country].filter(Boolean).join(", "),
             image: item.signed_image_url,
             can_manage: item.can_manage, manage_block_reason: item.manage_block_reason,
@@ -2540,9 +2582,22 @@ export default function Marketplace() {
     }
   };
   const hasApprovedCertificate = Boolean(certificates.dealer?.status === "approved" || certificates.broker?.status === "approved");
+  const loadSellerAccountProfile = async () => {
+    const response = await fetchWithWebsiteSession("/api/auth/website-session", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? "Could not load your account details.");
+    const profile = parseWebsiteSellerProfile(result.account);
+    if (!profile) throw new Error("Your account details are unavailable. Please sign in again.");
+    setSellerAccountProfile(profile);
+    return profile;
+  };
   const openListing = async (type: "sell" | "buy") => {
     await withProgress(`open-${type}`, async () => {
     if (!user) { setNotice("Sign in first to post."); openDialog("signin"); return; }
+    if (type === "sell" && role !== "user") {
+      setNotice("Sign in with an individual or company account to submit a seller listing.");
+      return;
+    }
     if (isSupabaseConfigured && role === "user" && !autoPublishSettingsLoaded) {
       setNotice(autoPublishSettingsError || "Posting settings are still loading. Please try again.");
       return;
@@ -2561,6 +2616,7 @@ export default function Marketplace() {
         return;
       }
     }
+    setSellerImageFileName("");
     setSellerImagePreview(null);
     if (type === "sell") {
       const draftUnit = drafts.seller?.payload.unit;
@@ -2879,8 +2935,8 @@ export default function Marketplace() {
       if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
       const form = target.closest<HTMLFormElement>("form.form-scroll");
       if (!form) return;
-      const kind = form.elements.namedItem("seller") ? "seller" : form.elements.namedItem("buyer") ? "buyer" : null;
-      if (!kind) return;
+      const kind = form.dataset.submissionKind;
+      if (kind !== "seller" && kind !== "buyer") return;
       const saveImage = event.type === "change" && target instanceof HTMLInputElement && target.type === "file" && (target.name === "image" || target.name === "galleryImages");
       if (saveImage && target instanceof HTMLInputElement && target.name === "galleryImages") {
         const files = [...(target.files ?? [])];
@@ -2897,8 +2953,8 @@ export default function Marketplace() {
     const flushOpenDraft = () => {
       const form = document.querySelector<HTMLFormElement>(".dialog-panel form.form-scroll");
       if (!form) return;
-      const kind = form.elements.namedItem("seller") ? "seller" : form.elements.namedItem("buyer") ? "buyer" : null;
-      if (kind) void persistWebsiteDraftEvent(kind, form, false, true);
+      const kind = form.dataset.submissionKind;
+      if (kind === "seller" || kind === "buyer") void persistWebsiteDraftEvent(kind, form, false, true);
     };
     document.addEventListener("input", saveFormChange);
     document.addEventListener("change", saveFormChange);
@@ -3999,28 +4055,34 @@ export default function Marketplace() {
       setNotice(item.manage_block_reason ?? "This post cannot be changed while it is involved in a purchase.");
       return;
     }
-    const isListing = !("offer" in item);
-    if ((kind === "seller") !== isListing) {
+    if (kind === "seller") {
+      if ("offer" in item) {
+        setNotice("The selected post type is invalid.");
+        return;
+      }
+      setEditingMarketPost(item);
+      setDialog("seller-market-edit");
+      return;
+    }
+    if (!("offer" in item)) {
       setNotice("The selected post type is invalid.");
       return;
     }
-    const currentPrice = "offer" in item ? item.offer : item.seller_price ?? item.price;
-    const amountName = kind === "seller" ? "seller price before the marketplace fee" : "buyer offer";
-    const enteredPrice = window.prompt(`Enter the new ${amountName} in ${item.currency}.`, String(currentPrice));
+    const enteredPrice = window.prompt(`Enter the new buyer offer in ${item.currency}.`, String(item.offer));
     if (enteredPrice === null) return;
     const price = Number(enteredPrice);
     if (!Number.isFinite(price) || price <= 0) {
       setNotice("Enter a price greater than zero.");
       return;
     }
-    if (!window.confirm(`Change the ${amountName} to ${money(String(price), item.currency)}? The post must still be idle when the change is submitted.`)) return;
+    if (!window.confirm(`Change the buyer offer to ${money(String(price), item.currency)}? The post must still be idle when the change is submitted.`)) return;
 
-    await withProgress(`market-post-${kind}-${item.id}`, async () => {
+    await withProgress(`market-post-buyer-${item.id}`, async () => {
       try {
         const response = await fetchWithWebsiteSession("/api/website-submissions", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind, id: item.id, price }),
+          body: JSON.stringify({ kind: "buyer", id: item.id, price }),
         });
         const result = await response.json();
         if (!response.ok) { setNotice(result.error ?? "The price could not be updated."); return; }
@@ -4031,36 +4093,96 @@ export default function Marketplace() {
         }
         const updated = updatedPost as Record<string, unknown>;
         const isNumberOrString = (value: unknown) => typeof value === "number" || typeof value === "string";
-        if (kind === "seller") {
-          if (!isNumberOrString(updated.seller_price) || !isNumberOrString(updated.platform_fee_rate)
-            || !isNumberOrString(updated.platform_fee_amount) || !isNumberOrString(updated.price)) {
-            setNotice("The price was updated, but the updated post could not be displayed.");
-            return;
-          }
-          setMyMarketProduce((current) => current.map((listing) => listing.id === item.id ? {
-            ...listing,
-            seller_price: String(updated.seller_price),
-            platform_fee_rate: Number(updated.platform_fee_rate),
-            platform_fee_amount: String(updated.platform_fee_amount),
-            price: String(updated.price),
-          } : listing));
-        } else {
-          if (!isNumberOrString(updated.offer)) {
-            setNotice("The price was updated, but the updated post could not be displayed.");
-            return;
-          }
-          setMyWantedProduce((current) => current.map((request) => request.id === item.id
-            ? { ...request, offer: String(updated.offer) }
-            : request));
+        if (!isNumberOrString(updated.offer)) {
+          setNotice("The price was updated, but the updated post could not be displayed.");
+          return;
         }
+        setMyWantedProduce((current) => current.map((request) => request.id === item.id
+          ? { ...request, offer: String(updated.offer) }
+          : request));
         try {
           await refreshRemoteListings();
-          setNotice("Price updated.");
+          setNotice("Buyer offer updated.");
         } catch {
-          setNotice("Price updated, but marketplace listings could not be refreshed.");
+          setNotice("Buyer offer updated, but marketplace listings could not be refreshed.");
         }
       } catch (error) {
-        setNotice(error instanceof Error ? error.message : "The price could not be updated.");
+        setNotice(error instanceof Error ? error.message : "The buyer offer could not be updated.");
+      }
+    });
+  };
+  const saveMarketListingPriceAndLocation = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const listing = editingMarketPost;
+    if (!listing) return;
+    if (!listing.can_manage) {
+      setNotice(listing.manage_block_reason ?? "This listing cannot be changed while it is involved in a purchase.");
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    const price = Number(form.get("price"));
+    const country = String(form.get("country") ?? "").trim();
+    const region = String(form.get("region") ?? "").trim();
+    const district = String(form.get("district") ?? "").trim();
+    const street = String(form.get("street") ?? "").trim();
+    if (!Number.isFinite(price) || price <= 0 || !country || country.length > 100 ||
+      !region || region.length > 100 || !district || district.length > 100 ||
+      !street || street.length > 300) {
+      setNotice("Enter a valid price and complete country, region, district, and street details.");
+      return;
+    }
+
+    await withProgress(`market-post-seller-${listing.id}`, async () => {
+      try {
+        const response = await fetchWithWebsiteSession("/api/website-submissions", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: "seller", id: listing.id, price, country, region, district, street }),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          setNotice(result.error ?? "The listing price and location could not be updated.");
+          return;
+        }
+        const updatedPost: unknown = result.post;
+        if (typeof updatedPost !== "object" || updatedPost === null || Array.isArray(updatedPost)) {
+          setNotice("The listing was updated, but the updated details could not be displayed.");
+          return;
+        }
+        const updated = updatedPost as Record<string, unknown>;
+        const updatedCountry = updated.country;
+        const updatedRegion = updated.region;
+        const updatedDistrict = updated.district;
+        const updatedStreet = updated.street;
+        if (![updated.seller_price, updated.platform_fee_rate, updated.platform_fee_amount, updated.price]
+          .every((value) => typeof value === "number" || typeof value === "string") ||
+          typeof updatedCountry !== "string" || typeof updatedRegion !== "string" ||
+          typeof updatedDistrict !== "string" || typeof updatedStreet !== "string") {
+          setNotice("The listing was updated, but the updated details could not be displayed.");
+          return;
+        }
+        setMyMarketProduce((current) => current.map((item) => item.id === listing.id ? {
+          ...item,
+          seller_price: String(updated.seller_price),
+          platform_fee_rate: Number(updated.platform_fee_rate),
+          platform_fee_amount: String(updated.platform_fee_amount),
+          price: String(updated.price),
+          country: updatedCountry,
+          region: updatedRegion,
+          district: updatedDistrict,
+          street: updatedStreet,
+          location: [updatedDistrict, updatedRegion, updatedCountry].join(", "),
+        } : item));
+        setEditingMarketPost(null);
+        setDialog(null);
+        try {
+          await refreshRemoteListings();
+          setNotice("Listing price and location updated.");
+        } catch {
+          setNotice("Listing price and location updated, but marketplace listings could not be refreshed.");
+        }
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "The listing price and location could not be updated.");
       }
     });
   };
@@ -4137,6 +4259,7 @@ export default function Marketplace() {
           return;
         }
       }
+      setSellerImageFileName("");
       setSellerImagePreview(null);
       setSellerGalleryPreviewUrls([]);
       if (kind === "seller") {
@@ -4464,6 +4587,7 @@ export default function Marketplace() {
     setPrivateOffersCount(0);
     setSellingCount(0);
     setBuyingCount(0);
+    setSellerAccountProfile(null);
     setCertificates({});
     setCertificateFiles({});
     setDialog(null);
@@ -4477,8 +4601,17 @@ export default function Marketplace() {
       setNotice(autoPublishSettingsError || "Posting settings are unavailable. Please try again later.");
       return;
     }
-    const file = form.get("image");
     const existing = editingSubmission?.kind === "seller" ? editingSubmission.item : null;
+    let accountProfile = sellerAccountProfile?.id === userId ? sellerAccountProfile : null;
+    if (isSupabaseConfigured && role === "user" && !accountProfile) {
+      try {
+        accountProfile = await loadSellerAccountProfile();
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not load your account details.");
+        return;
+      }
+    }
+    const file = form.get("image");
     const unitValue = form.get("unit");
     if (!isWeightUnit(unitValue)) {
       setNotice("Select kilograms (kg) or tons (t) for the product weight.");
@@ -4542,16 +4675,24 @@ export default function Marketplace() {
     }
     const feeRate = existing?.platform_fee_rate ?? listingFeePercent / 100;
     const pricing = calculateListingPrice(sellerPrice, currency, feeRate);
+    const sellerName = accountProfile
+      ? accountProfile.account_type === "company" ? accountProfile.company_name ?? accountProfile.display_name : accountProfile.display_name
+      : existing?.seller ?? displayName ?? user;
+    const country = accountProfile?.delivery_country ?? existing?.country ?? "";
+    const region = accountProfile?.delivery_region ?? existing?.region ?? "";
+    const district = accountProfile?.delivery_district ?? existing?.district ?? "";
+    const street = accountProfile?.delivery_address ?? existing?.street ?? "";
+    const email = accountProfile?.email ?? existing?.email ?? "";
+    const phone = accountProfile?.phone ?? existing?.phone ?? "";
     const listing: Seller = {
       id: existing?.id ?? Date.now(), produce: String(form.get("produce")), color: String(form.get("color") ?? "").trim(),
       comment: String(form.get("comment") ?? "").trim(), weight: String(stockWeight), available_weight: String(stockWeight),
       minimum_purchase_weight: String(minimumPurchaseWeight), unit: unitValue,
       seller_price: String(pricing.sellerPrice), platform_fee_rate: pricing.platformFeeRate,
       platform_fee_amount: String(pricing.platformFeeAmount), price: String(pricing.marketPrice),
-      currency, seller: String(form.get("seller")),
-      location: [form.get("street"), form.get("district"), form.get("region"), form.get("country")].filter(Boolean).join(", "),
-      country: String(form.get("country")), region: String(form.get("region")), district: String(form.get("district")), street: String(form.get("street")),
-      email: String(form.get("email")), phone: String(form.get("phone")), image, image_path: null,
+      currency, seller: sellerName,
+      location: [street, district, region, country].filter(Boolean).join(", "),
+      country, region, district, street, email, phone, image, image_path: null,
       image_gallery_paths: sellerGalleryPaths,
       image_gallery: [...sellerGalleryUrls, ...galleryImageData],
       accent: "#448363",
@@ -4559,7 +4700,6 @@ export default function Marketplace() {
     };
     if (isSupabaseConfigured && role === "user") {
       if (!userId) { setNotice("Sign in again before submitting this listing."); return; }
-      const productCertificate = form.get("productCertificate");
       const submission = new FormData();
       submission.set("kind", "seller");
       if (existing?.id) submission.set("id", String(existing.id));
@@ -4570,11 +4710,9 @@ export default function Marketplace() {
         weight: listing.weight, available_weight: listing.weight,
         minimum_purchase_weight: listing.minimum_purchase_weight,
         unit: listing.unit, price: listing.seller_price,
-        currency: listing.currency, seller_name: listing.seller, country: listing.country, region: listing.region,
-        district: listing.district, street: listing.street, email: listing.email, phone: listing.phone,
+        currency: listing.currency,
         image_gallery_paths: sellerGalleryPaths,
       }));
-      if (productCertificate instanceof File && productCertificate.size) submission.set("productCertificate", productCertificate);
       const response = await fetchWithWebsiteSession("/api/website-submissions", {
         method: "POST",
         body: submission,
@@ -4670,6 +4808,7 @@ export default function Marketplace() {
       setNotice(existing ? "Listing updated in this browser." : "Saved in this browser as pending. Connect Supabase to enable real admin review.");
     }
     formElement.reset();
+    setSellerImageFileName("");
     setSellerImagePreview(null);
     setSellerGalleryPaths([]);
     setSellerGalleryUrls([]);
@@ -4792,7 +4931,7 @@ export default function Marketplace() {
     setSellerGalleryUrls((current) => current.filter((_, currentIndex) => currentIndex !== index));
     window.requestAnimationFrame(() => {
       const form = document.querySelector<HTMLFormElement>(".dialog-panel form.form-scroll");
-      if (form && form.elements.namedItem("seller")) void persistWebsiteDraft("seller", form, false);
+      if (form?.dataset.submissionKind === "seller") void persistWebsiteDraft("seller", form, false);
     });
   };
   const showSellerGallery = (seller: Seller) => {
@@ -6017,7 +6156,7 @@ export default function Marketplace() {
     </div>
 
     {notice && <div className="toast" role="status"><span className="toast-mark"><Check size={15} /></span>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={15} /></button></div>}
-    {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteNinRequired && event.target === event.currentTarget) { setDialog(null); setEditingSubmission(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteNinRequired && <button className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setEditingSubmission(null); }}><X size={19} /></button>}    <div className="dialog-brand"><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
+    {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteNinRequired && event.target === event.currentTarget) { setDialog(null); setEditingSubmission(null); setEditingMarketPost(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteNinRequired && <button className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setEditingSubmission(null); setEditingMarketPost(null); }}><X size={19} /></button>}    <div className="dialog-brand"><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
       {dialog === "signout" && <><div className="dialog-kicker">ACCOUNT</div><h2 id="dialog-title">Sign out?</h2><p className="dialog-copy">Are you sure you want to sign out?</p><div className="signout-actions"><button className="button button-outline" type="button" onClick={() => setDialog(null)}>Cancel</button><button className="button button-dark" type="button" disabled={busyActions.has("account-signout")} onClick={() => void withProgress("account-signout", signOut)}>{busyActions.has("account-signout") ? "Signing out…" : "Sign out"}</button></div></>}
       {dialog === "nin-required" && <>
         <div className="dialog-kicker">ACCOUNT VERIFICATION</div>
@@ -6030,6 +6169,26 @@ export default function Marketplace() {
           <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("website-nin-save")}>{busyActions.has("website-nin-save") ? "Saving…" : "Save NIN and continue"}</button>
         </form>
         <button className="switch-dialog" type="button" onClick={() => void signOut()}>Sign out instead</button>
+      </>}
+      {dialog === "seller-market-edit" && editingMarketPost && <>
+        <div className="dialog-kicker">EDIT LISTING</div>
+        <h2 id="dialog-title">Update price and location.</h2>
+        <p className="dialog-copy">These location changes apply to this listing and future activity. Listings in a buyer’s cart or linked to an order remain locked.</p>
+        <form className="form-stack form-scroll" onSubmit={saveMarketListingPriceAndLocation}>
+          <Field label={`Your price per ${formatWeightUnit(editingMarketPost.unit)} (${editingMarketPost.currency})`} name="price" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.seller_price ?? editingMarketPost.price} required />
+          <div className="field-row">
+            <Field label="Country" name="country" defaultValue={editingMarketPost.country ?? ""} maxLength={100} required />
+            <Field label="Region" name="region" defaultValue={editingMarketPost.region ?? ""} maxLength={100} required />
+          </div>
+          <div className="field-row">
+            <Field label="District" name="district" defaultValue={editingMarketPost.district ?? ""} maxLength={100} required />
+            <Field label="Street address" name="street" defaultValue={editingMarketPost.street ?? ""} maxLength={300} required />
+          </div>
+          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has(`market-post-seller-${editingMarketPost.id}`)}>
+            {busyActions.has(`market-post-seller-${editingMarketPost.id}`) ? "Updating…" : "Save price and location"}
+          </button>
+          <button className="button button-outline form-submit" type="button" onClick={() => { setEditingMarketPost(null); setDialog(null); }}>Cancel</button>
+        </form>
       </>}
       {dialog === "create" && <>
         <h2 id="dialog-title">Join the market.</h2>
@@ -6108,7 +6267,7 @@ export default function Marketplace() {
         <p className="dialog-copy">{autoPublishSubmissions
           ? "Eligible listings publish automatically. An approved seller licence and active account subscription are still required."
           : "An admin must approve the listing before it appears on the market."}</p>
-        <form className="form-stack form-scroll" onSubmit={addSeller}>
+        <form className="form-stack form-scroll" data-submission-kind="seller" onSubmit={addSeller}>
           <Field label="Product name" name="produce" placeholder="e.g. Maize" defaultValue={editingSeller?.produce ?? ""} required />
           <div className="field-row">
             <label className="field-label">Variety (optional)<input className="text-input" name="color" maxLength={60} placeholder="e.g. White maize" defaultValue={editingSeller?.color ?? ""} /></label>
@@ -6160,29 +6319,22 @@ export default function Marketplace() {
           </div>
           <p className="form-footnote">Minimum quantities and prices are converted to the total-stock unit when saved.</p>
           {sellerImagePreviewUrl && <figure className="seller-image-preview"><Image src={sellerImagePreviewUrl} fill sizes="180px" unoptimized alt="Selected produce" /></figure>}
-          <label className="field-label">Product photo<input className="file-input" name="image" type="file" accept="image/png,image/jpeg" required={!editingSeller?.image && !editingSeller?.image_path} onChange={(event) => { const file = event.currentTarget.files?.[0]; setSellerImagePreview(file ? URL.createObjectURL(file) : null); }} /><span className={sellerHasPrimaryPhoto ? "file-drop file-drop-replace" : "file-drop"}>{sellerHasPrimaryPhoto ? <span>Replace photo</span> : <><Plus size={17} /><span>Choose PNG or JPG</span><small>Square crop looks best</small></>}</span></label>
+          <label className="seller-photo-picker" title={sellerHasPrimaryPhoto ? "Replace product photo" : "Choose product photo"}>
+            <input className="file-input" name="image" type="file" accept="image/png,image/jpeg" required={!editingSeller?.image && !editingSeller?.image_path} aria-label="Choose product photo" onChange={(event) => { const file = event.currentTarget.files?.[0]; setSellerImageFileName(file?.name ?? ""); setSellerImagePreview(file ? URL.createObjectURL(file) : null); }} />
+            <span className="seller-photo-picker-icon"><ImagePlus size={19} aria-hidden="true" /></span>
+            <span>{sellerHasPrimaryPhoto ? "Replace product photo" : "Add product photo"}</span>
+            {sellerImageFileName && <small>{sellerImageFileName}</small>}
+          </label>
           <input type="hidden" name="image_gallery_paths" value={JSON.stringify(sellerGalleryPaths)} />
           <div className="seller-gallery-upload">
-            <label className="field-label">Additional product photos (optional)
-              <input className="file-input" name="galleryImages" type="file" accept="image/png,image/jpeg" multiple disabled={sellerGallerySaving || sellerGalleryPaths.length >= 2} />
-              <span className="file-drop"><Plus size={17} /><span>{sellerGallerySaving ? "Saving additional photos…" : sellerGalleryPaths.length >= 2 ? "Two additional photos selected" : "Choose up to two more PNG or JPG photos"}</span><small>Optional · {sellerGalleryPaths.length}/2 saved</small></span>
+            <label className={`seller-photo-picker${sellerGallerySaving || sellerGalleryPaths.length >= 2 ? " is-disabled" : ""}`} title="Add up to two additional product photos">
+              <input className="file-input" name="galleryImages" type="file" accept="image/png,image/jpeg" multiple disabled={sellerGallerySaving || sellerGalleryPaths.length >= 2} aria-label="Choose additional product photos" />
+              <span className="seller-photo-picker-icon"><ImagePlus size={19} aria-hidden="true" /></span>
+              <span>{sellerGallerySaving ? "Saving additional photos…" : "Add more photos"}</span>
+              <small>{sellerGalleryPaths.length}/2 saved</small>
             </label>
             {sellerGalleryUrls.length > 0 && <div className="seller-gallery-thumbnails">{sellerGalleryUrls.map((url, index) => <figure className="seller-gallery-thumbnail" key={`${sellerGalleryPaths[index] ?? url}-${index}`}><Image src={url} fill sizes="90px" unoptimized alt={`Additional product photo ${index + 1}`} /><button type="button" aria-label={`Remove saved additional photo ${index + 1}`} onClick={() => removeSellerGalleryImage(index)}><X size={14} /></button></figure>)}</div>}
             {sellerGalleryPreviewUrls.length > 0 && <div className="seller-gallery-thumbnails">{sellerGalleryPreviewUrls.map((url, index) => <figure className="seller-gallery-thumbnail" key={`${url}-${index}`}><Image src={url} fill sizes="90px" unoptimized alt={`New additional product photo ${index + 1}`} /></figure>)}<button className="seller-gallery-clear" type="button" disabled={sellerGallerySaving} onClick={() => { const input = document.querySelector<HTMLInputElement>('.dialog-panel input[name="galleryImages"]'); if (input) input.value = ""; setSellerGalleryPreviewUrls([]); const form = input?.form; if (form) window.requestAnimationFrame(() => void persistWebsiteDraft("seller", form, false)); }}>Remove selected photos</button></div>}
-          </div>
-          <ProductCertificateField />
-          <Field label="Seller name" name="seller" defaultValue={editingSeller?.seller ?? ""} required />
-          <div className="field-row">
-            <Field label="Country" name="country" defaultValue={editingSeller?.country ?? ""} required />
-            <Field label="Region" name="region" defaultValue={editingSeller?.region ?? ""} required />
-          </div>
-          <div className="field-row">
-            <Field label="District" name="district" defaultValue={editingSeller?.district ?? ""} required />
-            <Field label="Street" name="street" defaultValue={editingSeller?.street ?? ""} required />
-          </div>
-          <div className="field-row">
-            <Field label="Email address" name="email" type="email" defaultValue={editingSeller?.email ?? ""} required />
-            <Field label="Phone number" name="phone" type="tel" defaultValue={editingSeller?.phone ?? ""} required />
           </div>
           <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("seller-submit") || sellerGallerySaving}>{sellerGallerySaving ? "Saving additional photos…" : busyActions.has("seller-submit") ? (autoPublishSubmissions ? "Posting…" : editingSeller ? "Resubmitting listing…" : "Submitting for approval…") : autoPublishSubmissions ? "Post on Market" : editingSeller ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
           {editingSeller && <button className="button button-outline form-submit" type="button" disabled={busyActions.has("seller-submit")} onClick={() => { setEditingSubmission(null); setSellerImagePreview(null); setDialog("submissions"); }}>Cancel</button>}
@@ -6194,7 +6346,7 @@ export default function Marketplace() {
         <p className="dialog-copy">{autoPublishSubmissions
           ? "Eligible requests publish automatically after your active account subscription is confirmed."
           : "An admin must approve the request before it appears on the market."}</p>
-        <form className="form-stack form-scroll" onSubmit={addBuyer}>
+        <form className="form-stack form-scroll" data-submission-kind="buyer" onSubmit={addBuyer}>
           <Field label="Product name" name="produce" placeholder="e.g. Beans" defaultValue={editingBuyer?.produce ?? ""} required />
           <div className="field-row field-row-weight">
             <Field label="Weight" name="weight" placeholder="e.g. 25–50" defaultValue={isWeightUnit(editingBuyer?.unit) ? editingBuyer?.weight ?? "" : ""} required />
@@ -6405,10 +6557,6 @@ function Field(props: { label: string; name: string; type?: string; required?: b
   return <label className="field-label">{label}<span className="password-input-wrap"><input className="text-input" {...inputProps} type={passwordVisible ? "text" : "password"} /><button className="password-visibility" type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button></span></label>;
 }
 
-function ProductCertificateField() {
-  const [fileName, setFileName] = useState("");
-  return <label className="field-label">Produce quality certificate (optional)<input className="file-input" name="productCertificate" type="file" accept="application/pdf,image/jpeg,.pdf,.jpg,.jpeg" onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? "")} /><span className="file-drop"><Plus size={17} /><span>{fileName || "Choose PDF or JPEG"}</span><small>Optional · max 10 MB</small></span></label>;
-}
 function SelectField({ label, name, options, defaultValue = "", onChange }: { label: string; name: string; options: [string, string][]; defaultValue?: string; onChange?: (value: string, form: HTMLFormElement | null) => void }) {
   return <label className="field-label">{label}<span className="select-wrap"><select className="text-input" name={name} defaultValue={defaultValue} required onChange={(event) => onChange?.(event.currentTarget.value, event.currentTarget.form)}><option value="" disabled>Select {label.toLowerCase()}</option>{options.map(([value, text]) => <option value={value} key={value}>{text}</option>)}</select><ChevronDown size={15} /></span></label>;
 }
