@@ -6318,12 +6318,12 @@ export default function Marketplace() {
         {accountCreationDisabled
           ? <p className="dialog-copy">Account creation is suspended for now. Please try again later.</p>
           : <>
-            <p className="dialog-copy">{registrationAccountType
-                  ? registrationAccountType === "company"
-                    ? "Create a company account to buy, sell, or both."
-                    : registrationAccountType === "farmer_producer"
-                      ? "Create your Farmer/Producer account. A business licence is not required."
-                      : "Create your Individual Trader account to buy, sell, or both."
+            <p className={`dialog-copy${registrationAccountType ? " create-account-selected-copy" : ""}`}>{registrationAccountType
+              ? registrationAccountType === "company"
+                ? <>Create your <strong>Company Account</strong> to buy, sell, or both.</>
+                : registrationAccountType === "farmer_producer"
+                  ? <>Create your <strong>Farmer/Producer Account</strong>. A business licence is not required.</>
+                  : <>Create your <strong>Individual Trader Account</strong> to buy, sell, or both.</>
               : "Choose the type of account you want to create."}</p>
             {!registrationAccountType
               ? <div className="account-type-options">
