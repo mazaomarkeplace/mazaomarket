@@ -73,7 +73,7 @@ async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>
 async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   if (table === "listings") {
     const { data, error } = await admin.from("listings")
-      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, marketplace_state")
+      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
       .eq("website_user_id", accountId)
       .eq("status", "approved")
       .eq("is_active", true)
@@ -82,7 +82,10 @@ async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminC
     const listings = data ?? [];
     if (listings.length === 0) return [];
     const listingIds = listings.map((listing) => listing.id);
-    const imagePaths = listings.flatMap((listing) => listing.image_path ? [listing.image_path] : []);
+    const imagePaths = [...new Set(listings.flatMap((listing) => [
+      ...(listing.image_path ? [listing.image_path] : []),
+      ...(Array.isArray(listing.image_gallery_paths) ? listing.image_gallery_paths : []),
+    ]))];
     const [cartResult, orderResult, signedImagesResult] = await Promise.all([
       admin.from("marketplace_cart_items").select("listing_id").in("listing_id", listingIds),
       admin.from("marketplace_order_items").select("listing_id, status").in("listing_id", listingIds)
@@ -116,6 +119,9 @@ async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminC
         can_manage: canManage,
         manage_block_reason: manageBlockReason,
         signed_image_url: row.image_path ? signedImageUrls.get(row.image_path) ?? "" : "",
+        signed_image_gallery_urls: Array.isArray(row.image_gallery_paths)
+          ? row.image_gallery_paths.map((path: string) => signedImageUrls.get(path) ?? "")
+          : [],
       };
     });
   }
@@ -683,9 +689,150 @@ async function manageMarketplacePost(
   return NextResponse.json({ updated: true, post: result });
 }
 
+async function updateMarketplaceListingPhotos(accountId: string, id: number, values: Record<string, unknown>) {
+  const admin = createSupabaseAdminClient();
+  const { data: listing, error: listingError } = await admin.from("listings")
+    .select("image_path, image_gallery_paths")
+    .eq("id", id)
+    .eq("website_user_id", accountId)
+    .maybeSingle();
+  if (listingError) {
+    console.error("Could not load produce listing photos before editing.", listingError);
+    return NextResponse.json({ error: "The listing photos could not be changed. Please try again." }, { status: 503 });
+  }
+  if (!listing) return NextResponse.json({ error: "This produce listing no longer exists or does not belong to your account." }, { status: 404 });
+
+  const existingGalleryPaths = Array.isArray(listing.image_gallery_paths) ? listing.image_gallery_paths : [];
+  const retainedGalleryPaths = values.retainedGalleryPaths;
+  const galleryImageData = values.galleryImageData;
+  if (!Array.isArray(retainedGalleryPaths) || retainedGalleryPaths.length > 2
+    || !retainedGalleryPaths.every((path) => typeof path === "string" && existingGalleryPaths.includes(path))
+    || new Set(retainedGalleryPaths).size !== retainedGalleryPaths.length
+    || !Array.isArray(galleryImageData) || !galleryImageData.every((image) => typeof image === "string")
+    || retainedGalleryPaths.length + galleryImageData.length > 2) {
+    return NextResponse.json({ error: "Choose up to two valid additional product photos." }, { status: 400 });
+  }
+  if (values.primaryImageData !== undefined && values.primaryImageData !== null && typeof values.primaryImageData !== "string") {
+    return NextResponse.json({ error: "The primary photo data is invalid." }, { status: 400 });
+  }
+
+  const readPhoto = (value: string) => {
+    const match = /^data:image\/jpeg;base64,([A-Za-z\d+/=]+)$/.exec(value);
+    if (!match || match[1].length > 7_000_000) return null;
+    const image = Buffer.from(match[1], "base64");
+    return image.length > 0 && image.length <= 5 * 1024 * 1024 ? image : null;
+  };
+  const primaryImage = typeof values.primaryImageData === "string" && values.primaryImageData
+    ? readPhoto(values.primaryImageData)
+    : null;
+  const galleryImages = galleryImageData.map((value) => readPhoto(value as string));
+  if ((typeof values.primaryImageData === "string" && values.primaryImageData && !primaryImage)
+    || galleryImages.some((image) => !image)) {
+    return NextResponse.json({ error: "Choose PNG or JPG photos under 5 MB each." }, { status: 400 });
+  }
+  if (!listing.image_path && !primaryImage) {
+    return NextResponse.json({ error: "Choose a primary product photo before saving." }, { status: 400 });
+  }
+
+  const uploadedPaths: string[] = [];
+  const removeUploadedPhotos = async () => {
+    if (!uploadedPaths.length) return;
+    try {
+      const { error } = await admin.storage.from("produce-images").remove(uploadedPaths);
+      if (error) throw error;
+    } catch (error) {
+      console.error("Could not remove temporary produce photos after an unsuccessful edit.", error);
+    }
+  };
+  const uploadPhoto = async (image: Buffer) => {
+    const path = `${accountId}/${id}/${randomUUID()}.jpg`;
+    try {
+      const { error } = await admin.storage.from("produce-images").upload(path, image, { contentType: "image/jpeg" });
+      if (error) return { path: null, error };
+      uploadedPaths.push(path);
+      return { path, error: null };
+    } catch (error) {
+      return { path: null, error };
+    }
+  };
+
+  let imagePath = listing.image_path;
+  if (primaryImage) {
+    const uploadResult = await uploadPhoto(primaryImage);
+    if (uploadResult.error || !uploadResult.path) {
+      await removeUploadedPhotos();
+      console.error("Could not upload the replacement primary produce photo.", uploadResult.error);
+      return NextResponse.json({ error: "The primary photo could not be uploaded." }, { status: 503 });
+    }
+    imagePath = uploadResult.path;
+  }
+  const galleryPaths = [...retainedGalleryPaths];
+  for (const image of galleryImages) {
+    if (!image) continue;
+    const uploadResult = await uploadPhoto(image);
+    if (uploadResult.error || !uploadResult.path) {
+      await removeUploadedPhotos();
+      console.error("Could not upload an additional produce photo.", uploadResult.error);
+      return NextResponse.json({ error: "An additional photo could not be uploaded." }, { status: 503 });
+    }
+    galleryPaths.push(uploadResult.path);
+  }
+
+  let updateResult: Awaited<ReturnType<typeof admin.rpc>>;
+  try {
+    updateResult = await admin.rpc("update_marketplace_listing_photos", {
+      p_website_user_id: accountId,
+      p_listing_id: id,
+      p_image_path: imagePath,
+      p_image_gallery_paths: galleryPaths,
+    });
+  } catch (error) {
+    await removeUploadedPhotos();
+    console.error("Could not update marketplace listing photos.", error);
+    return NextResponse.json({ error: "The listing photos could not be changed. Please try again." }, { status: 503 });
+  }
+  const { data, error } = updateResult;
+  if (error) {
+    await removeUploadedPhotos();
+    if (error.code === "P0002") return NextResponse.json({ error: error.message }, { status: 404 });
+    if (error.code === "22023") return NextResponse.json({ error: error.message }, { status: 409 });
+    console.error("Could not update marketplace listing photos.", error);
+    if (error.code === "42883" || error.code === "PGRST202") {
+      return NextResponse.json({ error: "Photo editing is not enabled yet. Apply the marketplace listing photo update SQL before trying again." }, { status: 503 });
+    }
+    return NextResponse.json({ error: "The listing photos could not be changed. Please try again." }, { status: 503 });
+  }
+  if (typeof data !== "object" || data === null || Array.isArray(data)
+    || data.updated !== true || !Array.isArray(data.previous_image_gallery_paths)) {
+    console.error("Marketplace listing photo update returned an invalid response.", { id });
+    return NextResponse.json({ error: "The listing photos could not be changed. Please try again." }, { status: 503 });
+  }
+
+  const newPaths = new Set([imagePath, ...galleryPaths]);
+  const previousPaths = [
+    ...(typeof data.previous_image_path === "string" ? [data.previous_image_path] : []),
+    ...(data.previous_image_gallery_paths.filter((path: unknown): path is string => typeof path === "string")),
+  ].filter((path) => !newPaths.has(path));
+  let warning: string | null = null;
+  if (previousPaths.length) {
+    try {
+      const { error: cleanupError } = await admin.storage.from("produce-images").remove(previousPaths);
+      if (cleanupError) throw cleanupError;
+    } catch (cleanupError) {
+      console.error("Listing photos were updated, but replaced files could not be removed from storage.", cleanupError);
+      warning = "Photos were updated, but replaced photo files could not be removed from storage.";
+    }
+  }
+  return NextResponse.json({ updated: true, warning });
+}
+
 export async function PATCH(request: Request) {
   const parsed = await readManagementRequest(request);
   if ("response" in parsed) return parsed.response;
+  if (parsed.values.action === "update_photos") {
+    if (parsed.kind !== "seller") return NextResponse.json({ error: "Only a produce listing has photos to update." }, { status: 400 });
+    return updateMarketplaceListingPhotos(parsed.accountId, parsed.id, parsed.values);
+  }
   if (parsed.values.action === "update_inventory") {
     if (parsed.kind !== "seller") return NextResponse.json({ error: "Only a produce listing has stock to update." }, { status: 400 });
     const totalWeight = positiveNumber(parsed.values, "totalWeight");

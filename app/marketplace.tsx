@@ -87,6 +87,8 @@ type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" 
   region?: string;
   district?: string;
   street?: string;
+  image_gallery_paths?: string[];
+  image_gallery?: string[];
   can_manage: boolean;
   manage_block_reason?: string | null;
 };
@@ -616,6 +618,23 @@ async function storeProducePhoto(file: File): Promise<string> {
   );
   bitmap.close();
   return canvas.toDataURL("image/jpeg", 0.82);
+}
+
+async function readApiObject(response: Response, endpointLabel: string): Promise<Record<string, unknown>> {
+  let value: unknown;
+  try {
+    value = JSON.parse(await response.text());
+  } catch {
+    throw new Error(`${endpointLabel} returned an invalid response (HTTP ${response.status}).`);
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`${endpointLabel} returned an invalid response (HTTP ${response.status}).`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function getApiError(result: Record<string, unknown>, fallback: string) {
+  return typeof result.error === "string" ? result.error : fallback;
 }
 
 async function getSignedProduceImageUrl(
@@ -1238,6 +1257,13 @@ export default function Marketplace() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [editingMarketPost, setEditingMarketPost] = useState<AccountMarketListing | null>(null);
   const [editingMarketPriceUnit, setEditingMarketPriceUnit] = useState<WeightUnit>("kg");
+  const [marketPhotoDraft, setMarketPhotoDraft] = useState<{
+    listingId: number;
+    primaryImageData: string;
+    galleryPaths: string[];
+    galleryUrls: string[];
+    galleryImageData: string[];
+  } | null>(null);
   const returnToOrdersAfterSignIn = useRef(false);
   const [privateOfferRequest, setPrivateOfferRequest] = useState<Buyer | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1935,8 +1961,9 @@ export default function Marketplace() {
     const refreshTranslations = async () => {
       try {
         const response = await fetch("/api/translations", { cache: "no-store" });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error ?? "Could not load language translations.");
+        const result = await readApiObject(response, "Language translations");
+        if (!response.ok) throw new Error(getApiError(result, "Could not load language translations."));
+        if (!Array.isArray(result.translations)) throw new Error("Language translations returned an invalid response.");
         if (active) setTranslationPairs(result.translations as TranslationPair[]);
       } catch (error) {
         if (active) setNotice(error instanceof Error ? error.message : "Could not load language translations.");
@@ -1945,13 +1972,17 @@ export default function Marketplace() {
     const refreshSiteContent = async () => {
       try {
         const response = await fetch("/api/site-content", { cache: "no-store" });
-        const result = await response.json();
+        const result = await readApiObject(response, "Homepage and language settings");
+        if (!response.ok) throw new Error(getApiError(result, "Could not load homepage and language settings."));
         const nextWelcomeHeroSettings = parsePublicWelcomeHeroSettings(result.welcomeHeroSettings);
         const nextMarketplaceCardAppearance = parseMarketplaceCardAppearanceSettings(result.marketplaceCardAppearance);
-        if (!response.ok || typeof result.swahiliEnabled !== "boolean" || typeof result.accountCreationDisabled !== "boolean" || typeof result.nonAdminSignInDisabled !== "boolean" || typeof result.homepageAnnouncement !== "string" || typeof result.welcomeHeroHidden !== "boolean" || !nextWelcomeHeroSettings || !Number.isInteger(result.headlineFontSize) ||
-          result.headlineFontSize < 24 || result.headlineFontSize > 72 || !Number.isInteger(result.headlineSpeedSeconds) || result.headlineSpeedSeconds < 10 || result.headlineSpeedSeconds > 120 || !Number.isSafeInteger(result.sellerCardsPerColumn) || result.sellerCardsPerColumn < 1 ||
-          !Number.isSafeInteger(result.buyerCardsPerColumn) || result.buyerCardsPerColumn < 1 || !nextMarketplaceCardAppearance || !Array.isArray(result.headlines)) {
-          throw new Error(result.error ?? "Could not load homepage and language settings.");
+        if (typeof result.swahiliEnabled !== "boolean" || typeof result.accountCreationDisabled !== "boolean" || typeof result.nonAdminSignInDisabled !== "boolean" || typeof result.homepageAnnouncement !== "string" || typeof result.welcomeHeroHidden !== "boolean" || !nextWelcomeHeroSettings ||
+          typeof result.headlineFontSize !== "number" || !Number.isInteger(result.headlineFontSize) || result.headlineFontSize < 24 || result.headlineFontSize > 72 ||
+          typeof result.headlineSpeedSeconds !== "number" || !Number.isInteger(result.headlineSpeedSeconds) || result.headlineSpeedSeconds < 10 || result.headlineSpeedSeconds > 120 ||
+          typeof result.sellerCardsPerColumn !== "number" || !Number.isSafeInteger(result.sellerCardsPerColumn) || result.sellerCardsPerColumn < 1 ||
+          typeof result.buyerCardsPerColumn !== "number" || !Number.isSafeInteger(result.buyerCardsPerColumn) || result.buyerCardsPerColumn < 1 ||
+          !nextMarketplaceCardAppearance || !Array.isArray(result.headlines)) {
+          throw new Error(getApiError(result, "Could not load homepage and language settings."));
         }
         if (!active) return;
         setSwahiliEnabled(result.swahiliEnabled);
@@ -2551,16 +2582,18 @@ export default function Marketplace() {
       try {
         if (isSupabaseConfigured && role === "user") {
           const response = await fetchWithWebsiteSession(`/api/website-submissions?market=${panel}`, { cache: "no-store" });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error ?? "Could not load your approved market items.");
+          const result = await readApiObject(response, "Your account listings");
+          if (!response.ok) throw new Error(getApiError(result, "Could not load your approved market items."));
           if (panel === "selling") {
-            setMyMarketProduce((result.marketSellers ?? []).map((item: {
+            const marketSellerRows = Array.isArray(result.marketSellers) ? result.marketSellers : [];
+            setMyMarketProduce(marketSellerRows.map((item: {
               id: number; produce_name: string; weight: string | number; unit: Unit;
               available_weight: string | number; minimum_purchase_weight: string | number;
               color?: string | null; comment?: string | null;
               price: string | number;
               seller_price?: string | number | null; platform_fee_rate?: number | null; platform_fee_amount?: string | number | null;
               currency: Currency; country: string; region: string; district: string; signed_image_url: string;
+              image_gallery_paths?: string[]; signed_image_gallery_urls?: string[];
               street: string;
               can_manage: boolean; manage_block_reason?: string | null;
             }) => ({
@@ -2574,10 +2607,13 @@ export default function Marketplace() {
               country: item.country, region: item.region, district: item.district, street: item.street,
               location: [item.district, item.region, item.country].filter(Boolean).join(", "),
               image: item.signed_image_url,
+              image_gallery_paths: item.image_gallery_paths ?? [],
+              image_gallery: item.signed_image_gallery_urls ?? [],
               can_manage: item.can_manage, manage_block_reason: item.manage_block_reason,
             })));
           } else {
-            setOwnedWantedProduce(result.marketBuyers ?? []);
+              const marketBuyerRows = Array.isArray(result.marketBuyers) ? result.marketBuyers : [];
+              setOwnedWantedProduce(marketBuyerRows as AccountWantedRequest[]);
           }
         } else {
           if (panel === "selling") {
@@ -2605,10 +2641,11 @@ export default function Marketplace() {
       }
     });
   };
-  const refreshCertificates = async () => {
+  const refreshCertificates = async (expectedWebsiteToken?: string) => {
     const response = await fetchWithWebsiteSession("/api/website-certificates", { cache: "no-store" });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error ?? "Could not load your licences.");
+    const result = await readApiObject(response, "Your licences");
+    if (!response.ok) throw new Error(getApiError(result, "Could not load your licences."));
+    if (expectedWebsiteToken && getWebsiteSessionToken() !== expectedWebsiteToken) return;
     const nextCertificates: Partial<Record<CertificateKind, CertificateSubmission>> = {};
     for (const certificate of result.certificates as CertificateSubmission[]) nextCertificates[certificate.kind] = certificate;
     setCertificates(nextCertificates);
@@ -2740,13 +2777,14 @@ export default function Marketplace() {
       window.removeEventListener("resize", updateEmptySlots);
     };
   }, [buyerCardsPerColumn, marketHoursLoaded, marketIsOpen, query, visibleBuyers.length]);
-  const refreshRemoteListings = async (includeOwnSubmissions = role === "user", preservePages = false) => {
+  const refreshRemoteListings = async (includeOwnSubmissions = role === "user", preservePages = false, expectedWebsiteToken?: string) => {
     let adminAccessToken: string | undefined;
     if (role === "admin" || role === "staff") {
       const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
       adminAccessToken = session?.access_token;
     }
     const listings = await loadMarketplaceListings(includeOwnSubmissions, adminAccessToken, { search: serverSearch });
+    if (expectedWebsiteToken && getWebsiteSessionToken() !== expectedWebsiteToken) return listings;
     setSellers((current) => preservePages ? mergeMarketplacePage(listings.sellers, current) : listings.sellers);
     setBuyers((current) => preservePages ? mergeMarketplacePage(listings.buyers, current) : listings.buyers);
     setSellerHasMore(listings.sellerHasMore);
@@ -4339,6 +4377,89 @@ export default function Marketplace() {
       }
     });
   };
+  const openMarketPhotoEditor = (item: AccountMarketListing) => {
+    if (!item.can_manage) {
+      setNotice(item.manage_block_reason ?? "This listing cannot be changed while it is involved in a purchase.");
+      return;
+    }
+    setMarketPhotoDraft({
+      listingId: item.id,
+      primaryImageData: "",
+      galleryPaths: [...(item.image_gallery_paths ?? [])],
+      galleryUrls: [...(item.image_gallery ?? [])],
+      galleryImageData: [],
+    });
+  };
+  const chooseMarketPrimaryPhoto = async (item: AccountMarketListing, file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setNotice("Choose a primary photo under 5 MB.");
+      return;
+    }
+    await withProgress(`market-photo-process-${item.id}`, async () => {
+      try {
+        const imageData = await storeProducePhoto(file);
+        setMarketPhotoDraft((current) => current?.listingId === item.id
+          ? { ...current, primaryImageData: imageData }
+          : current);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "The primary photo could not be processed.");
+      }
+    });
+  };
+  const addMarketGalleryPhotos = async (item: AccountMarketListing, files: File[]) => {
+    if (!files.length) return;
+    const remaining = 2 - (marketPhotoDraft?.listingId === item.id
+      ? marketPhotoDraft.galleryPaths.length + marketPhotoDraft.galleryImageData.length
+      : 0);
+    if (files.length > remaining) {
+      setNotice(`Choose no more than ${Math.max(remaining, 0)} additional photo${remaining === 1 ? "" : "s"}.`);
+      return;
+    }
+    if (files.some((file) => file.size > 5 * 1024 * 1024)) {
+      setNotice("Choose additional photos under 5 MB each.");
+      return;
+    }
+    await withProgress(`market-photo-process-${item.id}`, async () => {
+      try {
+        const imageData = await Promise.all(files.map(storeProducePhoto));
+        setMarketPhotoDraft((current) => current?.listingId === item.id
+          ? { ...current, galleryImageData: [...current.galleryImageData, ...imageData] }
+          : current);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "An additional photo could not be processed.");
+      }
+    });
+  };
+  const saveMarketPhotos = async (item: AccountMarketListing) => {
+    const draft = marketPhotoDraft;
+    if (!draft || draft.listingId !== item.id) return;
+    await withProgress(`market-photo-save-${item.id}`, async () => {
+      try {
+        const response = await fetchWithWebsiteSession("/api/website-submissions", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "seller",
+            id: item.id,
+            action: "update_photos",
+            primaryImageData: draft.primaryImageData || null,
+            retainedGalleryPaths: draft.galleryPaths,
+            galleryImageData: draft.galleryImageData,
+          }),
+        });
+        const result = await readApiObject(response, "Listing photo update");
+        if (!response.ok || result.updated !== true) {
+          throw new Error(getApiError(result, "The listing photos could not be changed."));
+        }
+        setMarketPhotoDraft(null);
+        await openAccountMarket("my-market-produce", true);
+        setNotice(typeof result.warning === "string" ? result.warning : "Listing photos updated.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "The listing photos could not be changed.");
+      }
+    });
+  };
   const editSubmission = async (kind: "seller" | "buyer", item: Seller | Buyer) => {
     await withProgress(`submission-edit-${kind}-${item.id}`, async () => {
       let currentItem = item;
@@ -4531,7 +4652,23 @@ export default function Marketplace() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ username, password }),
             });
-            if (websiteResponse.ok) websiteAccount = await websiteResponse.json();
+            if (websiteResponse.ok) {
+              const websiteResult = await readApiObject(websiteResponse, "Website sign-in");
+              const accountType = parseWebsiteAccountType(websiteResult.accountType);
+              if (typeof websiteResult.id !== "string" || typeof websiteResult.username !== "string"
+                || typeof websiteResult.displayName !== "string" || typeof websiteResult.accessToken !== "string"
+                || typeof websiteResult.ninRequired !== "boolean" || !accountType) {
+                throw new Error("Website sign-in returned an invalid response.");
+              }
+              websiteAccount = {
+                id: websiteResult.id,
+                username: websiteResult.username,
+                displayName: websiteResult.displayName,
+                accountType,
+                accessToken: websiteResult.accessToken,
+                ninRequired: websiteResult.ninRequired,
+              };
+            }
           }
           if (websiteAccount) {
             staffAccessCache.current = null;
@@ -4551,12 +4688,21 @@ export default function Marketplace() {
               setNotice("Add your NIDA NIN to continue.");
               return;
             }
-            await refreshCertificates().catch(() => {});
-            await refreshRemoteListings(true);
             setNotice("Signed in successfully.");
             const shouldOpenOrders = returnToOrdersAfterSignIn.current;
             returnToOrdersAfterSignIn.current = false;
             setDialog(shouldOpenOrders ? "commerce" : null);
+            const signedInToken = websiteAccount.accessToken;
+            void Promise.allSettled([
+              refreshCertificates(signedInToken),
+              refreshRemoteListings(true, false, signedInToken),
+            ]).then((results) => {
+              if (getWebsiteSessionToken() !== signedInToken) return;
+              const errors = results.flatMap((result) => result.status === "rejected"
+                ? [result.reason instanceof Error ? result.reason.message : "Account data could not be refreshed."]
+                : []);
+              if (errors.length) setNotice(`Signed in, but some account data could not be loaded: ${errors.join(" ")}`);
+            });
             return;
           }
           const response = await fetch("/api/auth/username-login", {
@@ -4564,8 +4710,11 @@ export default function Marketplace() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username, password }),
           });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error ?? "Username or password is incorrect.");
+          const result = await readApiObject(response, "Username sign-in");
+          if (!response.ok) throw new Error(getApiError(result, "Username or password is incorrect."));
+          if (typeof result.accessToken !== "string" || typeof result.refreshToken !== "string") {
+            throw new Error("Username sign-in returned an invalid response.");
+          }
           const supabase = getSupabaseBrowserClient();
           const { data, error } = await supabase.auth.setSession({ access_token: result.accessToken, refresh_token: result.refreshToken });
           if (error || !data.session) throw error ?? new Error("Sign-in failed.");
@@ -4592,8 +4741,8 @@ export default function Marketplace() {
               headers: { Authorization: `Bearer ${result.accessToken}` },
               cache: "no-store",
             });
-            const access = await accessResponse.json();
-            if (!accessResponse.ok) throw new Error(access.error ?? "Could not load staff access.");
+            const access = await readApiObject(accessResponse, "Staff access");
+            if (!accessResponse.ok) throw new Error(getApiError(access, "Could not load staff access."));
             const assignedPermissions = access.permissions as StaffPermission[];
             const assignedRoles = parseStaffRoleDetails(access.roleDetails);
             const fullName = typeof access.fullName === "string" && access.fullName ? access.fullName : null;
@@ -4671,6 +4820,7 @@ export default function Marketplace() {
     setSellerAccountProfile(null);
     setCertificates({});
     setCertificateFiles({});
+    setMarketPhotoDraft(null);
     setMyMarketProduce([]);
     setMyWantedProduce([]);
     setAccountMarketLoaded({ accountId: "", selling: false, buying: false });
@@ -5023,9 +5173,9 @@ export default function Marketplace() {
       if (form?.dataset.submissionKind === "seller") void persistWebsiteDraft("seller", form, false);
     });
   };
-  const showSellerGallery = (seller: Seller) => {
+  const showSellerGallery = (seller: Pick<Seller, "image" | "image_gallery" | "produce">) => {
     const images = [seller.image, ...(seller.image_gallery ?? [])].filter(Boolean);
-    if (images.length > 1) setGalleryViewer({ images, produce: seller.produce, index: 0 });
+    if (images.length) setGalleryViewer({ images, produce: seller.produce, index: 0 });
   };
   const selectedProduceDistribution = produceStatsView === "buyerRequests"
     ? produceStats?.buyerRequests
@@ -6651,9 +6801,9 @@ export default function Marketplace() {
         <div className="submission-list account-scroll-list user-account-records" ref={marketListRef} onScroll={(event) => { accountListScroll.current.market = event.currentTarget.scrollTop; }}>
           {busyActions.has("load-my-market-produce") && !myMarketProduce.length && <div className="empty-search account-market-loading" role="status">Loading your selling listings…</div>}
           {visibleMarketProduce.map((item) => <details className="user-account-record user-selling-listing-record" key={`market-produce-${item.id}`}>
-            <summary><span className="user-selling-listing-summary"><strong data-no-translate>{item.produce}</strong><small><strong>Available:</strong> {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)} · <strong>Price:</strong> {money(item.price, item.currency)} / {formatWeightUnit(item.unit)}</small></span><span className="submission-status status-approved">On market</span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <summary><span className="user-selling-listing-summary"><strong data-no-translate>{item.produce}</strong></span><span className="submission-status status-approved">On market</span><ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="user-account-record-details account-market-item">
-              {item.image && <div className="account-market-image"><Image src={item.image} alt={`${item.produce} listing`} fill sizes="88px" unoptimized /></div>}
+              {item.image && <button className="account-market-image" type="button" aria-label={`View ${item.produce} photos`} onClick={() => showSellerGallery(item)}><Image src={item.image} alt={`${item.produce} listing`} fill sizes="88px" unoptimized /></button>}
               <div className="account-market-details">
                 <p data-no-translate><strong>Available:</strong> {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)}</p>
                 <p data-no-translate><strong>Min order:</strong> {item.minimum_purchase_weight ?? "1"} {formatWeightUnit(item.unit)}</p>
@@ -6664,10 +6814,55 @@ export default function Marketplace() {
                 <p data-no-translate><strong>Location:</strong> {item.location}</p>
                 {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
                 <div className="submission-actions">
+                  <button className="button button-outline" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
                   <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPostPrice("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
                   <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-stock-${item.id}`)} onClick={() => void editMarketPostInventory(item)}>{busyActions.has(`market-stock-${item.id}`) ? "Updating stock…" : "Edit stock"}</button>
+                  <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => marketPhotoDraft?.listingId === item.id ? setMarketPhotoDraft(null) : openMarketPhotoEditor(item)}>{marketPhotoDraft?.listingId === item.id ? "Close photo editor" : "Edit photos"}</button>
                   <button className="button button-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
                 </div>
+                {marketPhotoDraft?.listingId === item.id && <div className="account-market-photo-editor">
+                  <strong>Primary photo</strong>
+                  <div className="account-market-photo-primary">
+                    <div className="account-market-image">
+                      {(marketPhotoDraft.primaryImageData || item.image)
+                        ? <Image src={marketPhotoDraft.primaryImageData || item.image} alt={`${item.produce} primary photo preview`} fill sizes="88px" unoptimized />
+                        : <span>Photo unavailable</span>}
+                    </div>
+                    <label className="button button-outline account-market-photo-upload">Replace primary photo
+                      <input type="file" accept="image/png,image/jpeg" onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        void chooseMarketPrimaryPhoto(item, file);
+                      }} />
+                    </label>
+                  </div>
+                  <strong>Additional photos ({marketPhotoDraft.galleryPaths.length + marketPhotoDraft.galleryImageData.length}/2)</strong>
+                  <div className="seller-gallery-thumbnails account-market-photo-thumbnails">
+                    {marketPhotoDraft.galleryPaths.map((path, index) => <div className="seller-gallery-thumbnail" key={path}>
+                      {marketPhotoDraft.galleryUrls[index] && <Image src={marketPhotoDraft.galleryUrls[index]} alt={`${item.produce}, additional photo ${index + 1}`} fill sizes="70px" unoptimized />}
+                      <button type="button" aria-label={`Remove additional photo ${index + 1}`} onClick={() => setMarketPhotoDraft((current) => current?.listingId === item.id
+                        ? { ...current, galleryPaths: current.galleryPaths.filter((_, currentIndex) => currentIndex !== index), galleryUrls: current.galleryUrls.filter((_, currentIndex) => currentIndex !== index) }
+                        : current)}><X size={13} /></button>
+                    </div>)}
+                    {marketPhotoDraft.galleryImageData.map((imageData, index) => <div className="seller-gallery-thumbnail" key={`new-${index}`}>
+                      <Image src={imageData} alt={`${item.produce}, new additional photo ${index + 1}`} fill sizes="70px" unoptimized />
+                      <button type="button" aria-label={`Remove new additional photo ${index + 1}`} onClick={() => setMarketPhotoDraft((current) => current?.listingId === item.id
+                        ? { ...current, galleryImageData: current.galleryImageData.filter((_, currentIndex) => currentIndex !== index) }
+                        : current)}><X size={13} /></button>
+                    </div>)}
+                  </div>
+                  {marketPhotoDraft.galleryPaths.length + marketPhotoDraft.galleryImageData.length < 2 && <label className="button button-outline account-market-photo-upload">Add additional photos
+                    <input type="file" accept="image/png,image/jpeg" multiple onChange={(event) => {
+                      const files = Array.from(event.currentTarget.files ?? []);
+                      event.currentTarget.value = "";
+                      void addMarketGalleryPhotos(item, files);
+                    }} />
+                  </label>}
+                  <div className="submission-actions">
+                    <button className="button button-outline" type="button" onClick={() => setMarketPhotoDraft(null)}>Cancel</button>
+                    <button className="button button-dark" type="button" disabled={busyActions.has(`market-photo-process-${item.id}`) || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => void saveMarketPhotos(item)}>{busyActions.has(`market-photo-save-${item.id}`) ? "Saving photos…" : "Save photos"}</button>
+                  </div>
+                </div>}
               </div>
             </div>
           </details>)}

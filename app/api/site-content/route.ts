@@ -5,11 +5,13 @@ import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { addWelcomeHeroImageUrls, parseWelcomeHeroSettings, WELCOME_HERO_BUCKET } from "@/lib/welcome-hero";
 
 export async function GET() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15_000);
   try {
     const admin = createSupabaseAdminClient();
     const [{ data: settings, error: settingsError }, { data: headlines, error: headlinesError }] = await Promise.all([
-      admin.from("marketplace_settings").select("swahili_enabled, homepage_headline_font_size, homepage_headline_speed_seconds, seller_cards_per_column, buyer_cards_per_column, marketplace_card_appearance, account_creation_disabled, non_admin_sign_in_disabled, homepage_announcement, welcome_hero_hidden, welcome_hero_settings").eq("id", true).single(),
-      admin.from("homepage_headlines").select("id, main_phrase, accent_phrase").order("created_at", { ascending: true }).order("id", { ascending: true }),
+      admin.from("marketplace_settings").select("swahili_enabled, homepage_headline_font_size, homepage_headline_speed_seconds, seller_cards_per_column, buyer_cards_per_column, marketplace_card_appearance, account_creation_disabled, non_admin_sign_in_disabled, homepage_announcement, welcome_hero_hidden, welcome_hero_settings").eq("id", true).abortSignal(controller.signal).single(),
+      admin.from("homepage_headlines").select("id, main_phrase, accent_phrase").order("created_at", { ascending: true }).order("id", { ascending: true }).abortSignal(controller.signal),
     ]);
     if (settingsError) throw settingsError;
     if (headlinesError) throw headlinesError;
@@ -32,7 +34,14 @@ export async function GET() {
       welcomeHeroHidden: settings.welcome_hero_hidden,
       welcomeHeroSettings: addWelcomeHeroImageUrls(welcomeHeroSettings, (path) => heroStorage.getPublicUrl(path).data.publicUrl),
     }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json({ error: "Could not load homepage and language settings." }, { status: 503 });
+  } catch (error) {
+    console.error("Could not load homepage and language settings.", error);
+    return NextResponse.json({
+      error: controller.signal.aborted
+        ? "Homepage settings are taking too long to load. Please try again."
+        : "Could not load homepage and language settings.",
+    }, { status: 503 });
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

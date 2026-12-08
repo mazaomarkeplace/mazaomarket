@@ -3,13 +3,23 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
 export async function GET() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15_000);
   try {
     const { data, error } = await createSupabaseAdminClient().from("translation_pairs")
       .select("id, english_phrase, swahili_phrase")
-      .order("english_phrase", { ascending: true });
+      .order("english_phrase", { ascending: true })
+      .abortSignal(controller.signal);
     if (error) throw error;
     return NextResponse.json({ translations: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json({ error: "Could not load language translations." }, { status: 503 });
+  } catch (error) {
+    console.error("Could not load language translations.", error);
+    return NextResponse.json({
+      error: controller.signal.aborted
+        ? "Language translations are taking too long to load. Please try again."
+        : "Could not load language translations.",
+    }, { status: 503 });
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
