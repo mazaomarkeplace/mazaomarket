@@ -1289,7 +1289,6 @@ h1, h2, h3, p { margin-top: 0; }
 .user-account-search { min-height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 10px; border: 1px solid #d8ded5; background: #fff; color: #788176; }
 .user-account-panel-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .user-account-panel-tools .user-account-search { min-width: 0; flex: 1; }
-.user-account-panel-tools .button { min-height: 38px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .account-market-error { margin: 0 0 10px; color: #9c3b34; font-size: 11px; line-height: 1.5; }
 .account-market-loading { min-height: 80px; }
 .user-account-search:focus-within { border-color: #758b72; box-shadow: 0 0 0 2px rgb(88 128 94 / 12%); }

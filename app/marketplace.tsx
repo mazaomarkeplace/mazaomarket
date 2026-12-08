@@ -2830,12 +2830,16 @@ export default function Marketplace() {
     }, 300);
     return () => window.clearTimeout(timeout);
   }, [query]);
-  const refreshOwnedWantedProduce = useEffectEvent(async () => {
-    if (role !== "user" || dialog !== "my-wanted-produce") return;
-    const response = await fetchWithWebsiteSession("/api/website-submissions", { cache: "no-store" });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error ?? "Could not refresh your approved buying requests.");
-    setOwnedWantedProduce(result.marketBuyers ?? []);
+  const refreshOpenAccountMarket = useEffectEvent(async () => {
+    if (role !== "user" || !userId) return;
+    setAccountMarketLoaded((current) => current.accountId === userId
+      ? { ...current, selling: false, buying: false }
+      : { accountId: userId, selling: false, buying: false });
+    if (dialog === "my-market-produce") {
+      await openAccountMarket("my-market-produce", true);
+    } else if (dialog === "my-wanted-produce") {
+      await openAccountMarket("my-wanted-produce", true);
+    }
   });
   const refreshListingsFromRealtime = useEffectEvent(async () => {
     if (document.visibilityState !== "visible") return;
@@ -2845,8 +2849,10 @@ export default function Marketplace() {
       setProduceStatsRefreshVersion((version) => version + 1);
     }
     try {
-      await refreshRemoteListings(role === "user", true);
-      await refreshOwnedWantedProduce();
+      await Promise.all([
+        refreshRemoteListings(role === "user", true),
+        refreshOpenAccountMarket(),
+      ]);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not refresh marketplace data.");
     }
@@ -6627,7 +6633,6 @@ export default function Marketplace() {
       {dialog === "my-market-produce" && <><div className="dialog-kicker">SELLING</div><h2 id="dialog-title">My produce listings</h2><p className="dialog-copy">Your active, approved listings on the market. Manage price and stock, or remove an available listing.</p>
         <div className="user-account-panel-tools">
           <label className="user-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search your selling listings" placeholder="Search produce or location" value={userAccountListSearch} onChange={(event) => { setUserAccountListSearch(event.target.value); setUserAccountListPage(1); accountListScroll.current.market = 0; if (marketListRef.current) marketListRef.current.scrollTop = 0; }} /></label>
-          <button className="button button-outline" type="button" disabled={busyActions.has("load-my-market-produce")} onClick={() => void openAccountMarket("my-market-produce", true)}><RefreshCw size={14} />{busyActions.has("load-my-market-produce") ? "Refreshing…" : "Refresh"}</button>
         </div>
         {accountMarketError && <p className="account-market-error" role="alert">{accountMarketError}</p>}
         <div className="submission-list account-scroll-list user-account-records" ref={marketListRef} onScroll={(event) => { accountListScroll.current.market = event.currentTarget.scrollTop; }}>
@@ -6661,7 +6666,6 @@ export default function Marketplace() {
       {dialog === "my-wanted-produce" && <><div className="dialog-kicker">BUYING</div><h2 id="dialog-title">My buying requests</h2><p className="dialog-copy">Your approved requests on the market. Sellers with matching produce can send you offers.</p>
         <div className="user-account-panel-tools">
           <label className="user-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search your buying requests" placeholder="Search produce or location" value={userAccountListSearch} onChange={(event) => { setUserAccountListSearch(event.target.value); setUserAccountListPage(1); accountListScroll.current.wanted = 0; if (wantedListRef.current) wantedListRef.current.scrollTop = 0; }} /></label>
-          <button className="button button-outline" type="button" disabled={busyActions.has("load-my-wanted-produce")} onClick={() => void openAccountMarket("my-wanted-produce", true)}><RefreshCw size={14} />{busyActions.has("load-my-wanted-produce") ? "Refreshing…" : "Refresh"}</button>
         </div>
         {accountMarketError && <p className="account-market-error" role="alert">{accountMarketError}</p>}
         <div className="submission-list account-scroll-list user-account-records" ref={wantedListRef} onScroll={(event) => { accountListScroll.current.wanted = event.currentTarget.scrollTop; }}>
