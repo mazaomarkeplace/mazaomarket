@@ -289,6 +289,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .user-subscription-plan-heading strong { color: var(--forest); font-size: 13px; }
 .user-subscription-plan-heading > span { color: #486d50; font-size: 9px; font-weight: 700; }
 .user-subscription-prices { margin: 9px 0 12px; color: #697369; font-size: 10px; }
+.user-subscription-prices strong { color: #35553e; font-weight: 700; }
 .user-subscription-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .user-subscription-actions.is-single-option { grid-template-columns: 1fr; }
 .user-subscription-actions .button { min-height: 37px; padding: 0 8px; font-size: 10px; }

@@ -6479,9 +6479,9 @@ export default function Marketplace() {
                   : null;
               return <article className={`user-subscription-plan${isCurrentPlan ? " is-current" : ""}`} key={plan.id}>
                 <div className="user-subscription-plan-heading"><strong>{plan.months} month{plan.months === 1 ? "" : "s"}</strong>{planStatus && <span>{planStatus}</span>}</div>
-                <div className="user-subscription-prices"><span>{money(Number(plan.price_tzs).toFixed(0), "TZS")}</span>{showUsdOption && <span>${Number(plan.price_usd).toFixed(2)} USD</span>}</div>
+                <div className="user-subscription-prices"><span><strong>{money(Number(plan.price_tzs).toFixed(0), "TZS")}</strong></span>{showUsdOption && <span><strong>${Number(plan.price_usd).toFixed(2)} USD</strong></span>}</div>
                 <div className={`user-subscription-actions${showUsdOption ? "" : " is-single-option"}`}>
-                  <button className="button button-dark" type="button" disabled={planLocked || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "TZS" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : pendingUserSubscription ? "Awaiting confirmation" : "Choose TSh"}</button>
+                  <button className="button button-dark" type="button" disabled={planLocked || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "TZS" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : pendingUserSubscription ? "Awaiting confirmation" : "Choose plan"}</button>
                   {showUsdOption && <button className="button button-outline" type="button" disabled={planLocked || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "USD" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : pendingUserSubscription ? "Awaiting confirmation" : "Choose USD"}</button>}
                 </div>
                 {selectedSubscriptionRequest?.planId === plan.id && !planLocked &&
