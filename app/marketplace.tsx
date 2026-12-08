@@ -723,39 +723,23 @@ async function loadMarketplaceListings(
 
   const loadPublicBuyerRows = async (offset: number | null) => {
     if (offset === null) return { rows: [], hasMore: false, nextOffset: 0 };
-    const attempts = [
-      () => {
-        let query = supabase.from("marketplace_buy_requests").select("*")
-          .order("created_at", { ascending: false }).order("id", { ascending: false });
-        if (search) query = query.or(marketplaceSearchFilter(search, ["produce_name", "location"]));
-        return query.range(offset, offset + MARKETPLACE_PAGE_SIZE);
-      },
-      () => {
-        let query = supabase.from("buy_requests")
-          .select("id, produce_name, weight, unit, color, shape, quality, offer, currency, location, status, created_at, is_active")
-          .eq("status", "approved").eq("is_active", true)
-          .order("created_at", { ascending: false }).order("id", { ascending: false });
-        if (search) query = query.or(marketplaceSearchFilter(search, ["produce_name", "location"]));
-        return query.range(offset, offset + MARKETPLACE_PAGE_SIZE);
-      },
-    ];
-
-    for (const attempt of attempts) {
-      try {
-        const { data, error } = await attempt();
-        if (error) throw error;
-        const fetchedRows = data ?? [];
-        const rows = fetchedRows.slice(0, MARKETPLACE_PAGE_SIZE);
-        return {
-          rows,
-          hasMore: fetchedRows.length > MARKETPLACE_PAGE_SIZE,
-          nextOffset: offset + rows.length,
-        };
-      } catch {
-        // Continue to the next fallback strategy if a public buy-request view is unavailable.
-      }
+    try {
+      let query = supabase.from("marketplace_buy_requests").select("*")
+        .order("created_at", { ascending: false }).order("id", { ascending: false });
+      if (search) query = query.or(marketplaceSearchFilter(search, ["produce_name", "location"]));
+      const { data, error } = await query.range(offset, offset + MARKETPLACE_PAGE_SIZE);
+      if (error) throw error;
+      const fetchedRows = data ?? [];
+      const rows = fetchedRows.slice(0, MARKETPLACE_PAGE_SIZE);
+      return {
+        rows,
+        hasMore: fetchedRows.length > MARKETPLACE_PAGE_SIZE,
+        nextOffset: offset + rows.length,
+      };
+    } catch (error) {
+      console.error("Could not load public marketplace buyer requests.", error);
+      return { rows: [], hasMore: false, nextOffset: offset };
     }
-    return { rows: [], hasMore: false, nextOffset: offset };
   };
 
   const [sellerResult, buyerResult] = await Promise.all([
