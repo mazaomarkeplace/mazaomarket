@@ -1260,6 +1260,7 @@ export default function Marketplace() {
   const lastMarketplaceSearch = useRef("");
   const [notice, setNotice] = useState("");
   const [sellerStockUnit, setSellerStockUnit] = useState<WeightUnit>("kg");
+  const [sellerPriceUnit, setSellerPriceUnit] = useState<WeightUnit>("kg");
   const [sellerAccountProfile, setSellerAccountProfile] = useState<WebsiteSellerProfile | null>(null);
   const [sellerImageFileName, setSellerImageFileName] = useState("");
   const [sellerImagePreview, setSellerImagePreview] = useState<string | null>(null);
@@ -2624,7 +2625,10 @@ export default function Marketplace() {
     setSellerImagePreview(null);
     if (type === "sell") {
       const draftUnit = drafts.seller?.payload.unit;
-      setSellerStockUnit(isWeightUnit(draftUnit) ? draftUnit : "kg");
+      const stockUnit = isWeightUnit(draftUnit) ? draftUnit : "kg";
+      const draftPriceUnit = drafts.seller?.payload.price_unit;
+      setSellerStockUnit(stockUnit);
+      setSellerPriceUnit(isWeightUnit(draftPriceUnit) ? draftPriceUnit : stockUnit);
     }
     setSellerGalleryPaths(type === "sell" ? drafts.seller?.image_gallery_paths ?? [] : []);
     setSellerGalleryUrls(type === "sell" ? drafts.seller?.image_gallery_urls ?? [] : []);
@@ -2990,7 +2994,7 @@ export default function Marketplace() {
       const unsupportedDraftUnit = Object.prototype.hasOwnProperty.call(draft.payload, "unit") && !isWeightUnit(draft.payload.unit);
       if (unsupportedDraftUnit && (name === "unit" || name === "weight")) {
         const draftField = form.elements.namedItem(name);
-        if (draftField instanceof HTMLInputElement || draftField instanceof HTMLSelectElement) draftField.value = "";
+        if (draftField instanceof HTMLInputElement || draftField instanceof HTMLSelectElement) draftField.value = name === "unit" ? "kg" : "";
         continue;
       }
       const field = form.elements.namedItem(name);
@@ -4277,6 +4281,7 @@ export default function Marketplace() {
       if (kind === "seller") {
         const stockUnit = (currentItem as Seller).unit;
         setSellerStockUnit(isWeightUnit(stockUnit) ? stockUnit : "kg");
+        setSellerPriceUnit(isWeightUnit(stockUnit) ? stockUnit : "kg");
       }
       setSellerGalleryPaths(kind === "seller" ? (currentItem as Seller).image_gallery_paths ?? [] : []);
       setSellerGalleryUrls(kind === "seller" ? (currentItem as Seller).image_gallery ?? [] : []);
@@ -6289,7 +6294,7 @@ export default function Marketplace() {
           </div>
           <div className="field-row field-row-weight seller-stock-row">
             <Field label="Total available stock" name="weight" type="number" min="0.01" step="any" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller?.weight ?? "" : ""} required />
-            <SelectField label="Unit" name="unit" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller.unit : ""} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]}
+            <SelectField label="Unit" name="unit" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller.unit : sellerStockUnit} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]}
               onChange={(value, form) => {
                 if (!isWeightUnit(value) || value === sellerStockUnit) return;
                 const stockInput = form?.elements.namedItem("weight");
@@ -6317,6 +6322,7 @@ export default function Marketplace() {
                     priceInput.value = String(convertWeightUnitPrice(price, priceUnitInput.value, value));
                   }
                 }
+                setSellerPriceUnit(value);
                 setSellerStockUnit(value);
               }} />
           </div>
@@ -6327,8 +6333,9 @@ export default function Marketplace() {
           </div>
           {editingSeller && !isWeightUnit(editingSeller.unit) && <p className="form-footnote">This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
           <div className="field-row seller-pricing-row">
-            <Field label="Your price per unit" name="price" type="number" min="0.000001" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />
-            <SelectField key={`price-unit-${sellerStockUnit}`} label="Unit" name="price_unit" defaultValue={sellerStockUnit} options={sellerMeasureUnitOptions} />
+            <Field label={`Your price per ${sellerPriceUnit === "kg" ? "kg" : "ton"}`} name="price" type="number" min="0.000001" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />
+            <SelectField key={`price-unit-${sellerStockUnit}`} label="Unit" name="price_unit" defaultValue={sellerStockUnit} options={sellerMeasureUnitOptions}
+              onChange={(value) => { if (isWeightUnit(value)) setSellerPriceUnit(value); }} />
             <SelectField key={`seller-currency-${currencyOptions.map(([value]) => value).join("-")}-${editingSeller?.currency ?? "new"}`} label="Currency" name="currency" defaultValue={getCurrencyDefault(editingSeller?.currency)} options={currencyOptions} showPlaceholder={false} />
           </div>
           <div className="seller-photo-section">
@@ -6365,7 +6372,7 @@ export default function Marketplace() {
           <Field label="Product name" name="produce" placeholder="e.g. Beans" defaultValue={editingBuyer?.produce ?? ""} required />
           <div className="field-row field-row-weight">
             <Field label="Weight" name="weight" placeholder="e.g. 25–50" defaultValue={isWeightUnit(editingBuyer?.unit) ? editingBuyer?.weight ?? "" : ""} required />
-            <SelectField label="Unit" name="unit" defaultValue={isWeightUnit(editingBuyer?.unit) ? editingBuyer.unit : ""} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]} />
+            <SelectField label="Unit" name="unit" defaultValue={isWeightUnit(editingBuyer?.unit) ? editingBuyer.unit : "kg"} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]} />
           </div>
           {editingBuyer && !isWeightUnit(editingBuyer.unit) && <p className="form-footnote">This existing request uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
           <div className="field-row">
