@@ -75,8 +75,8 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
 }
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string } };
-type Seller = { id: number; user_id?: string; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; verified_seller?: boolean; accent: string; status: SubmissionStatus; review_message?: string | null };
-type Buyer = { id: number; user_id?: string; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: "Processed" | "Unprocessed"; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null };
+type Seller = { id: number; user_id?: string; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; verified_seller?: boolean; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type Buyer = { id: number; user_id?: string; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: "Processed" | "Unprocessed"; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type ProduceCount = { name: string; count: number };
 type ProduceDistribution = { total: number; produce: ProduceCount[] };
 type MarketplaceProduceStats = { buyerRequests: ProduceDistribution; sellerListings: ProduceDistribution };
@@ -792,6 +792,7 @@ async function loadMarketplaceListings(
       marketplace_state: row.marketplace_state,
       is_active: row.is_active,
       review_message: row.review_message, product_certificate_path: row.product_certificate_path ?? null,
+      pending_reason: typeof row.pending_reason === "string" ? row.pending_reason : undefined,
       product_certificate_url: row.signed_product_certificate_url ?? null,
       verified_seller: row.verified_seller === true,
       website_account_seller: Boolean(row.website_user_id),
@@ -802,6 +803,7 @@ async function loadMarketplaceListings(
     unit: row.unit as Unit, color: row.color, shape: row.shape as Buyer["shape"], quality: row.quality,
     offer: String(row.offer), currency: row.currency as Currency, buyer: row.buyer_name, location: row.location,
     email: row.email ?? "", phone: row.phone ?? "", status: row.status as SubmissionStatus, review_message: row.review_message,
+    pending_reason: typeof row.pending_reason === "string" ? row.pending_reason : undefined,
     offer_enabled: row.offer_enabled === true,
   } satisfies Buyer));
   return {
@@ -6570,7 +6572,7 @@ export default function Marketplace() {
         </div>
         <div className="submission-list account-scroll-list user-account-records" ref={submissionsListRef} onScroll={(event) => { accountListScroll.current.submissions = event.currentTarget.scrollTop; }}>
           {visibleAccountSubmissions.map(({ kind, item }) => <details className="user-account-record" key={`${kind}-${item.id}`}>
-            <summary><span><strong data-no-translate>{item.produce}</strong><small>{kind === "seller" ? "Seller listing" : "Buyer request"}</small></span><span className={`submission-status status-${item.status}`}>{item.status}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <summary><span><strong data-no-translate>{item.produce}</strong><small>{kind === "seller" ? "Seller listing" : "Buyer request"}</small>{item.status === "pending" && item.pending_reason && <small className="user-account-pending-reason">Pending reason: {item.pending_reason}</small>}</span><span className={`submission-status status-${item.status}`}>{item.status}</span><ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="user-account-record-details">
               {kind === "seller" ? <>
                 <p data-no-translate>{item.weight} {formatWeightUnit(item.unit)} · Market price: {money(item.price, item.currency)}</p>

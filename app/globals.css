@@ -1289,6 +1289,7 @@ h1, h2, h3, p { margin-top: 0; }
 .user-account-record > summary > span:first-child { display: grid; gap: 4px; min-width: 0; }
 .user-account-record > summary strong { overflow: hidden; color: #304b39; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .user-account-record > summary small { overflow: hidden; color: #788277; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.user-account-record > summary small.user-account-pending-reason { overflow: visible; color: #806131; line-height: 1.4; text-overflow: clip; white-space: normal; }
 .user-account-record > summary > svg { color: #738071; transition: transform 160ms ease; }
 .user-account-record[open] > summary > svg { transform: rotate(180deg); }
 .user-account-record-details { display: grid; gap: 8px; padding: 0 0 13px; }

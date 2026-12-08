@@ -39,6 +39,13 @@ function validEmail(value: string | null) {
   return Boolean(value && value.length <= 254 && /^\S+@\S+\.\S+$/.test(value));
 }
 
+function getPendingSubmissionRequirements(kind: "seller" | "buyer", hasApprovedSellerLicence: boolean, hasActiveSubscription: boolean) {
+  return [
+    ...(kind === "seller" && !hasApprovedSellerLicence ? ["approved seller licence"] : []),
+    ...(!hasActiveSubscription ? ["active account subscription"] : []),
+  ];
+}
+
 async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   const { data, error } = await admin.from(table).select("*")
     .eq("website_user_id", accountId)
@@ -174,7 +181,55 @@ export async function GET(request: Request) {
       readOwnedMarketRows(admin, "listings", accountId),
       readOwnedMarketRows(admin, "buy_requests", accountId),
     ]);
-    return NextResponse.json({ sellers, buyers, marketSellers, marketBuyers }, { headers: { "Cache-Control": "no-store" } });
+    const hasPendingSubmissions = sellers.some((item) => item.status === "pending") || buyers.some((item) => item.status === "pending");
+    let autoPublishSubmissions = false;
+    let hasApprovedSellerLicence = false;
+    let hasActiveSubscription = false;
+    if (hasPendingSubmissions) {
+      const { data: postingSettings, error: postingSettingsError } = await admin.from("marketplace_settings")
+        .select("auto_publish_submissions")
+        .eq("id", true)
+        .single();
+      if (postingSettingsError) throw postingSettingsError;
+      autoPublishSubmissions = postingSettings.auto_publish_submissions;
+      if (autoPublishSubmissions) {
+        const now = new Date().toISOString();
+        const [licenceResult, subscriptionResult] = await Promise.all([
+          admin.from("website_account_certificates")
+            .select("id", { count: "exact", head: true })
+            .eq("website_user_id", accountId)
+            .eq("status", "approved"),
+          admin.from("account_subscriptions")
+            .select("id")
+            .eq("website_user_id", accountId)
+            .eq("status", "active")
+            .lte("starts_at", now)
+            .gt("expires_at", now)
+            .limit(1)
+            .maybeSingle(),
+        ]);
+        if (licenceResult.error || subscriptionResult.error) throw licenceResult.error ?? subscriptionResult.error;
+        hasApprovedSellerLicence = Boolean(licenceResult.count);
+        hasActiveSubscription = Boolean(subscriptionResult.data);
+      }
+    }
+    const withPendingReason = (rows: typeof sellers, kind: "seller" | "buyer") => rows.map((item) => {
+      if (item.status !== "pending") return item;
+      if (!autoPublishSubmissions) return { ...item, pending_reason: "Your submission is waiting for admin review." };
+      const requirements = getPendingSubmissionRequirements(kind, hasApprovedSellerLicence, hasActiveSubscription);
+      return {
+        ...item,
+        pending_reason: requirements.length
+          ? `To publish automatically, you still need: ${requirements.join(", ")}.`
+          : "All account requirements are met. This submission will publish automatically.",
+      };
+    });
+    return NextResponse.json({
+      sellers: withPendingReason(sellers, "seller"),
+      buyers: withPendingReason(buyers, "buyer"),
+      marketSellers,
+      marketBuyers,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not load website account submissions.", error);
     return NextResponse.json({ error: "Could not load your submissions." }, { status: 503 });
@@ -274,10 +329,7 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: "Could not verify your account subscription." }, { status: 503 });
     hasActiveSubscription = Boolean(activeSubscription);
   }
-  const pendingRequirements = [
-    ...(kind === "seller" && !hasApprovedSellerLicence ? ["approved seller licence"] : []),
-    ...(!hasActiveSubscription ? ["active account subscription"] : []),
-  ];
+  const pendingRequirements = getPendingSubmissionRequirements(kind, hasApprovedSellerLicence, hasActiveSubscription);
   const id = Number(body.id);
   const editing = Number.isSafeInteger(id) && id > 0;
   const { data: draft, error: draftError } = await admin.from("website_account_drafts")
