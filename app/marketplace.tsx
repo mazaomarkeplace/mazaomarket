@@ -139,7 +139,7 @@ type SubscriptionPlan = { id: string; months: number; price_tzs: string; price_u
 type SubscriptionPaymentMethod = { method: string; accountNumber: string };
 type AccountSubscription = { id: string; website_user_id?: string; plan_id: string | null; months: number; currency: Currency; amount: string; status: "pending" | "active" | "expired" | "rejected"; requested_at: string; starts_at: string | null; expires_at: string | null; paid_at: string | null; payment_reference?: string | null; payment_receipt_url?: string | null; review_note?: string | null; account?: { display_name: string; username: string; email: string } | null };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
-type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "bank-information" | "private-offer" | "certificate-ready" | "support" | "signout" | null;
+type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "certificate-ready" | "support" | "signout" | null;
 
 function parseWebsiteSellerProfile(value: unknown): WebsiteSellerProfile | null {
   if (typeof value !== "object" || value === null) return null;
@@ -6040,15 +6040,6 @@ export default function Marketplace() {
             <span className="menu-kicker">YOUR ACCOUNT</span>
             {user ? <>
               {role === "user" ? <>
-                <button type="button" onClick={() => { setDialog("bank-information"); setMenuOpen(false); }}>
-                  My bank details <ArrowUpRight size={15} />
-                </button>
-                <button type="button" onClick={() => { setDialog("subscription"); setMenuOpen(false); void loadUserSubscriptions(); }}>
-                  Subscription <ArrowUpRight size={15} />
-                </button>
-                <button type="button" onClick={() => void openAccountLicences()}>
-                  My licence <ArrowUpRight size={15} />
-                </button>
                 <button type="button" disabled={busyActions.has("load-my-market-produce")} onClick={() => void openAccountMarket("my-market-produce")}>
                   {busyActions.has("load-my-market-produce") ? "Loading produce…" : <>Selling <span className="account-menu-count"><strong>{sellingCount}</strong><small>listed</small></span></>}
                 </button>
@@ -6067,6 +6058,9 @@ export default function Marketplace() {
                     <small><strong>{sellerOpenOrdersCount}</strong> selling active</small>
                     <small><strong>{cartListingAccountId === userId ? cartListingIds.size : 0}</strong> cart</small>
                   </span>
+                </button>
+                <button type="button" onClick={() => openDialog("my-profile")}>
+                  My Profile <ArrowUpRight size={15} />
                 </button>
                 <button type="button" onClick={() => { setDialog("support"); setMenuOpen(false); }}>
                   Help / Contact support{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
@@ -6247,6 +6241,16 @@ export default function Marketplace() {
           <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("website-nin-save")}>{busyActions.has("website-nin-save") ? "Saving…" : "Save NIN and continue"}</button>
         </form>
         <button className="switch-dialog" type="button" onClick={() => void signOut()}>Sign out instead</button>
+      </>}
+      {dialog === "my-profile" && role === "user" && <>
+        <div className="dialog-kicker">YOUR ACCOUNT</div>
+        <h2 id="dialog-title">My Profile</h2>
+        <p className="dialog-copy">Manage your bank details, subscription, and licence.</p>
+        <div className="form-stack">
+          <button className="button button-outline form-submit" type="button" onClick={() => setDialog("bank-information")}>My bank details <ArrowUpRight size={15} /></button>
+          <button className="button button-outline form-submit" type="button" onClick={() => { setDialog("subscription"); void loadUserSubscriptions(); }}>Subscription <ArrowUpRight size={15} /></button>
+          <button className="button button-outline form-submit" type="button" onClick={() => void openAccountLicences()}>My licence <ArrowUpRight size={15} /></button>
+        </div>
       </>}
       {dialog === "seller-market-edit" && editingMarketPost && <>
         <div className="dialog-kicker">EDIT LISTING</div>
