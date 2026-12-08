@@ -534,6 +534,7 @@ async function manageMarketplacePost(
   id: number,
   action: "delete" | "update_price",
   price: number | null,
+  currency: string | null,
   location: ListingLocation | null,
 ) {
   const admin = createSupabaseAdminClient();
@@ -556,6 +557,7 @@ async function manageMarketplacePost(
     p_post_id: id,
     p_action: action,
     p_price: price,
+    p_currency: currency,
     p_country: location?.country ?? null,
     p_region: location?.region ?? null,
     p_district: location?.district ?? null,
@@ -616,6 +618,7 @@ async function manageMarketplacePost(
   const hasUpdatedPrice = kind === "seller"
     ? isNumericValue(result.seller_price) && isNumericValue(result.platform_fee_rate)
       && isNumericValue(result.platform_fee_amount) && isNumericValue(result.price)
+      && (result.currency === "TZS" || result.currency === "USD")
       && typeof result.country === "string" && typeof result.region === "string"
       && typeof result.district === "string" && typeof result.street === "string"
     : isNumericValue(result.offer);
@@ -651,8 +654,26 @@ export async function PATCH(request: Request) {
   }
   const price = positiveNumber(parsed.values, "price");
   if (price === null) return NextResponse.json({ error: "Enter a price greater than zero." }, { status: 400 });
+  let currency: string | null = null;
   let location: ListingLocation | null = null;
   if (parsed.kind === "seller") {
+    if (Object.prototype.hasOwnProperty.call(parsed.values, "currency")) {
+      const requestedCurrency = text(parsed.values, "currency", 3);
+      if (requestedCurrency !== "TZS" && requestedCurrency !== "USD") {
+        return NextResponse.json({ error: "Select a valid currency for the listing price." }, { status: 400 });
+      }
+      if (requestedCurrency === "USD") {
+        const { data: currencySettings, error } = await createSupabaseAdminClient().from("marketplace_settings")
+          .select("usd_enabled")
+          .eq("id", true)
+          .single();
+        if (error) return NextResponse.json({ error: "Could not verify marketplace currency settings." }, { status: 503 });
+        if (!currencySettings.usd_enabled) {
+          return NextResponse.json({ error: "USD is disabled. Select TSh to update this listing." }, { status: 400 });
+        }
+      }
+      currency = requestedCurrency;
+    }
     const country = text(parsed.values, "country", 100);
     const region = text(parsed.values, "region", 100);
     const district = text(parsed.values, "district", 100);
@@ -662,11 +683,11 @@ export async function PATCH(request: Request) {
     }
     location = { country, region, district, street };
   }
-  return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "update_price", price, location);
+  return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "update_price", price, currency, location);
 }
 
 export async function DELETE(request: Request) {
   const parsed = await readManagementRequest(request);
   if ("response" in parsed) return parsed.response;
-  return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "delete", null, null);
+  return manageMarketplacePost(parsed.accountId, parsed.kind, parsed.id, "delete", null, null, null);
 }

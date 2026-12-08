@@ -1203,6 +1203,7 @@ export default function Marketplace() {
   const [busyActions, setBusyActions] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<Dialog>(null);
   const [editingMarketPost, setEditingMarketPost] = useState<AccountMarketListing | null>(null);
+  const [editingMarketPriceUnit, setEditingMarketPriceUnit] = useState<WeightUnit>("kg");
   const returnToOrdersAfterSignIn = useRef(false);
   const returnToCertificateAfterSignIn = useRef<number | null>(null);
   const [certificateReadyListingId, setCertificateReadyListingId] = useState<number | null>(null);
@@ -4076,6 +4077,7 @@ export default function Marketplace() {
         setNotice("The selected post type is invalid.");
         return;
       }
+      setEditingMarketPriceUnit(isWeightUnit(item.unit) ? item.unit : "kg");
       setEditingMarketPost(item);
       setDialog("seller-market-edit");
       return;
@@ -4137,11 +4139,26 @@ export default function Marketplace() {
     }
     const form = new FormData(event.currentTarget);
     const price = Number(form.get("price"));
+    const priceUnit = form.get("price_unit");
+    const currency = form.get("currency");
     const country = String(form.get("country") ?? "").trim();
     const region = String(form.get("region") ?? "").trim();
     const district = String(form.get("district") ?? "").trim();
     const street = String(form.get("street") ?? "").trim();
-    if (!Number.isFinite(price) || price <= 0 || !country || country.length > 100 ||
+    if (!isWeightUnit(priceUnit)) {
+      setNotice("Select a valid unit for the price.");
+      return;
+    }
+    if (currency !== "TZS" && currency !== "USD") {
+      setNotice("Select a valid currency for the price.");
+      return;
+    }
+    if (currency === "USD" && (!currencySettingsLoaded || !usdEnabled)) {
+      setNotice("USD is disabled. Select TSh to update this listing.");
+      return;
+    }
+    const normalizedPrice = convertWeightUnitPrice(price, priceUnit, listing.unit);
+    if (!Number.isFinite(normalizedPrice) || normalizedPrice <= 0 || !country || country.length > 100 ||
       !region || region.length > 100 || !district || district.length > 100 ||
       !street || street.length > 300) {
       setNotice("Enter a valid price and complete country, region, district, and street details.");
@@ -4153,7 +4170,7 @@ export default function Marketplace() {
         const response = await fetchWithWebsiteSession("/api/website-submissions", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "seller", id: listing.id, price, country, region, district, street }),
+          body: JSON.stringify({ kind: "seller", id: listing.id, price: normalizedPrice, currency, country, region, district, street }),
         });
         const result = await response.json();
         if (!response.ok) {
@@ -4170,10 +4187,12 @@ export default function Marketplace() {
         const updatedRegion = updated.region;
         const updatedDistrict = updated.district;
         const updatedStreet = updated.street;
+        const updatedCurrency = updated.currency;
         if (![updated.seller_price, updated.platform_fee_rate, updated.platform_fee_amount, updated.price]
           .every((value) => typeof value === "number" || typeof value === "string") ||
           typeof updatedCountry !== "string" || typeof updatedRegion !== "string" ||
-          typeof updatedDistrict !== "string" || typeof updatedStreet !== "string") {
+          typeof updatedDistrict !== "string" || typeof updatedStreet !== "string" ||
+          (updatedCurrency !== "TZS" && updatedCurrency !== "USD")) {
           setNotice("The listing was updated, but the updated details could not be displayed.");
           return;
         }
@@ -4183,6 +4202,7 @@ export default function Marketplace() {
           platform_fee_rate: Number(updated.platform_fee_rate),
           platform_fee_amount: String(updated.platform_fee_amount),
           price: String(updated.price),
+          currency: updatedCurrency,
           country: updatedCountry,
           region: updatedRegion,
           district: updatedDistrict,
@@ -6193,8 +6213,24 @@ export default function Marketplace() {
         <div className="dialog-kicker">EDIT LISTING</div>
         <h2 id="dialog-title">Update price and location.</h2>
         <p className="dialog-copy">These location changes apply to this listing and future activity. Listings in a buyer’s cart or linked to an order remain locked.</p>
-        <form className="form-stack form-scroll" onSubmit={saveMarketListingPriceAndLocation}>
-          <Field label={`Your price per ${formatWeightUnit(editingMarketPost.unit)} (${editingMarketPost.currency})`} name="price" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.seller_price ?? editingMarketPost.price} required />
+        <form className="form-stack form-scroll" key={editingMarketPost.id} onSubmit={saveMarketListingPriceAndLocation}>
+          <div className="field-row seller-pricing-row">
+            <Field label={`Your price per ${editingMarketPriceUnit === "kg" ? "kg" : "ton"}`} name="price" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.seller_price ?? editingMarketPost.price} required />
+            <SelectField label="Unit" name="price_unit" defaultValue={editingMarketPriceUnit}
+              options={editingMarketPost.unit === "kg" ? [["kg", "kg"]] : [["kg", "kg"], ["tons", "t"]]}
+              onChange={(value, form) => {
+                if (!isWeightUnit(value)) return;
+                const priceInput = form?.elements.namedItem("price");
+                if (priceInput instanceof HTMLInputElement && priceInput.value.trim()) {
+                  const price = Number(priceInput.value);
+                  if (Number.isFinite(price) && price > 0) {
+                    priceInput.value = String(convertWeightUnitPrice(price, editingMarketPriceUnit, value));
+                  }
+                }
+                setEditingMarketPriceUnit(value);
+              }} />
+            <SelectField key={`market-edit-currency-${currencyOptions.map(([value]) => value).join("-")}-${editingMarketPost.currency}`} label="Currency" name="currency" defaultValue={getCurrencyDefault(editingMarketPost.currency)} options={currencyOptions} showPlaceholder={false} />
+          </div>
           <div className="field-row">
             <Field label="Country" name="country" defaultValue={editingMarketPost.country ?? ""} maxLength={100} required />
             <Field label="Region" name="region" defaultValue={editingMarketPost.region ?? ""} maxLength={100} required />

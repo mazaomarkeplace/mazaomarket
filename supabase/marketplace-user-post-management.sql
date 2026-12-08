@@ -30,6 +30,7 @@ before insert or update of listing_id on public.marketplace_cart_items
 for each row execute function private.lock_marketplace_cart_listing();
 
 drop function if exists public.manage_marketplace_user_post(uuid, text, bigint, text, numeric);
+drop function if exists public.manage_marketplace_user_post(uuid, text, bigint, text, numeric, text, text, text, text);
 
 create or replace function public.manage_marketplace_user_post(
   p_website_user_id uuid,
@@ -40,7 +41,8 @@ create or replace function public.manage_marketplace_user_post(
   p_country text default null,
   p_region text default null,
   p_district text default null,
-  p_street text default null
+  p_street text default null,
+  p_currency text default null
 )
 returns jsonb
 language plpgsql
@@ -52,6 +54,7 @@ declare
   request_row public.buy_requests%rowtype;
   fee_amount numeric;
   rounded_price numeric;
+  target_currency text;
 begin
   if p_website_user_id is null or p_kind is null or p_kind not in ('seller', 'buyer')
     or p_action is null or p_action not in ('delete', 'update_price')
@@ -60,6 +63,10 @@ begin
   end if;
   if p_action = 'update_price' and (p_price is null or p_price <= 0) then
     raise exception 'Enter a price greater than zero.' using errcode = '22023';
+  end if;
+  if p_action = 'update_price' and p_kind = 'seller'
+    and p_currency is not null and p_currency not in ('TZS', 'USD') then
+    raise exception 'Select a valid currency for the listing price.' using errcode = '22023';
   end if;
   if p_action = 'update_price' and p_kind = 'seller'
     and (p_country is null or length(trim(p_country)) not between 1 and 100
@@ -113,12 +120,13 @@ begin
       );
     end if;
 
-    rounded_price := round(p_price, case when listing_row.currency = 'TZS' then 0 else 2 end);
+    target_currency := coalesce(p_currency, listing_row.currency);
+    rounded_price := round(p_price, case when target_currency = 'TZS' then 0 else 2 end);
     if rounded_price <= 0 or rounded_price > 999999999999.99 then
       raise exception 'Enter a price within the supported range.'
         using errcode = '22023';
     end if;
-    fee_amount := round(rounded_price * listing_row.platform_fee_rate, case when listing_row.currency = 'TZS' then 0 else 2 end);
+    fee_amount := round(rounded_price * listing_row.platform_fee_rate, case when target_currency = 'TZS' then 0 else 2 end);
     if rounded_price + fee_amount > 999999999999.99 then
       raise exception 'Enter a price within the supported range.'
         using errcode = '22023';
@@ -127,6 +135,7 @@ begin
     set seller_price = rounded_price,
         platform_fee_amount = fee_amount,
         price = rounded_price + fee_amount,
+        currency = target_currency,
         country = trim(p_country),
         region = trim(p_region),
         district = trim(p_district),
@@ -139,6 +148,7 @@ begin
       'platform_fee_rate', listing_row.platform_fee_rate,
       'platform_fee_amount', fee_amount,
       'price', rounded_price + fee_amount,
+      'currency', target_currency,
       'country', trim(p_country),
       'region', trim(p_region),
       'district', trim(p_district),
@@ -188,5 +198,5 @@ begin
 end;
 $manage_marketplace_user_post$;
 
-revoke all on function public.manage_marketplace_user_post(uuid, text, bigint, text, numeric, text, text, text, text) from public, anon, authenticated;
-grant execute on function public.manage_marketplace_user_post(uuid, text, bigint, text, numeric, text, text, text, text) to service_role;
+revoke all on function public.manage_marketplace_user_post(uuid, text, bigint, text, numeric, text, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.manage_marketplace_user_post(uuid, text, bigint, text, numeric, text, text, text, text, text) to service_role;
