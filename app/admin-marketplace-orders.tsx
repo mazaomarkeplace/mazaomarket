@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import { formatWeightUnit } from "@/lib/weight-units";
 import type { StaffPermission } from "@/lib/staff-permissions";
+import PayoutMethodDetails from "./payout-method-details";
 import StaffTaskClaim from "./staff-task-claim";
 import type { StaffTaskType } from "@/lib/staff-task-claims";
 
@@ -35,6 +36,12 @@ type Item = {
   payout_bank_account_number: string | null;
   payout_bank_account_holder_name: string | null;
   payout_bank_snapshot_at: string | null;
+  payout_method_type?: "bank" | "mobile_money" | "lipa_number" | null;
+  payout_provider?: string | null;
+  payout_account_name?: string | null;
+  payout_account_number?: string | null;
+  payout_reference_number?: string | null;
+  payout_method_snapshot_at?: string | null;
 };
 type Order = {
   id: string;
@@ -377,7 +384,8 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
             const payoutKey = item.shipping_carrier?.trim() && item.tracking_number?.trim()
               ? JSON.stringify([
                 order.id, item.seller_id, item.shipping_carrier, item.tracking_number,
-                item.payout_bank_name, item.payout_bank_account_number, item.payout_bank_account_holder_name,
+                item.payout_method_type, item.payout_provider, item.payout_account_name,
+                item.payout_account_number, item.payout_reference_number,
               ])
               : JSON.stringify([order.id, item.seller_id, item.id]);
             const group = payoutGroups.get(payoutKey) ?? [];
@@ -395,15 +403,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                   : " · No shared shipment tracking"}</span>
                 <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}: {money(item.seller_amount, item.currency)}</li>)}</ul>
                 <strong>Total seller payout: {money(sellerAmount, firstItem.currency)}</strong>
-                <div className="admin-payout-bank-details">
-                  <strong>Bank details for this payout</strong>
-                  {firstItem.payout_bank_name && firstItem.payout_bank_account_number && firstItem.payout_bank_account_holder_name ? <>
-                    <span>Bank Name: {firstItem.payout_bank_name}</span>
-                    <span>Account Number: {firstItem.payout_bank_account_number}</span>
-                    <span>Account Holder Name: {firstItem.payout_bank_account_holder_name}</span>
-                    {firstItem.payout_bank_snapshot_at && <small>Details captured {new Date(firstItem.payout_bank_snapshot_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</small>}
-                  </> : <span className="commerce-warning">No bank detail snapshot is available. Verify the seller’s bank details before transferring.</span>}
-                </div>
+                <PayoutMethodDetails className="admin-payout-bank-details" item={firstItem} heading="Payout method for this payout" missingMessage="No payout method snapshot is available. Verify the seller’s payout details before transferring." />
                 {claimTask("marketplace_payout", firstItem.id, (canAct) => <form className="admin-reference-form" onSubmit={(event) => {
                   event.preventDefault();
                   void recordPayout(firstItem.id, payoutKey);
@@ -438,15 +438,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                 {firstItem.shipping_carrier && firstItem.tracking_number && <span>Shipment: {firstItem.shipping_carrier} · Tracking {firstItem.tracking_number}</span>}
                 <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}: {money(item.seller_amount, item.currency)}</li>)}</ul>
                 <strong>Total seller payout: {money(sellerAmount, firstItem.currency)}</strong>
-                <div className="admin-payout-bank-details">
-                  <strong>Bank account used for this payout</strong>
-                  {firstItem.payout_bank_name && firstItem.payout_bank_account_number && firstItem.payout_bank_account_holder_name ? <>
-                    <span>Bank Name: {firstItem.payout_bank_name}</span>
-                    <span>Account Number: {firstItem.payout_bank_account_number}</span>
-                    <span>Account Holder Name: {firstItem.payout_bank_account_holder_name}</span>
-                    {firstItem.payout_bank_snapshot_at && <small>Details captured {new Date(firstItem.payout_bank_snapshot_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</small>}
-                  </> : <span className="commerce-warning">No bank account details were recorded for this payout.</span>}
-                </div>
+                <PayoutMethodDetails className="admin-payout-bank-details" item={firstItem} heading="Payout method used for this payout" missingMessage="No payout method details were recorded for this payout." />
                 {firstItem.payout_reference && <span>Transaction reference: {firstItem.payout_reference}</span>}
                 {firstItem.payout_receipt_url && <a className="certificate-file-link" href={firstItem.payout_receipt_url} target="_blank" rel="noreferrer">Open seller payout receipt</a>}
               </div>;
@@ -461,15 +453,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
             {item.shipping_carrier && <small>Tracking: {item.shipping_carrier} · {item.tracking_number}</small>}
             {(canResolveDisputes || !isStaff) && item.dispute_reason && <p className="commerce-warning">Buyer dispute: {item.dispute_reason}</p>}
             {canProcessOrders && item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
-            {canProcessOrders && item.status === "payout_paid" && !item.payout_group_key && <div className="admin-payout-bank-details">
-              <strong>Bank account paid to</strong>
-              {item.payout_bank_name && item.payout_bank_account_number && item.payout_bank_account_holder_name ? <>
-                <span>Bank Name: {item.payout_bank_name}</span>
-                <span>Account Number: {item.payout_bank_account_number}</span>
-                <span>Account Holder Name: {item.payout_bank_account_holder_name}</span>
-                {item.payout_bank_snapshot_at && <small>Details captured {new Date(item.payout_bank_snapshot_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</small>}
-              </> : <span className="commerce-warning">No bank account details were recorded for this payout.</span>}
-            </div>}
+            {canProcessOrders && item.status === "payout_paid" && !item.payout_group_key && <PayoutMethodDetails className="admin-payout-bank-details" item={item} heading="Payout method used" missingMessage="No payout method details were recorded for this payout." />}
             {canProcessOrders && item.payout_receipt_url && !item.payout_group_key && <small><a className="certificate-file-link" href={item.payout_receipt_url} target="_blank" rel="noreferrer">Open seller payout receipt</a></small>}
             {canRecordRefunds && item.refund_reference && <small>Buyer refund reference: {item.refund_reference}</small>}
           </div>

@@ -28,6 +28,13 @@ type WebsiteAccountRow = {
   bank_account_holder_name: string | null;
   bank_info_added_at: string | null;
   bank_info_edit_unlocked: boolean;
+  primary_payout_method?: {
+    method_type: "bank" | "mobile_money" | "lipa_number";
+    provider: string;
+    account_name: string;
+    account_number: string;
+    reference_number: string | null;
+  } | null;
   nin?: string | null;
 };
 type WebsiteAccountNinDatabase = {
@@ -96,16 +103,33 @@ export async function GET(request: Request) {
       .lte("expires_at", now);
     if (expiryError) throw expiryError;
 
-    const { data: activeSubscriptions, error: subscriptionsError } = accountIds.length
-      ? await service.from("account_subscriptions")
-        .select("website_user_id, months, starts_at, expires_at")
-        .in("website_user_id", accountIds)
-        .eq("status", "active")
-        .lte("starts_at", now)
-        .gt("expires_at", now)
-        .order("expires_at", { ascending: false })
-      : { data: [], error: null };
+    const [
+      { data: activeSubscriptions, error: subscriptionsError },
+      { data: primaryPayoutMethods, error: payoutMethodsError },
+    ] = await Promise.all([
+      accountIds.length
+        ? service.from("account_subscriptions")
+          .select("website_user_id, months, starts_at, expires_at")
+          .in("website_user_id", accountIds)
+          .eq("status", "active")
+          .lte("starts_at", now)
+          .gt("expires_at", now)
+          .order("expires_at", { ascending: false })
+        : { data: [], error: null },
+      accountIds.length
+        ? service.from("website_account_payout_methods")
+          .select("website_user_id, method_type, provider, account_name, account_number, reference_number")
+          .in("website_user_id", accountIds)
+          .eq("is_primary", true)
+        : { data: [], error: null },
+    ]);
     if (subscriptionsError) throw subscriptionsError;
+    if (payoutMethodsError) {
+      if (["42P01", "PGRST205"].includes(payoutMethodsError.code ?? "")) {
+        return NextResponse.json({ error: "Payout methods are not configured. Apply supabase/payout-methods.sql in Supabase, then retry." }, { status: 503 });
+      }
+      throw payoutMethodsError;
+    }
 
     const listingCounts = countSubmissions(listingsResult.data ?? []);
     const buyingCounts = countSubmissions(requestsResult.data ?? []);
@@ -115,11 +139,13 @@ export async function GET(request: Request) {
         subscriptionsByAccount.set(subscription.website_user_id, subscription);
       }
     }
+    const primaryPayoutMethodsByAccount = new Map((primaryPayoutMethods ?? []).map((method) => [method.website_user_id, method]));
     const resultAccounts = accounts.map((account) => {
       const { email, phone, nin, ...safeAccount } = account;
       return {
         ...safeAccount,
         ...(staff ? {} : { email, phone, nin }),
+        primary_payout_method: primaryPayoutMethodsByAccount.get(account.id) ?? null,
         listings: listingCounts.get(account.id) ?? { total: 0, pending: 0, approved: 0, rejected: 0 },
         buying_requests: buyingCounts.get(account.id) ?? { total: 0, pending: 0, approved: 0, rejected: 0 },
         subscription: subscriptionsByAccount.get(account.id) ?? null,

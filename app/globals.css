@@ -669,6 +669,9 @@ button.admin-account-status.is-license-unavailable { border: 0; font: inherit; c
 .user-avatar { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 50%; background: #e4edda; color: var(--forest); font-size: 10px; font-weight: 700; }
 .user-chip-identity { display: grid; gap: 2px; }
 .user-chip-identity small { color: #718071; font-size: 9px; }
+.subscription-reminder-trigger { position: relative; border-color: #e4c87a; background: #fff8e8; color: #8a6418; }
+.subscription-reminder-trigger:hover { border-color: #d6b66f; background: #fff0c2; }
+.subscription-reminder-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border: 1px solid #fcfcf9; border-radius: 50%; background: #d45443; }
 .market-content { width: 100%; flex: 1; display: flex; flex-direction: column; padding: 0 clamp(18px, 3vw, 48px); }
 .market-announcement { flex: 0 0 auto; margin-top: 12px; border: 1px solid #d9a1a1; border-radius: 5px; background: #fff6f4; padding: 9px 12px; color: #b42318; font-size: 12px; font-weight: 800; line-height: 1.4; text-align: center; animation: mazao-homepage-notice 1.2s ease-in-out infinite alternate; }
 @keyframes mazao-homepage-notice { from { color: #b42318; border-color: #d9a1a1; background: #fff6f4; } to { color: #ef2b1f; border-color: #ef8b82; background: #fffafa; } }
@@ -1002,6 +1005,15 @@ h1, h2, h3, p { margin-top: 0; }
 .bank-information-added-date { padding: 0; background: transparent; }
 .bank-information-error { color: #8e3d32; font-size: 11px; }
 .bank-information-form .text-input:disabled { background: #f5f6f3; color: #687368; }
+.payout-methods-list { display: grid; gap: 12px; }
+.payout-method-card { display: grid; min-width: 0; gap: 10px; margin: 0; padding: 12px; border: 1px solid #dfe5dc; background: #fbfcf9; }
+.payout-method-card legend { padding: 0 5px; color: #304b39; font-size: 11px; font-weight: 700; }
+.payout-method-card .field-label { margin: 0; font-size: 10px; }
+.payout-method-card .text-input { min-height: 36px; font-size: 12px; }
+.payout-method-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.payout-method-primary { display: flex; align-items: center; gap: 7px; color: #455545; font-size: 10px; font-weight: 700; }
+.payout-method-primary input { accent-color: var(--forest); }
+.payout-method-add { justify-self: start; }
 @media (max-width: 560px) {
   .dialog-panel:has(.commerce-panel) { width: 100%; padding: 27px 42px 28px 17px; scrollbar-width: none; }
   .dialog-panel:has(.commerce-panel)::-webkit-scrollbar { display: none; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, Eye, EyeOff, ImagePlus, Menu, Plus, RefreshCw, Search, ShieldCheck, Wheat, X } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, Eye, EyeOff, ImagePlus, Menu, Plus, RefreshCw, Search, ShieldCheck, Wheat, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -123,7 +123,7 @@ type WebsiteSellerProfile = {
   delivery_district: string | null;
   delivery_address: string | null;
 };
-type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
+type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
 type WebsiteDraft = { kind: "seller" | "buyer"; payload: Record<string, string | number>; image_path: string | null; image_url?: string; image_gallery_paths?: string[]; image_gallery_urls?: string[]; updated_at: string };
 type SalesLedgerTotals = Record<Currency, { transactions: number; grossSales: number; sellerAmount: number; marketplaceFee: number; subscriptionRevenue: number }>;
@@ -1193,6 +1193,7 @@ export default function Marketplace() {
   const [subscriptionRejectionNotes, setSubscriptionRejectionNotes] = useState<Record<string, string>>({});
   const [userSubscriptionLoaded, setUserSubscriptionLoaded] = useState(false);
   const [userSubscriptionError, setUserSubscriptionError] = useState("");
+  const [userSubscriptionAccountId, setUserSubscriptionAccountId] = useState("");
   const [language, setLanguage] = useState<Language>("en");
   const [certificates, setCertificates] = useState<Partial<Record<CertificateKind, CertificateSubmission>>>({});
   const [certificateFiles, setCertificateFiles] = useState<Partial<Record<CertificateKind, File>>>({});
@@ -1249,6 +1250,11 @@ export default function Marketplace() {
     setCartListingAccountId(userId);
   }, [userId]);
   const [role, setRole] = useState<"user" | "admin" | "staff" | null>(null);
+  const needsSubscriptionReminder = Boolean(
+    user && role === "user" && userSubscriptionLoaded &&
+    userSubscriptionAccountId === userId && !userSubscriptionError &&
+    !activeSubscription && !scheduledSubscription && !pendingUserSubscription,
+  );
   const [staffPermissions, setStaffPermissions] = useState<StaffPermission[]>([]);
   const [staffRoles, setStaffRoles] = useState<StaffRoleDetails[]>([]);
   const [staffAccessStatus, setStaffAccessStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
@@ -3681,7 +3687,7 @@ export default function Marketplace() {
     setSubscriptionPlans(subscriptions.plans);
     setPendingSubscriptions(subscriptions.pendingSubscriptions);
   };
-  const loadUserSubscriptions = async (backgroundRefresh = false) => {
+  const loadUserSubscriptions = useCallback(async (backgroundRefresh = false) => {
     if (!backgroundRefresh) {
       setUserSubscriptionLoaded(false);
       setUserSubscriptionError("");
@@ -3702,6 +3708,7 @@ export default function Marketplace() {
       setScheduledSubscription(result.scheduledSubscription as AccountSubscription | null);
       setPendingUserSubscription(result.pendingSubscription as AccountSubscription | null);
       setPreviousSubscription(result.previousSubscription as AccountSubscription | null);
+      setUserSubscriptionAccountId(userId);
       if (result.activeSubscription || result.scheduledSubscription || result.pendingSubscription) {
         setSelectedSubscriptionRequest(null);
         setSubscriptionReceiptName("");
@@ -3712,7 +3719,12 @@ export default function Marketplace() {
       setUserSubscriptionError(error instanceof Error ? error.message : "Could not load subscription options.");
       setUserSubscriptionLoaded(true);
     }
-  };
+  }, [userId]);
+  useEffect(() => {
+    if (!isSupabaseConfigured || role !== "user" || !userId || dialog === "subscription") return;
+    const timer = window.setTimeout(() => void loadUserSubscriptions(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [role, userId, dialog, loadUserSubscriptions]);
   useEffect(() => {
     if (!isSupabaseConfigured || role !== "user" || dialog !== "subscription") return;
     let active = true;
@@ -3731,7 +3743,7 @@ export default function Marketplace() {
       window.clearInterval(interval);
       removeResumeListener();
     };
-  }, [role, dialog]);
+  }, [role, dialog, loadUserSubscriptions]);
   useEffect(() => {
     if (!isSupabaseConfigured || role !== "admin" || activeAdminPanel !== "accounts") return;
     let active = true;
@@ -3977,7 +3989,7 @@ export default function Marketplace() {
     }
   };
   const updateWebsiteAccountBankEditPermission = async (account: WebsiteAccount, unlocked: boolean) => {
-    if (unlocked && !window.confirm(`Allow ${account.username} to make one bank information update? Access will lock again automatically after the user saves.`)) return;
+    if (unlocked && !window.confirm(`Allow ${account.username} to make one payout information update? Access will lock again automatically after the user saves.`)) return;
     setBusyAccountId(account.id);
     try {
       const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
@@ -3993,13 +4005,13 @@ export default function Marketplace() {
         setNotice(result.error ?? "This account was already claimed by another staff member. The account list has been refreshed.");
         return;
       }
-      if (!response.ok) throw new Error(result.error ?? "Could not update bank information access.");
+      if (!response.ok) throw new Error(result.error ?? "Could not update payout information access.");
       await refreshAdminAccounts();
       setNotice(unlocked
-        ? `One bank information update enabled for ${account.username}.`
-        : `Bank information editing disabled for ${account.username}.`);
+        ? `One payout information update enabled for ${account.username}.`
+        : `Payout information editing disabled for ${account.username}.`);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not update bank information access.");
+      setNotice(error instanceof Error ? error.message : "Could not update payout information access.");
     } finally {
       setBusyAccountId(null);
     }
@@ -5902,16 +5914,23 @@ export default function Marketplace() {
                 <span>Selling: <strong>{account.listings.total}</strong> ({account.listings.pending} pending · {account.listings.approved} approved · {account.listings.rejected} rejected)</span>
                 <span>Buying: <strong>{account.buying_requests.total}</strong> ({account.buying_requests.pending} pending · {account.buying_requests.approved} approved · {account.buying_requests.rejected} rejected)</span>
                 <div className="admin-account-bank-details">
-                  <strong>Bank information</strong>
-                  {account.bank_info_added_at ? <>
+                  <strong>Payout information</strong>
+                  {account.primary_payout_method ? <>
+                    <span>Primary method: {account.primary_payout_method.method_type === "bank" ? "Bank Account" : account.primary_payout_method.method_type === "mobile_money" ? "Mobile Money" : "Lipa Number"}</span>
+                    <span>Provider: {account.primary_payout_method.provider}</span>
+                    <span>Account Name: {account.primary_payout_method.account_name}</span>
+                    <span>Account / Phone Number: {account.primary_payout_method.account_number}</span>
+                    {account.primary_payout_method.reference_number && <span>Payment Reference Number: {account.primary_payout_method.reference_number}</span>}
+                    {account.bank_info_added_at && <span>Date Added: {new Date(account.bank_info_added_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</span>}
+                  </> : account.bank_info_added_at ? <>
                     <span>Bank Name: {account.bank_name}</span>
                     <span>Account Number: {account.bank_account_number}</span>
                     <span>Account Holder Name: {account.bank_account_holder_name}</span>
                     <span>Date Added: {new Date(account.bank_info_added_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</span>
-                  </> : <span>No bank information saved.</span>}
+                  </> : <span>No payout method saved.</span>}
                   <div className="admin-account-control-row">
-                    <div><strong>One-time bank edit</strong><span>{account.bank_info_edit_unlocked ? "Enabled; automatically locks after the user saves." : "Disabled; the six-month lock applies."}</span></div>
-                    <button className={`admin-currency-switch${account.bank_info_edit_unlocked ? " is-on" : ""}`} type="button" role="switch" aria-checked={account.bank_info_edit_unlocked} aria-label={`Allow one bank information update for ${account.username}`} disabled={!canAct || busy || busyActions.has(`account-${account.id}-bank-edit`)} onClick={() => void withProgress(`account-${account.id}-bank-edit`, () => updateWebsiteAccountBankEditPermission(account, !account.bank_info_edit_unlocked))}><span /></button>
+                    <div><strong>One-time payout edit</strong><span>{account.bank_info_edit_unlocked ? "Enabled; automatically locks after the user saves." : "Disabled; the six-month lock applies."}</span></div>
+                    <button className={`admin-currency-switch${account.bank_info_edit_unlocked ? " is-on" : ""}`} type="button" role="switch" aria-checked={account.bank_info_edit_unlocked} aria-label={`Allow one payout information update for ${account.username}`} disabled={!canAct || busy || busyActions.has(`account-${account.id}-bank-edit`)} onClick={() => void withProgress(`account-${account.id}-bank-edit`, () => updateWebsiteAccountBankEditPermission(account, !account.bank_info_edit_unlocked))}><span /></button>
                   </div>
                 </div>
                 {account.subscription && <span className="admin-account-subscription-details">
@@ -6022,7 +6041,7 @@ export default function Marketplace() {
             {user ? <>
               {role === "user" ? <>
                 <button type="button" onClick={() => { setDialog("bank-information"); setMenuOpen(false); }}>
-                  Bank Information <ArrowUpRight size={15} />
+                  Payout Information <ArrowUpRight size={15} />
                 </button>
                 <button type="button" onClick={() => { setDialog("subscription"); setMenuOpen(false); void loadUserSubscriptions(); }}>
                   Subscription <ArrowUpRight size={15} />
@@ -6091,7 +6110,17 @@ export default function Marketplace() {
           </div>
         </>}
       </div><div className="site-header-brand-track"><a className="wordmark" href="#top" aria-label="Mazaomarket home" style={getPublicHeaderBrandPositionStyle(welcomeHeroSettings)}><Wheat size={30} aria-hidden="true" /><span>mazao<span className="wordmark-market">market</span></span></a></div></div>
-      {user && <div className="header-actions"><div className="user-chip" title={displayName}><span className="user-avatar">{displayName.slice(0, 2).toUpperCase()}</span><span className="user-chip-identity" data-no-translate>{displayName}</span></div></div>}
+      {user && <div className="header-actions">
+        {needsSubscriptionReminder && <button className="icon-button subscription-reminder-trigger" type="button" aria-label="Subscription needed. Open subscription plans." title="Subscription needed" onClick={() => {
+          setDialog("subscription");
+          setMenuOpen(false);
+          void loadUserSubscriptions();
+        }}>
+          <Bell size={17} aria-hidden="true" />
+          <span className="subscription-reminder-dot" aria-hidden="true" />
+        </button>}
+        <div className="user-chip" title={displayName}><span className="user-avatar">{displayName.slice(0, 2).toUpperCase()}</span><span className="user-chip-identity" data-no-translate>{displayName}</span></div>
+      </div>}
     </header>
 
     <div className="market-content" id="top">

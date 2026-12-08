@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import PrivateOfferForm from "./private-offer-form";
+import PayoutMethodDetails from "./payout-method-details";
 import { fetchWithWebsiteSession } from "@/lib/client-website-session";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import { formatWeightUnit } from "@/lib/weight-units";
@@ -249,6 +250,12 @@ type OrderItem = {
   payout_bank_account_number?: string | null;
   payout_bank_account_holder_name?: string | null;
   payout_bank_snapshot_at?: string | null;
+  payout_method_type?: "bank" | "mobile_money" | "lipa_number" | null;
+  payout_provider?: string | null;
+  payout_account_name?: string | null;
+  payout_account_number?: string | null;
+  payout_reference_number?: string | null;
+  payout_method_snapshot_at?: string | null;
   order?: {
     id: string;
     control_number: string;
@@ -960,17 +967,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
     <div><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
       <small>Order {item.order?.control_number} · {history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</small>
       <small>You receive {amount(item.seller_amount, item.currency)} before any separately managed payout</small>
-      {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout to your registered bank account. This status will update once payment is sent, and the receipt will appear here.</small>}
+      {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout using your selected primary payout method. This status will update once payment is sent, and the receipt will appear here.</small>}
       {item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
-      {item.status === "payout_paid" && !item.payout_group_key && <div className="commerce-delivery-details">
-        <strong>Bank account used for this payout</strong>
-        {item.payout_bank_name && item.payout_bank_account_number && item.payout_bank_account_holder_name ? <>
-          <span>Bank Name: {item.payout_bank_name}</span>
-          <span>Account Number: {item.payout_bank_account_number}</span>
-          <span>Account Holder Name: {item.payout_bank_account_holder_name}</span>
-          {item.payout_bank_snapshot_at && <small>Details captured {new Date(item.payout_bank_snapshot_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</small>}
-        </> : <span>No bank account details were recorded for this payout.</span>}
-      </div>}
+      {item.status === "payout_paid" && !item.payout_group_key && <PayoutMethodDetails className="commerce-delivery-details" item={item} heading="Payout method used" missingMessage="No payout method details were recorded for this payout." />}
       {item.payout_receipt_url && !item.payout_group_key && <small><a className="certificate-file-link" href={item.payout_receipt_url} target="_blank" rel="noreferrer">View payout receipt</a></small>}
     </div>
     {["unavailable", "refunded"].includes(item.status) && item.listing_id && <div className="commerce-item-actions">
@@ -1223,12 +1222,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
               {firstItem.shipping_carrier && firstItem.tracking_number && <span>Shipment: {firstItem.shipping_carrier} · Tracking {firstItem.tracking_number}</span>}
               <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}: {amount(item.seller_amount, item.currency)}</li>)}</ul>
               <strong>Total payout: {amount(sellerAmount, firstItem.currency)}</strong>
-              {firstItem.payout_bank_name && firstItem.payout_bank_account_number && firstItem.payout_bank_account_holder_name ? <>
-                <span>Bank Name: {firstItem.payout_bank_name}</span>
-                <span>Account Number: {firstItem.payout_bank_account_number}</span>
-                <span>Account Holder Name: {firstItem.payout_bank_account_holder_name}</span>
-                {firstItem.payout_bank_snapshot_at && <small>Details captured {new Date(firstItem.payout_bank_snapshot_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</small>}
-              </> : <span>No bank account details were recorded for this payout.</span>}
+              <PayoutMethodDetails className="commerce-delivery-details" item={firstItem} heading="Payout method used" missingMessage="No payout method details were recorded for this payout." />
               {firstItem.payout_reference && <span>Transaction reference: {firstItem.payout_reference}</span>}
               {firstItem.payout_receipt_url && <a className="certificate-file-link" href={firstItem.payout_receipt_url} target="_blank" rel="noreferrer">View payout receipt</a>}
             </div>;

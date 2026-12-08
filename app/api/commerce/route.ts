@@ -50,6 +50,12 @@ async function sellerItemWithReceipt<T extends {
   payout_bank_account_number?: string | null;
   payout_bank_account_holder_name?: string | null;
   payout_bank_snapshot_at?: string | null;
+  payout_method_type?: "bank" | "mobile_money" | "lipa_number" | null;
+  payout_provider?: string | null;
+  payout_account_name?: string | null;
+  payout_account_number?: string | null;
+  payout_reference_number?: string | null;
+  payout_method_snapshot_at?: string | null;
 }>(
   admin: ReturnType<typeof createSupabaseAdminClient>,
   item: T,
@@ -100,6 +106,8 @@ export async function GET(request: Request) {
               Object.entries(item).filter(([key]) => ![
                 "seller_email", "seller_id", "payment_proof_path", "payout_receipt_path",
                 "payout_bank_name", "payout_bank_account_number", "payout_bank_account_holder_name", "payout_bank_snapshot_at",
+                "payout_method_type", "payout_provider", "payout_account_name", "payout_account_number",
+                "payout_reference_number", "payout_method_snapshot_at",
                 "availability_email_sent_at", "availability_expired_at",
                 "seller_availability_timeout_email_sent_at", "buyer_availability_result_email_sent_at",
                 "buyer_availability_result_email_claimed_at", "dispatch_email_sent_at",
@@ -289,6 +297,8 @@ export async function GET(request: Request) {
               "payout_bank_name", "payout_bank_account_number", "payout_bank_account_holder_name", "payout_bank_snapshot_at",
               "availability_email_sent_at", "availability_expired_at",
               "seller_availability_timeout_email_sent_at", "buyer_availability_result_email_sent_at",
+              "payout_method_type", "payout_provider", "payout_account_name", "payout_account_number",
+              "payout_reference_number", "payout_method_snapshot_at",
               "buyer_availability_result_email_claimed_at", "dispatch_email_sent_at",
               "seller_history_hidden_at",
             ].includes(key)),

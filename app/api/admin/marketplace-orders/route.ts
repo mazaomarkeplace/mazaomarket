@@ -157,6 +157,12 @@ export async function GET(request: Request) {
           payout_bank_account_number: payoutBankAccountNumber,
           payout_bank_account_holder_name: payoutBankAccountHolderName,
           payout_bank_snapshot_at: payoutBankSnapshotAt,
+          payout_method_type: payoutMethodType,
+          payout_provider: payoutProvider,
+          payout_account_name: payoutAccountName,
+          payout_account_number: payoutAccountNumber,
+          payout_reference_number: payoutReferenceNumber,
+          payout_method_snapshot_at: payoutMethodSnapshotAt,
           refund_reference: refundReference,
           dispute_reason: disputeReason,
           ...safeItem
@@ -175,6 +181,12 @@ export async function GET(request: Request) {
             payout_bank_account_number: null,
             payout_bank_account_holder_name: null,
             payout_bank_snapshot_at: null,
+            payout_method_type: null,
+            payout_provider: null,
+            payout_account_name: null,
+            payout_account_number: null,
+            payout_reference_number: null,
+            payout_method_snapshot_at: null,
             payout_reference: null,
             total_price: null,
             seller_amount: null,
@@ -183,11 +195,23 @@ export async function GET(request: Request) {
             refund_reference: canRecordRefunds ? refundReference : null,
           };
         }
-        if (!receiptPath) return { ...safeItemWithContact, payout_group_key, payout_bank_name: payoutBankName, payout_bank_account_number: payoutBankAccountNumber, payout_bank_account_holder_name: payoutBankAccountHolderName, payout_bank_snapshot_at: payoutBankSnapshotAt, refund_reference: canRecordRefunds ? refundReference : null };
+        const payoutSnapshot = {
+          payout_bank_name: payoutBankName,
+          payout_bank_account_number: payoutBankAccountNumber,
+          payout_bank_account_holder_name: payoutBankAccountHolderName,
+          payout_bank_snapshot_at: payoutBankSnapshotAt,
+          payout_method_type: payoutMethodType,
+          payout_provider: payoutProvider,
+          payout_account_name: payoutAccountName,
+          payout_account_number: payoutAccountNumber,
+          payout_reference_number: payoutReferenceNumber,
+          payout_method_snapshot_at: payoutMethodSnapshotAt,
+        };
+        if (!receiptPath) return { ...safeItemWithContact, payout_group_key, ...payoutSnapshot, refund_reference: canRecordRefunds ? refundReference : null };
         const { data: receipt, error: receiptError } = await admin.storage.from(PAYOUT_RECEIPT_BUCKET)
           .createSignedUrl(receiptPath, 10 * 60);
         if (receiptError) throw receiptError;
-        return { ...safeItemWithContact, payout_group_key, payout_bank_name: payoutBankName, payout_bank_account_number: payoutBankAccountNumber, payout_bank_account_holder_name: payoutBankAccountHolderName, payout_bank_snapshot_at: payoutBankSnapshotAt, payout_receipt_url: receipt.signedUrl, refund_reference: canRecordRefunds ? refundReference : null };
+        return { ...safeItemWithContact, payout_group_key, ...payoutSnapshot, payout_receipt_url: receipt.signedUrl, refund_reference: canRecordRefunds ? refundReference : null };
       }));
       const {
         buyer_email: buyerEmail,
@@ -270,7 +294,7 @@ export async function POST(request: Request) {
 
   const service = createSupabaseAdminClient();
   const { data: item, error: itemError } = await service.from("marketplace_order_items")
-    .select("id, order_id, seller_id, shipping_carrier, tracking_number, payout_bank_name, payout_bank_account_number, payout_bank_account_holder_name")
+    .select("id, order_id, seller_id, shipping_carrier, tracking_number, payout_method_type, payout_provider, payout_account_name, payout_account_number, payout_reference_number")
     .eq("id", itemId).eq("status", "payout_due").maybeSingle();
   if (itemError) {
     console.error("Could not verify seller payout before receipt upload", itemError);
@@ -281,7 +305,7 @@ export async function POST(request: Request) {
   }
 
   let payoutGroupQuery = service.from("marketplace_order_items")
-    .select("id, payout_bank_name, payout_bank_account_number, payout_bank_account_holder_name")
+    .select("id, payout_method_type, payout_provider, payout_account_name, payout_account_number, payout_reference_number")
     .eq("order_id", item.order_id)
     .eq("seller_id", item.seller_id)
     .eq("status", "payout_due");
@@ -292,15 +316,21 @@ export async function POST(request: Request) {
   } else {
     payoutGroupQuery = payoutGroupQuery.eq("id", item.id);
   }
-  payoutGroupQuery = item.payout_bank_name === null
-    ? payoutGroupQuery.is("payout_bank_name", null)
-    : payoutGroupQuery.eq("payout_bank_name", item.payout_bank_name);
-  payoutGroupQuery = item.payout_bank_account_number === null
-    ? payoutGroupQuery.is("payout_bank_account_number", null)
-    : payoutGroupQuery.eq("payout_bank_account_number", item.payout_bank_account_number);
-  payoutGroupQuery = item.payout_bank_account_holder_name === null
-    ? payoutGroupQuery.is("payout_bank_account_holder_name", null)
-    : payoutGroupQuery.eq("payout_bank_account_holder_name", item.payout_bank_account_holder_name);
+  payoutGroupQuery = item.payout_method_type === null
+    ? payoutGroupQuery.is("payout_method_type", null)
+    : payoutGroupQuery.eq("payout_method_type", item.payout_method_type);
+  payoutGroupQuery = item.payout_provider === null
+    ? payoutGroupQuery.is("payout_provider", null)
+    : payoutGroupQuery.eq("payout_provider", item.payout_provider);
+  payoutGroupQuery = item.payout_account_name === null
+    ? payoutGroupQuery.is("payout_account_name", null)
+    : payoutGroupQuery.eq("payout_account_name", item.payout_account_name);
+  payoutGroupQuery = item.payout_account_number === null
+    ? payoutGroupQuery.is("payout_account_number", null)
+    : payoutGroupQuery.eq("payout_account_number", item.payout_account_number);
+  payoutGroupQuery = item.payout_reference_number === null
+    ? payoutGroupQuery.is("payout_reference_number", null)
+    : payoutGroupQuery.eq("payout_reference_number", item.payout_reference_number);
   const { data: payoutItems, error: payoutItemsError } = await payoutGroupQuery;
   if (payoutItemsError) {
     console.error("Could not verify items in seller payout batch", payoutItemsError);
@@ -332,15 +362,21 @@ export async function POST(request: Request) {
   } else {
     payoutUpdate = payoutUpdate.eq("id", item.id);
   }
-  payoutUpdate = item.payout_bank_name === null
-    ? payoutUpdate.is("payout_bank_name", null)
-    : payoutUpdate.eq("payout_bank_name", item.payout_bank_name);
-  payoutUpdate = item.payout_bank_account_number === null
-    ? payoutUpdate.is("payout_bank_account_number", null)
-    : payoutUpdate.eq("payout_bank_account_number", item.payout_bank_account_number);
-  payoutUpdate = item.payout_bank_account_holder_name === null
-    ? payoutUpdate.is("payout_bank_account_holder_name", null)
-    : payoutUpdate.eq("payout_bank_account_holder_name", item.payout_bank_account_holder_name);
+  payoutUpdate = item.payout_method_type === null
+    ? payoutUpdate.is("payout_method_type", null)
+    : payoutUpdate.eq("payout_method_type", item.payout_method_type);
+  payoutUpdate = item.payout_provider === null
+    ? payoutUpdate.is("payout_provider", null)
+    : payoutUpdate.eq("payout_provider", item.payout_provider);
+  payoutUpdate = item.payout_account_name === null
+    ? payoutUpdate.is("payout_account_name", null)
+    : payoutUpdate.eq("payout_account_name", item.payout_account_name);
+  payoutUpdate = item.payout_account_number === null
+    ? payoutUpdate.is("payout_account_number", null)
+    : payoutUpdate.eq("payout_account_number", item.payout_account_number);
+  payoutUpdate = item.payout_reference_number === null
+    ? payoutUpdate.is("payout_reference_number", null)
+    : payoutUpdate.eq("payout_reference_number", item.payout_reference_number);
   const { data: updated, error: updateError } = await payoutUpdate.select("id");
   if (updateError || !updated?.length) {
     const { error: cleanupError } = await service.storage.from(PAYOUT_RECEIPT_BUCKET).remove([receiptPath]);
