@@ -23,11 +23,16 @@ begin
   ) then
     raise exception 'Product-certificate storage is not empty. Run scripts/delete-product-certificate-storage.mjs --confirm-delete first.';
   end if;
+
+  if exists (
+    select 1
+    from storage.buckets
+    where id in ('product-certificates', 'private-offer-certificates')
+  ) then
+    raise exception 'Product-certificate buckets still exist. Run the storage cleanup script before applying this migration.';
+  end if;
 end;
 $cleanup$;
-
-delete from storage.buckets
-where id in ('product-certificates', 'private-offer-certificates');
 
 create view public.market_listing_feed
 with (security_barrier = true)

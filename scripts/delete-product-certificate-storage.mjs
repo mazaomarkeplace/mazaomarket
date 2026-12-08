@@ -36,7 +36,7 @@ async function listObjectPaths(storage, bucket, prefix = "") {
 
 async function main() {
   if (!process.argv.includes("--confirm-delete")) {
-    throw new Error("Pass --confirm-delete to permanently remove product-certificate files.");
+    throw new Error("Pass --confirm-delete to permanently remove product-certificate files and empty buckets.");
   }
 
   loadEnvConfig(process.cwd());
@@ -69,7 +69,9 @@ async function main() {
     if (remainingPaths.length > 0) {
       throw new Error(`${bucket} still contains ${remainingPaths.length} object(s) after cleanup.`);
     }
-    console.log(`${bucket}: deleted ${paths.length} object(s).`);
+    const { error: deleteBucketError } = await supabase.storage.deleteBucket(bucket);
+    if (deleteBucketError) throw new Error(`Could not delete empty bucket ${bucket}: ${deleteBucketError.message}`);
+    console.log(`${bucket}: deleted ${paths.length} object(s) and removed the bucket.`);
   }
 }
 
