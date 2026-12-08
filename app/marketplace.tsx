@@ -3162,7 +3162,7 @@ export default function Marketplace() {
 
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void synchronize();
-    }, 5000);
+    }, 60_000);
     const removeResumeListener = onBrowserResume(synchronize);
     return () => {
       active = false;
