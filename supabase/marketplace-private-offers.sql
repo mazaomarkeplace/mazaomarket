@@ -385,7 +385,7 @@ begin
         )
       )
   ) then
-    raise exception 'An approved dealer or broker licence is required to send a private produce offer.' using errcode = '42501';
+    raise exception 'An approved seller licence is required to send a private produce offer.' using errcode = '42501';
   end if;
   if split_part(p_image_path, '/', 1) <> p_seller_id::text then
     raise exception 'The produce photo must belong to your seller account.' using errcode = '42501';

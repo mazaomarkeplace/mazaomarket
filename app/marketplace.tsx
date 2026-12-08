@@ -74,7 +74,7 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
   };
 }
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
-type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string } };
+type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string; account_type?: WebsiteAccountType } };
 type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: "Processed" | "Unprocessed"; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type ProduceCount = { name: string; count: number };
@@ -111,6 +111,9 @@ type AccountWantedRequest = {
   manage_block_reason?: string | null;
 };
 type WebsiteAccountType = "individual_trader" | "farmer_producer" | "company";
+function getAccountLicenceLabel(accountType: WebsiteAccountType | null | undefined) {
+  return accountType === "company" ? "Business licence" : "Trader licence";
+}
 type WebsiteSellerProfile = {
   id: string;
   display_name: string;
@@ -1219,6 +1222,8 @@ export default function Marketplace() {
   const [adminCertificates, setAdminCertificates] = useState<AdminCertificate[]>([]);
   const [myMarketProduce, setMyMarketProduce] = useState<AccountMarketListing[]>([]);
   const [myWantedProduce, setMyWantedProduce] = useState<AccountWantedProduce[]>([]);
+  const [accountMarketLoaded, setAccountMarketLoaded] = useState<{ accountId: string; selling: boolean; buying: boolean }>({ accountId: "", selling: false, buying: false });
+  const [accountMarketError, setAccountMarketError] = useState("");
   const [userAccountListSearch, setUserAccountListSearch] = useState("");
   const [userAccountListFilter, setUserAccountListFilter] = useState<"all" | "pending" | "rejected">("all");
   const [userAccountListPage, setUserAccountListPage] = useState(1);
@@ -1749,7 +1754,7 @@ export default function Marketplace() {
       return;
     }
     if (!hasApprovedCertificate && websiteAccountType !== "farmer_producer") {
-      setNotice("An approved produce trader licence is required before sending a private product offer.");
+      setNotice(`An approved ${getAccountLicenceLabel(websiteAccountType).toLowerCase()} is required before sending a private product offer.`);
       void openAccountLicences();
       return;
     }
@@ -2510,6 +2515,11 @@ export default function Marketplace() {
     setUserAccountListPage(1);
     accountListScroll.current = { submissions: 0, market: 0, wanted: 0 };
   };
+  const invalidateAccountMarketCache = (panel: "selling" | "buying") => {
+    setAccountMarketLoaded((current) => current.accountId === userId
+      ? { ...current, [panel]: false }
+      : { accountId: userId, selling: false, buying: false });
+  };
   const openDialog = (next: Exclude<Dialog, null>) => {
     setMenuOpen(false);
     if (next === "submissions") resetUserAccountList();
@@ -2523,55 +2533,75 @@ export default function Marketplace() {
       can_manage: item.can_manage, manage_block_reason: item.manage_block_reason,
     })));
   };
-  const openAccountMarket = async (next: "my-market-produce" | "my-wanted-produce") => {
+  const openAccountMarket = async (next: "my-market-produce" | "my-wanted-produce", forceReload = false) => {
+    const panel = next === "my-market-produce" ? "selling" : "buying";
+    const loadedForAccount = accountMarketLoaded.accountId === userId;
     setMenuOpen(false);
-    resetUserAccountList();
+    if (!forceReload) resetUserAccountList();
+    setAccountMarketError("");
+    setDialog(next);
+    if (!loadedForAccount) {
+      setMyMarketProduce([]);
+      setMyWantedProduce([]);
+      setAccountMarketLoaded({ accountId: userId, selling: false, buying: false });
+    } else if (!forceReload && accountMarketLoaded[panel]) {
+      return;
+    }
     await withProgress(`load-${next}`, async () => {
       try {
         if (isSupabaseConfigured && role === "user") {
-          const response = await fetchWithWebsiteSession("/api/website-submissions", { cache: "no-store" });
+          const response = await fetchWithWebsiteSession(`/api/website-submissions?market=${panel}`, { cache: "no-store" });
           const result = await response.json();
           if (!response.ok) throw new Error(result.error ?? "Could not load your approved market items.");
-          setMyMarketProduce((result.marketSellers ?? []).map((item: {
-            id: number; produce_name: string; weight: string | number; unit: Unit;
-            available_weight: string | number; minimum_purchase_weight: string | number;
-            color?: string | null; comment?: string | null;
-            price: string | number;
-            seller_price?: string | number | null; platform_fee_rate?: number | null; platform_fee_amount?: string | number | null;
-            currency: Currency; country: string; region: string; district: string; signed_image_url: string;
-            street: string;
-            can_manage: boolean; manage_block_reason?: string | null;
-          }) => ({
-            id: Number(item.id), produce: item.produce_name, color: item.color ?? "", comment: item.comment ?? "",
-            weight: String(item.weight), available_weight: String(item.available_weight),
-            minimum_purchase_weight: String(item.minimum_purchase_weight), unit: item.unit,
-            seller_price: item.seller_price == null ? undefined : String(item.seller_price),
-            platform_fee_rate: item.platform_fee_rate == null ? undefined : Number(item.platform_fee_rate),
-            platform_fee_amount: item.platform_fee_amount == null ? undefined : String(item.platform_fee_amount),
-            price: String(item.price), currency: item.currency,
-            country: item.country, region: item.region, district: item.district, street: item.street,
-            location: [item.district, item.region, item.country].filter(Boolean).join(", "),
-            image: item.signed_image_url,
-            can_manage: item.can_manage, manage_block_reason: item.manage_block_reason,
-          })));
-          setOwnedWantedProduce(result.marketBuyers ?? []);
+          if (panel === "selling") {
+            setMyMarketProduce((result.marketSellers ?? []).map((item: {
+              id: number; produce_name: string; weight: string | number; unit: Unit;
+              available_weight: string | number; minimum_purchase_weight: string | number;
+              color?: string | null; comment?: string | null;
+              price: string | number;
+              seller_price?: string | number | null; platform_fee_rate?: number | null; platform_fee_amount?: string | number | null;
+              currency: Currency; country: string; region: string; district: string; signed_image_url: string;
+              street: string;
+              can_manage: boolean; manage_block_reason?: string | null;
+            }) => ({
+              id: Number(item.id), produce: item.produce_name, color: item.color ?? "", comment: item.comment ?? "",
+              weight: String(item.weight), available_weight: String(item.available_weight),
+              minimum_purchase_weight: String(item.minimum_purchase_weight), unit: item.unit,
+              seller_price: item.seller_price == null ? undefined : String(item.seller_price),
+              platform_fee_rate: item.platform_fee_rate == null ? undefined : Number(item.platform_fee_rate),
+              platform_fee_amount: item.platform_fee_amount == null ? undefined : String(item.platform_fee_amount),
+              price: String(item.price), currency: item.currency,
+              country: item.country, region: item.region, district: item.district, street: item.street,
+              location: [item.district, item.region, item.country].filter(Boolean).join(", "),
+              image: item.signed_image_url,
+              can_manage: item.can_manage, manage_block_reason: item.manage_block_reason,
+            })));
+          } else {
+            setOwnedWantedProduce(result.marketBuyers ?? []);
+          }
         } else {
-          setMyMarketProduce(sellers.filter((item) => item.user_id === userId && item.status === "approved").map((item) => ({
-            id: item.id, produce: item.produce, color: item.color, comment: item.comment, weight: item.weight,
-            available_weight: item.available_weight, minimum_purchase_weight: item.minimum_purchase_weight, unit: item.unit,
-            seller_price: item.seller_price,
-            platform_fee_rate: item.platform_fee_rate, platform_fee_amount: item.platform_fee_amount, price: item.price,
-            currency: item.currency, location: item.location, image: item.image, can_manage: true,
-          })));
-          setMyWantedProduce(buyers.filter((item) => item.user_id === userId && item.status === "approved").map((item) => ({
-            id: item.id, produce: item.produce, weight: item.weight, unit: item.unit, color: item.color,
-            shape: item.shape, quality: item.quality, offer: item.offer, currency: item.currency, location: item.location,
-            marketplace_status: "available" as const, can_manage: true,
-          })));
+          if (panel === "selling") {
+            setMyMarketProduce(sellers.filter((item) => item.user_id === userId && item.status === "approved").map((item) => ({
+              id: item.id, produce: item.produce, color: item.color, comment: item.comment, weight: item.weight,
+              available_weight: item.available_weight, minimum_purchase_weight: item.minimum_purchase_weight, unit: item.unit,
+              seller_price: item.seller_price,
+              platform_fee_rate: item.platform_fee_rate, platform_fee_amount: item.platform_fee_amount, price: item.price,
+              currency: item.currency, location: item.location, image: item.image, can_manage: true,
+            })));
+          } else {
+            setMyWantedProduce(buyers.filter((item) => item.user_id === userId && item.status === "approved").map((item) => ({
+              id: item.id, produce: item.produce, weight: item.weight, unit: item.unit, color: item.color,
+              shape: item.shape, quality: item.quality, offer: item.offer, currency: item.currency, location: item.location,
+              marketplace_status: "available" as const, can_manage: true,
+            })));
+          }
         }
-        openDialog(next);
+        setAccountMarketLoaded((current) => {
+          const base = current.accountId === userId ? current : { accountId: userId, selling: false, buying: false };
+          return { ...base, [panel]: true };
+        });
       } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Could not load your approved market items.");
+        setAccountMarketError(error instanceof Error ? error.message : "Could not load your approved market items.");
       }
     });
   };
@@ -2594,6 +2624,10 @@ export default function Marketplace() {
     }
   };
   const hasApprovedCertificate = Boolean(certificates.dealer?.status === "approved" || certificates.broker?.status === "approved");
+  const userLicence = certificates.dealer?.status === "approved" ? certificates.dealer
+    : certificates.broker?.status === "approved" ? certificates.broker
+      : certificates.dealer ?? certificates.broker;
+  const userLicenceLabel = getAccountLicenceLabel(websiteAccountType);
   const loadSellerAccountProfile = async () => {
     const response = await fetchWithWebsiteSession("/api/auth/website-session", { cache: "no-store" });
     const result = await response.json();
@@ -2615,7 +2649,7 @@ export default function Marketplace() {
       return;
     }
     if (type === "sell" && role === "user" && websiteAccountType !== "farmer_producer" && !hasApprovedCertificate && !autoPublishSubmissions) {
-      setNotice("An approved produce trader licence is required before listing a product.");
+      setNotice(`An approved ${getAccountLicenceLabel(websiteAccountType).toLowerCase()} is required before listing a product.`);
       await openAccountLicences();
       return;
     }
@@ -3903,7 +3937,7 @@ export default function Marketplace() {
       }
     });
   };
-  const submitCertificate = async (kind: CertificateKind) => {
+  const submitCertificate = async (kind: "dealer") => {
     const file = certificateFiles[kind];
     if (!file || role !== "user") return;
     setBusyCertificate(kind);
@@ -4618,6 +4652,10 @@ export default function Marketplace() {
     setSellerAccountProfile(null);
     setCertificates({});
     setCertificateFiles({});
+    setMyMarketProduce([]);
+    setMyWantedProduce([]);
+    setAccountMarketLoaded({ accountId: "", selling: false, buying: false });
+    setAccountMarketError("");
     setDialog(null);
   };
   const addSeller = async (event: FormEvent<HTMLFormElement>) => {
@@ -4837,6 +4875,7 @@ export default function Marketplace() {
       setLastUpdated(new Date());
       setNotice(existing ? "Listing updated in this browser." : "Saved in this browser as pending. Connect Supabase to enable real admin review.");
     }
+    invalidateAccountMarketCache("selling");
     formElement.reset();
     setSellerImageFileName("");
     setSellerImagePreview(null);
@@ -4941,6 +4980,7 @@ export default function Marketplace() {
       setLastUpdated(new Date());
       setNotice("Saved in this browser as pending. Connect Supabase to enable real admin review.");
     }
+    invalidateAccountMarketCache("buying");
     formElement.reset();
     setEditingSubmission(null);
     setDialog(null);
@@ -5853,6 +5893,7 @@ export default function Marketplace() {
             const accountCertificates = adminCertificates.filter((certificate) => certificate.website_user_id === account.id);
             const pendingAccountCertificates = accountCertificates.filter((certificate) => certificate.status === "pending");
             const approvedAccountCertificates = accountCertificates.filter((certificate) => certificate.status === "approved");
+            const displayedApprovedCertificate = approvedAccountCertificates.find((certificate) => certificate.kind === "dealer") ?? approvedAccountCertificates[0];
             const busy = busyAccountId === account.id;
             return <details className="admin-account-disclosure" key={account.id}>
               <summary className="admin-account-summary">
@@ -5914,7 +5955,7 @@ export default function Marketplace() {
                     panel.scrollIntoView({ behavior: "smooth", block: "center" });
                   }
                 }}>Licence pending</button>}
-                {approvedAccountCertificates.length > 0 ? approvedAccountCertificates.map((certificate) => <a className="admin-account-status is-license-approved" key={certificate.id} href={certificate.signed_url} target="_blank" rel="noreferrer" aria-label={`Open approved ${certificate.kind} licence for ${account.display_name}`} title={`Approved ${certificate.kind} licence`}>Approved licence</a>) : <span className={`admin-account-status ${account.account_type === "farmer_producer" ? "is-license-approved" : "is-license-unavailable"}`}>{account.account_type === "farmer_producer" ? "Licence exempt" : "No approved licence"}</span>}
+                {displayedApprovedCertificate ? <a className="admin-account-status is-license-approved" href={displayedApprovedCertificate.signed_url} target="_blank" rel="noreferrer" aria-label={`Open approved ${getAccountLicenceLabel(account.account_type).toLowerCase()} for ${account.display_name}`} title={`Approved ${getAccountLicenceLabel(account.account_type).toLowerCase()}`}>Approved licence</a> : <span className={`admin-account-status ${account.account_type === "farmer_producer" ? "is-license-approved" : "is-license-unavailable"}`}>{account.account_type === "farmer_producer" ? "Licence exempt" : "No approved licence"}</span>}
                 <span className={`admin-account-status ${account.is_active ? "is-active" : "is-inactive"}`}>{account.is_active ? "Active" : "Inactive"}</span>
                 <span className={`admin-account-status ${account.subscription ? "is-subscribed" : "is-not-subscribed"}`}>{account.subscription ? "Subscribed" : "Not subscribed"}</span>
               </div>
@@ -5930,7 +5971,7 @@ export default function Marketplace() {
               {pendingAccountCertificates.length > 0 && <details className="admin-account-certificates" id={`account-certificates-${account.id}`}>
                 <summary className="admin-account-certificates-toggle"><span>Pending licences</span><strong>{pendingAccountCertificates.length}</strong><ChevronDown className="admin-submission-chevron" size={16} /></summary>
                 <div className="admin-account-certificate-list">{pendingAccountCertificates.map((certificate) => <StaffTaskClaim type="certificate_review" taskId={certificate.id} enabled={role === "staff"} onNotice={setNotice} key={certificate.id}>{({ canAct }) => <article className="admin-account-certificate">
-                  <div className="admin-review-title"><div><span>{certificate.kind === "dealer" ? "PRODUCE TRADER LICENCE" : "PRODUCE BROKER LICENCE"}</span><h3>{certificate.account?.display_name ?? account.display_name}</h3></div><span className="submission-status status-pending">Pending</span></div>
+                  <div className="admin-review-title"><div><span>{getAccountLicenceLabel(certificate.account?.account_type ?? account.account_type).toUpperCase()}</span><h3>{certificate.account?.display_name ?? account.display_name}</h3></div><span className="submission-status status-pending">Pending</span></div>
                   <a className="certificate-file-link" href={certificate.signed_url} target="_blank" rel="noreferrer">Review {certificate.file_name}</a>
                   <textarea className="review-message" aria-label={`Rejection reason for ${certificate.file_name}`} placeholder="Reason for rejection (required to reject)" value={certificateRejectionMessages[certificate.id] ?? ""} disabled={!canAct} onChange={(event) => setCertificateRejectionMessages((current) => ({ ...current, [certificate.id]: event.target.value }))} />
                   <div className="submission-actions"><button className="button button-dark" type="button" disabled={!canAct || busyCertificate === certificate.id} onClick={() => void withProgress(`certificate-${certificate.id}-verify`, () => reviewCertificate(certificate, true))}>{busyActions.has(`certificate-${certificate.id}-verify`) ? "Verifying…" : "Verify"}</button><button className="button button-outline" type="button" disabled={!canAct || busyCertificate === certificate.id || !certificateRejectionMessages[certificate.id]?.trim()} onClick={() => void withProgress(`certificate-${certificate.id}-reject`, () => reviewCertificate(certificate, false))}>{busyActions.has(`certificate-${certificate.id}-reject`) ? "Rejecting…" : "Reject"}</button></div>
@@ -6583,17 +6624,26 @@ export default function Marketplace() {
         </div>
         {filteredAccountSubmissions.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredAccountSubmissions.length)} of {filteredAccountSubmissions.length} submissions</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.submissions = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.submissions = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
-      {dialog === "my-market-produce" && <><div className="dialog-kicker">YOUR SELLING MARKET</div><h2 id="dialog-title">My Produce Listings on market</h2><p className="dialog-copy">These are your approved produce listings currently visible on the selling market.</p>
-        <label className="user-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search your market listings" placeholder="Search products or location" value={userAccountListSearch} onChange={(event) => { setUserAccountListSearch(event.target.value); setUserAccountListPage(1); accountListScroll.current.market = 0; if (marketListRef.current) marketListRef.current.scrollTop = 0; }} /></label>
+      {dialog === "my-market-produce" && <><div className="dialog-kicker">SELLING</div><h2 id="dialog-title">My produce listings</h2><p className="dialog-copy">Your active, approved listings on the market. Manage price and stock, or remove an available listing.</p>
+        <div className="user-account-panel-tools">
+          <label className="user-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search your selling listings" placeholder="Search produce or location" value={userAccountListSearch} onChange={(event) => { setUserAccountListSearch(event.target.value); setUserAccountListPage(1); accountListScroll.current.market = 0; if (marketListRef.current) marketListRef.current.scrollTop = 0; }} /></label>
+          <button className="button button-outline" type="button" disabled={busyActions.has("load-my-market-produce")} onClick={() => void openAccountMarket("my-market-produce", true)}><RefreshCw size={14} />{busyActions.has("load-my-market-produce") ? "Refreshing…" : "Refresh"}</button>
+        </div>
+        {accountMarketError && <p className="account-market-error" role="alert">{accountMarketError}</p>}
         <div className="submission-list account-scroll-list user-account-records" ref={marketListRef} onScroll={(event) => { accountListScroll.current.market = event.currentTarget.scrollTop; }}>
-          {visibleMarketProduce.map((item) => <details className="user-account-record" key={`market-produce-${item.id}`}>
-            <summary><span><strong data-no-translate>{item.produce}</strong><small>{item.available_weight ?? item.weight} {formatWeightUnit(item.unit)} available · {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</small></span><span className="submission-status status-approved">On market</span><ChevronDown size={16} aria-hidden="true" /></summary>
+          {busyActions.has("load-my-market-produce") && !myMarketProduce.length && <div className="empty-search account-market-loading" role="status">Loading your selling listings…</div>}
+          {visibleMarketProduce.map((item) => <details className="user-account-record user-selling-listing-record" key={`market-produce-${item.id}`}>
+            <summary><span className="user-selling-listing-summary"><strong data-no-translate>{item.produce}</strong><small><strong>Available:</strong> {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)} · <strong>Price:</strong> {money(item.price, item.currency)} / {formatWeightUnit(item.unit)}</small></span><span className="submission-status status-approved">On market</span><ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="user-account-record-details account-market-item">
               {item.image && <div className="account-market-image"><Image src={item.image} alt={`${item.produce} listing`} fill sizes="88px" unoptimized /></div>}
               <div className="account-market-details">
-                <p data-no-translate>Available: {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)} · Minimum purchase: {item.minimum_purchase_weight ?? "1"} {formatWeightUnit(item.unit)}</p>
+                <p data-no-translate><strong>Available:</strong> {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)}</p>
+                <p data-no-translate><strong>Min order:</strong> {item.minimum_purchase_weight ?? "1"} {formatWeightUnit(item.unit)}</p>
+                <p data-no-translate><strong>Price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>
+                {item.color && <p data-no-translate><strong>Variety:</strong> {item.color}</p>}
+                {item.comment && <p data-no-translate>{item.comment}</p>}
                 {item.platform_fee_rate ? <p data-no-translate>{sellerPriceDetails(item)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)</p> : null}
-                <p data-no-translate>{item.location}</p>
+                <p data-no-translate><strong>Location:</strong> {item.location}</p>
                 {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
                 <div className="submission-actions">
                   <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPostPrice("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
@@ -6603,52 +6653,56 @@ export default function Marketplace() {
               </div>
             </div>
           </details>)}
-          {!myMarketProduce.length && <div className="empty-search">You have no approved produce currently on the selling market.</div>}
+          {!busyActions.has("load-my-market-produce") && !accountMarketError && !myMarketProduce.length && <div className="empty-search">You have no approved produce listings on the market.</div>}
           {myMarketProduce.length > 0 && !visibleMarketProduce.length && <div className="empty-search">No listings match your search.</div>}
         </div>
         {filteredMarketProduce.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredMarketProduce.length)} of {filteredMarketProduce.length} listings</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.market = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.market = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
-      {dialog === "my-wanted-produce" && <><div className="dialog-kicker">YOUR BUYER REQUESTS</div><h2 id="dialog-title">My Buying Requests on market</h2>      <p className="dialog-copy">Sellers with matching produce can submit offers.</p>
-        <label className="user-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search your approved buyer requests" placeholder="Search products or location" value={userAccountListSearch} onChange={(event) => { setUserAccountListSearch(event.target.value); setUserAccountListPage(1); accountListScroll.current.wanted = 0; if (wantedListRef.current) wantedListRef.current.scrollTop = 0; }} /></label>
+      {dialog === "my-wanted-produce" && <><div className="dialog-kicker">BUYING</div><h2 id="dialog-title">My buying requests</h2><p className="dialog-copy">Your approved requests on the market. Sellers with matching produce can send you offers.</p>
+        <div className="user-account-panel-tools">
+          <label className="user-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label="Search your buying requests" placeholder="Search produce or location" value={userAccountListSearch} onChange={(event) => { setUserAccountListSearch(event.target.value); setUserAccountListPage(1); accountListScroll.current.wanted = 0; if (wantedListRef.current) wantedListRef.current.scrollTop = 0; }} /></label>
+          <button className="button button-outline" type="button" disabled={busyActions.has("load-my-wanted-produce")} onClick={() => void openAccountMarket("my-wanted-produce", true)}><RefreshCw size={14} />{busyActions.has("load-my-wanted-produce") ? "Refreshing…" : "Refresh"}</button>
+        </div>
+        {accountMarketError && <p className="account-market-error" role="alert">{accountMarketError}</p>}
         <div className="submission-list account-scroll-list user-account-records" ref={wantedListRef} onScroll={(event) => { accountListScroll.current.wanted = event.currentTarget.scrollTop; }}>
-          {visibleWantedProduce.map((item) => <details className="user-account-record" key={`wanted-produce-${item.id}`}>
-            <summary><span><strong data-no-translate>{item.produce}</strong><small>{item.weight} {formatWeightUnit(item.unit)} · {money(item.offer, item.currency)}</small></span><span className={`submission-status ${item.marketplace_status === "temporarily_unavailable" ? "status-pending" : "status-approved"}`}>{item.marketplace_status === "temporarily_unavailable" ? "Temporarily unavailable" : "Looking to buy"}</span><ChevronDown size={16} aria-hidden="true" /></summary>
-            <div className="user-account-record-details"><p data-no-translate>{item.color && `Variety: ${item.color}`}{item.color && item.quality && item.quality !== "Not specified" ? " · " : ""}{item.quality && item.quality !== "Not specified" ? `Grade: ${item.quality}` : ""}</p><p data-no-translate>{item.location}</p>
+          {busyActions.has("load-my-wanted-produce") && !myWantedProduce.length && <div className="empty-search account-market-loading" role="status">Loading your buying requests…</div>}
+          {visibleWantedProduce.map((item) => <details className="user-account-record user-buying-request-record" key={`wanted-produce-${item.id}`}>
+            <summary><span className="user-buying-request-summary"><span className={`submission-status ${item.marketplace_status === "temporarily_unavailable" ? "status-pending" : "status-approved"}`}>{item.marketplace_status === "temporarily_unavailable" ? "Temporarily unavailable" : "Looking to buy"}</span><strong data-no-translate><span className="user-buying-request-property-label">Produce:</span> <span className="user-buying-request-property-value">{item.produce}</span></strong><small><strong>Quantity:</strong> {item.weight} {formatWeightUnit(item.unit)} · <strong>Offer:</strong> {money(item.offer, item.currency)}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <div className="user-account-record-details user-buying-request-details"><p data-no-translate><strong>Variety:</strong> {item.color || "Not specified"} · <strong>Shape:</strong> {item.shape} · <strong>Grade:</strong> {item.quality || "Not specified"}</p><p data-no-translate><strong>Location:</strong> {item.location}</p>
               {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
               <div className="submission-actions">
-                <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => void editMarketPostPrice("buyer", item)}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Updating…" : "Edit price"}</button>
+                <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => void editMarketPostPrice("buyer", item)}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Updating…" : "Edit offer"}</button>
                 <button className="button button-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => void withProgress(`market-post-buyer-${item.id}`, () => deleteSubmission("buyer", item))}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
               </div>
             </div>
           </details>)}
-          {!myWantedProduce.length && <div className="empty-search">You have no approved buying requests.</div>}
+          {!busyActions.has("load-my-wanted-produce") && !accountMarketError && !myWantedProduce.length && <div className="empty-search">You have no approved buying requests.</div>}
           {myWantedProduce.length > 0 && !visibleWantedProduce.length && <div className="empty-search">No requests match your search.</div>}
         </div>
         {filteredWantedProduce.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredWantedProduce.length)} of {filteredWantedProduce.length} requests</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
-      {dialog === "my-licenses" && role === "user" && websiteAccountType !== "farmer_producer" && <><div className="dialog-kicker">PRODUCE TRADER VERIFICATION</div><h2 id="dialog-title">Your licences</h2><p className="dialog-copy">An approved produce trader or broker licence is required to list produce.</p><div className="certificate-options certificate-options-account">{(["dealer", "broker"] as const).map((kind) => {
-        const certificate = certificates[kind];
+      {dialog === "my-licenses" && role === "user" && websiteAccountType !== "farmer_producer" && <><div className="dialog-kicker">SELLER VERIFICATION</div><h2 id="dialog-title">Your licence</h2><p className="dialog-copy">An approved {userLicenceLabel.toLowerCase()} is required to list produce or send private offers.</p><div className="certificate-options certificate-options-account">{(() => {
+        const certificate = userLicence;
         const canUpload = !certificate || certificate.status === "rejected";
-        const title = kind === "dealer" ? "Produce trader licence" : "Produce broker licence";
-        return <details className="certificate-option user-license-disclosure" key={kind}>
-          <summary className="certificate-option-heading"><h3>{title}</h3><span className={`submission-status status-${certificate?.status ?? "empty"}`}>{certificate?.status ?? "Not submitted"}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+        return <details className="certificate-option user-license-disclosure" key="trader-licence">
+          <summary className="certificate-option-heading"><h3>{userLicenceLabel}</h3><span className={`submission-status status-${certificate?.status ?? "empty"}`}>{certificate?.status ?? "Not submitted"}</span><ChevronDown size={16} aria-hidden="true" /></summary>
           {certificate?.review_message && <p className="submission-message">Admin rejection reason: {certificate.review_message}</p>}
           {certificate && <a className="certificate-file-link" href={certificate.signed_url} target="_blank" rel="noreferrer">View {certificate.file_name}</a>}
-          {canUpload && <><label className="field-label certificate-file-label">Upload PDF, JPEG, or PNG<input className="certificate-file-input" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(event) => {
+          {canUpload && <><label className="field-label certificate-file-label">Upload your {userLicenceLabel.toLowerCase()} (PDF, JPEG, or PNG; max 10 MB)<input className="certificate-file-input" type="file" aria-label={`Upload your ${userLicenceLabel.toLowerCase()}`} accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             if (file && (file.size > 10 * 1024 * 1024 || !["application/pdf", "image/jpeg", "image/png"].includes(file.type))) {
               setNotice("Choose a PDF, JPEG, or PNG file no larger than 10 MB.");
               event.currentTarget.value = "";
-              setCertificateFiles((current) => ({ ...current, [kind]: undefined }));
+              setCertificateFiles((current) => ({ ...current, dealer: undefined }));
               return;
             }
-            setCertificateFiles((current) => ({ ...current, [kind]: file }));
-          }} /><span className="certificate-file-name">{certificateFiles[kind]?.name ?? "Choose a file"}</span></label>
-          <button className="button button-dark" type="button" disabled={!certificateFiles[kind] || busyCertificate === kind} onClick={() => void submitCertificate(kind)}>{busyCertificate === kind ? "Submitting for verification…" : "Submit for verification"}</button></>}
+            setCertificateFiles((current) => ({ ...current, dealer: file }));
+          }} /><span className="certificate-file-name">{certificateFiles.dealer?.name ?? "Choose a file"}</span></label>
+          <button className="button button-dark" type="button" disabled={!certificateFiles.dealer || busyCertificate === "dealer"} onClick={() => void submitCertificate("dealer")}>{busyCertificate === "dealer" ? "Submitting for verification…" : "Submit for verification"}</button></>}
           {certificate?.status === "pending" && <p className="certificate-status-note">Received by the admin. Submission is locked while verification is pending.</p>}
           {certificate?.status === "approved" && <p className="certificate-status-note">Verified. Your account is enabled to list produce.</p>}
         </details>;
-      })}</div></>}
+      })()}</div></>}
       {dialog === "review" && role === "admin" && <><div className="dialog-kicker">ADMIN REVIEW</div><h2 id="dialog-title">Review queue</h2><p className="dialog-copy">Approved items appear on the market. Rejected items return to their owner with your message.</p><div className="submission-list">
         {pendingSellers.map((item) => <StaffTaskClaim type="listing_review" taskId={String(item.id)} enabled={false} onNotice={setNotice} key={`review-seller-${item.id}`}>{({ canAct }) => <article className="submission-item review-item"><div className="submission-title"><h3>{item.produce}</h3><span className="submission-status status-pending">Seller listing</span></div><p>{item.weight} {formatWeightUnit(item.unit)} · {money(item.price, item.currency)} · {item.seller}</p><p>{item.location} · {item.phone} · {item.email}</p>{item.image_gallery?.some(Boolean) && <button className="admin-review-gallery-button" type="button" onClick={() => showSellerGallery(item)}>View all photos</button>}<textarea className="review-message" aria-label={`Rejection message for ${item.produce}`} placeholder="Message to seller (required to reject)" value={rejectionMessages[`seller-${item.id}`] ?? ""} disabled={!canAct} onChange={(event) => updateReviewMessage(`seller-${item.id}`, event.target.value)} /><div className="submission-actions"><button className="button button-dark" type="button" disabled={!canAct} onClick={() => void reviewSubmission("seller", item.id, true)}>Approve</button><button className="button button-outline" type="button" disabled={!canAct} onClick={() => void reviewSubmission("seller", item.id, false)}>Reject</button></div></article>}</StaffTaskClaim>)}
         {pendingBuyers.map((item) => <StaffTaskClaim type="buyer_request_review" taskId={String(item.id)} enabled={false} onNotice={setNotice} key={`review-buyer-${item.id}`}>{({ canAct }) => <article className="submission-item review-item"><div className="submission-title"><h3>{item.produce}</h3><span className="submission-status status-pending">Buyer request</span></div><p>{item.weight} {formatWeightUnit(item.unit)} · {produceDetails(item.color, item.quality)}</p><p>{money(item.offer, item.currency)} · {item.buyer} · {item.phone} · {item.email}</p><textarea className="review-message" aria-label={`Rejection message for ${item.produce}`} placeholder="Message to buyer (required to reject)" value={rejectionMessages[`buyer-${item.id}`] ?? ""} disabled={!canAct} onChange={(event) => updateReviewMessage(`buyer-${item.id}`, event.target.value)} /><div className="submission-actions"><button className="button button-dark" type="button" disabled={!canAct} onClick={() => void reviewSubmission("buyer", item.id, true)}>Approve</button><button className="button button-outline" type="button" disabled={!canAct} onClick={() => void reviewSubmission("buyer", item.id, false)}>Reject</button></div></article>}</StaffTaskClaim>)}

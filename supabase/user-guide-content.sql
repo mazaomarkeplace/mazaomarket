@@ -25,7 +25,7 @@ One account can be used to buy, sell, or do both.
 
 For Individual Trader and Farmer/Producer accounts, enter your first name, surname, email, phone number, 20-digit Tanzania NIDA NIN, country, region, district, street address, and a password of at least 8 characters. Company accounts collect company details, representative details, contact information, location, and a password. Your username will be emailed to you.
 
-Choose an **Individual Trader**, **Farmer/Producer**, or **Company** account. Individual Trader accounts are for individuals who buy and resell produce; an approved seller licence is required. Farmer/Producer accounts are for farmers selling produce they grow and do not require a business licence. Company accounts register company details. Personal accounts still require a NIN. All account types use the same username and sign-in process.
+Choose an **Individual Trader**, **Farmer/Producer**, or **Company** account. Individual Trader accounts are for individuals who buy and resell produce and need an approved trader licence. Farmer/Producer accounts are for farmers selling produce they grow and do not need a licence for seller features. Company accounts register company details and need an approved business licence. Personal accounts still require a NIN. All account types use the same username and sign-in process.
 
 Sign in with your **username and password**—not your email address. If you already have an account but have not added your NIN, the site will ask you to add it before you continue. The site checks the NIN’s 20-digit format; it does not verify the number with NIDA. Only administrators can view it.
 
@@ -39,7 +39,7 @@ An active subscription is needed for your approved listing or buyer request to a
 
 ## 3. Get approved to sell
 
-Individual Trader and Company accounts must have an approved produce trader or broker licence before listing produce or sending private offers. Farmer/Producer accounts do not require a business licence for these seller features. An active account subscription is still required where applicable. Licence files can be PDF, JPEG, or PNG, up to **10 MB**. Wait for the licence review:
+Individual Trader accounts need an approved trader licence, while Company accounts need an approved business licence, before listing produce or sending private offers. Farmer/Producer accounts do not require a licence for these seller features. An active account subscription is still required where applicable. Licence files can be PDF, JPEG, or PNG, up to **10 MB**. Wait for the licence review:
 
 - **Pending:** it is being reviewed and cannot be replaced while under review.
 - **Rejected:** follow the review note and submit it again.
@@ -96,7 +96,7 @@ Akaunti moja inaweza kutumika kununua, kuuza, au kufanya yote mawili.
 
 Kwa akaunti za Individual Trader na Farmer/Producer, jaza jina la kwanza, jina la ukoo, barua pepe, namba ya simu, NIN ya Tanzania yenye tarakimu 20, nchi, mkoa, wilaya, anwani ya mtaa, na nenosiri lenye angalau herufi/tarakimu 8. Akaunti za Company hujaza maelezo ya kampuni, mwakilishi, mawasiliano, eneo na nenosiri. Jina lako la mtumiaji litatumwa kwa barua pepe.
 
-Chagua akaunti ya **Individual Trader**, **Farmer/Producer**, au **Company**. Akaunti ya Individual Trader ni kwa mtu anayenunua na kuuza tena mazao; leseni ya muuzaji iliyoidhinishwa inahitajika. Akaunti ya Farmer/Producer ni kwa mkulima anayeuza mazao aliyolima na haihitaji leseni ya biashara. Akaunti ya Company husajili maelezo ya kampuni. Akaunti binafsi bado zinahitaji NIN. Aina zote za akaunti hutumia jina lilelile la mtumiaji na njia ileile ya kuingia.
+Chagua akaunti ya **Individual Trader**, **Farmer/Producer**, au **Company**. Akaunti ya Individual Trader ni kwa mtu anayenunua na kuuza tena mazao na inahitaji leseni ya mfanyabiashara iliyoidhinishwa. Akaunti ya Farmer/Producer ni kwa mkulima anayeuza mazao aliyolima na haihitaji leseni kwa huduma za muuzaji. Akaunti ya Company husajili maelezo ya kampuni na inahitaji leseni ya biashara iliyoidhinishwa. Akaunti binafsi bado zinahitaji NIN. Aina zote za akaunti hutumia jina lilelile la mtumiaji na njia ileile ya kuingia.
 
 Ingia kwa kutumia **jina la mtumiaji na nenosiri**—si anwani ya barua pepe. Ikiwa tayari una akaunti lakini hujaongeza NIN, tovuti itakuomba uiongeze kabla ya kuendelea. Tovuti hukagua tu kama NIN ina tarakimu 20; haihakiki namba hiyo kupitia NIDA. Wasimamizi pekee ndio wanaoweza kuiona.
 
@@ -110,7 +110,7 @@ Usajili unaoendelea unahitajika ili tangazo lako lililoidhinishwa au ombi lako l
 
 ## 3. Pata idhini ya kuuza
 
-Akaunti za Individual Trader na Company lazima ziwe na leseni iliyoidhinishwa ya mfanyabiashara au dalali wa mazao kabla ya kutangaza mazao au kutuma ofa za faragha. Akaunti za Farmer/Producer hazihitaji leseni ya biashara kwa huduma hizi za muuzaji. Usajili unaoendelea bado unahitajika pale inapohusika. Faili za leseni zinaweza kuwa PDF, JPEG au PNG, hadi **MB 10**. Subiri ukaguzi wa leseni:
+Akaunti za Individual Trader zinahitaji leseni ya mfanyabiashara iliyoidhinishwa, na akaunti za Company zinahitaji leseni ya biashara iliyoidhinishwa, kabla ya kutangaza mazao au kutuma ofa za faragha. Akaunti za Farmer/Producer hazihitaji leseni kwa huduma hizi za muuzaji. Usajili unaoendelea bado unahitajika pale inapohusika. Faili za leseni zinaweza kuwa PDF, JPEG au PNG, hadi **MB 10**. Subiri ukaguzi wa leseni:
 
 - **Inasubiri:** inakaguliwa; huwezi kuibadilisha wakati ukaguzi unaendelea.
 - **Imekataliwa:** fuata maelezo ya ukaguzi kisha itume tena.

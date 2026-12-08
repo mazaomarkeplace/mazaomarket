@@ -4,12 +4,10 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getWebsiteAccountId } from "@/lib/website-session";
 
-const certificateKinds = ["dealer", "broker"] as const;
-type CertificateKind = typeof certificateKinds[number];
 const maxFileSize = 10 * 1024 * 1024;
 
-function isCertificateKind(value: FormDataEntryValue | null): value is CertificateKind {
-  return typeof value === "string" && certificateKinds.includes(value as CertificateKind);
+function isCertificateKind(value: FormDataEntryValue | null): value is "dealer" {
+  return value === "dealer";
 }
 
 function identifyFile(bytes: Buffer) {
@@ -51,7 +49,7 @@ export async function POST(request: Request) {
   const kind = form.get("kind");
   const file = form.get("file");
   if (!isCertificateKind(kind) || !(file instanceof File) || !file.size) {
-    return NextResponse.json({ error: "Choose a produce trader or produce broker licence file." }, { status: 400 });
+    return NextResponse.json({ error: "Choose a trader or business licence file." }, { status: 400 });
   }
   if (file.size > maxFileSize) return NextResponse.json({ error: "Licence files must be 10 MB or smaller." }, { status: 400 });
 

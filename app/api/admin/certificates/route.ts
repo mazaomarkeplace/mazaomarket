@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     if (error) throw error;
     const accountIds = [...new Set((rows ?? []).map((row) => row.website_user_id))];
     const { data: accounts, error: accountError } = accountIds.length
-      ? await admin.from("website_accounts").select("id, username, display_name, email").in("id", accountIds)
+      ? await admin.from("website_accounts").select("id, username, display_name, email, account_type").in("id", accountIds)
       : { data: [], error: null };
     if (accountError) throw accountError;
     const accountById = new Map((accounts ?? []).map((account) => [account.id, account]));
@@ -26,7 +26,9 @@ export async function GET(request: Request) {
       const account = accountById.get(row.website_user_id);
       return {
         ...row,
-        account: staff && account ? { username: account.username, display_name: account.display_name } : account,
+        account: staff && account
+          ? { username: account.username, display_name: account.display_name, account_type: account.account_type }
+          : account,
         signed_url: signed?.signedUrl ?? "",
       };
     }));

@@ -39,9 +39,9 @@ function validEmail(value: string | null) {
   return Boolean(value && value.length <= 254 && /^\S+@\S+\.\S+$/.test(value));
 }
 
-function getPendingSubmissionRequirements(kind: "seller" | "buyer", sellerLicenceRequired: boolean, hasApprovedSellerLicence: boolean, hasActiveSubscription: boolean) {
+function getPendingSubmissionRequirements(kind: "seller" | "buyer", sellerLicenceRequired: boolean, hasApprovedSellerLicence: boolean, hasActiveSubscription: boolean, sellerLicenceLabel: string) {
   return [
-    ...(kind === "seller" && sellerLicenceRequired && !hasApprovedSellerLicence ? ["approved seller licence"] : []),
+    ...(kind === "seller" && sellerLicenceRequired && !hasApprovedSellerLicence ? [`approved ${sellerLicenceLabel}`] : []),
     ...(!hasActiveSubscription ? ["active account subscription"] : []),
   ];
 }
@@ -73,7 +73,7 @@ async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>
 async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   if (table === "listings") {
     const { data, error } = await admin.from("listings")
-      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
+      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, marketplace_state")
       .eq("website_user_id", accountId)
       .eq("status", "approved")
       .eq("is_active", true)
@@ -82,16 +82,22 @@ async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminC
     const listings = data ?? [];
     if (listings.length === 0) return [];
     const listingIds = listings.map((listing) => listing.id);
-    const [cartResult, orderResult] = await Promise.all([
+    const imagePaths = listings.flatMap((listing) => listing.image_path ? [listing.image_path] : []);
+    const [cartResult, orderResult, signedImagesResult] = await Promise.all([
       admin.from("marketplace_cart_items").select("listing_id").in("listing_id", listingIds),
       admin.from("marketplace_order_items").select("listing_id, status").in("listing_id", listingIds)
         .in("status", ["awaiting_seller", "awaiting_payment", "payment_submitted", "paid", "shipped", "delivered", "disputed", "payout_due", "refund_due"]),
+      imagePaths.length ? admin.storage.from("produce-images").createSignedUrls(imagePaths, 3600) : Promise.resolve(null),
     ]);
     if (cartResult.error) throw cartResult.error;
     if (orderResult.error) throw orderResult.error;
+    if (signedImagesResult?.error) throw signedImagesResult.error;
+    const signedImageError = signedImagesResult?.data?.find((image) => image.error)?.error;
+    if (signedImageError) throw new Error("Could not prepare listing images.");
     const cartListingIds = new Set((cartResult.data ?? []).map((item) => item.listing_id));
     const orderedListingIds = new Set((orderResult.data ?? []).map((item) => item.listing_id));
-    return Promise.all((data ?? []).map(async (row) => {
+    const signedImageUrls = new Map((signedImagesResult?.data ?? []).map((image) => [image.path, image.signedUrl ?? ""]));
+    return listings.map((row) => {
       const inCart = cartListingIds.has(row.id);
       const hasOrder = orderedListingIds.has(row.id);
       const canManage = row.marketplace_state === "available" && !inCart && !hasOrder;
@@ -102,15 +108,6 @@ async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminC
           : hasOrder
             ? "This product is linked to an order."
             : null;
-      const [signedImage, signedGallery] = await Promise.all([
-        row.image_path ? admin.storage.from("produce-images").createSignedUrl(row.image_path, 3600) : Promise.resolve({ data: null, error: null }),
-        Array.isArray(row.image_gallery_paths)
-          ? Promise.all(row.image_gallery_paths.map((path: string) => admin.storage.from("produce-images").createSignedUrl(path, 3600)))
-          : Promise.resolve([]),
-      ]);
-      if (signedImage.error) throw signedImage.error;
-      const galleryError = signedGallery.find((result) => result.error)?.error;
-      if (galleryError) throw galleryError;
       return {
         ...row,
         minimum_purchase_weight: Number(row.available_weight) > 0
@@ -118,10 +115,9 @@ async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminC
           : row.minimum_purchase_weight,
         can_manage: canManage,
         manage_block_reason: manageBlockReason,
-        signed_image_url: signedImage.data?.signedUrl ?? "",
-        signed_image_gallery_urls: signedGallery.map((result) => result.data?.signedUrl ?? ""),
+        signed_image_url: row.image_path ? signedImageUrls.get(row.image_path) ?? "" : "",
       };
-    }));
+    });
   }
   const { data, error } = await admin.from("buy_requests")
     .select("id, produce_name, weight, unit, color, shape, quality, offer, currency, location, is_active")
@@ -175,6 +171,15 @@ export async function GET(request: Request) {
     const accountId = await getWebsiteAccountId(request);
     if (!accountId) return NextResponse.json({ error: "Sign in to view your submissions." }, { status: 401 });
     const admin = createSupabaseAdminClient();
+    const marketPanel = new URL(request.url).searchParams.get("market");
+    if (marketPanel === "selling" || marketPanel === "buying") {
+      const marketRows = await readOwnedMarketRows(admin, marketPanel === "selling" ? "listings" : "buy_requests", accountId);
+      return NextResponse.json(
+        marketPanel === "selling" ? { marketSellers: marketRows } : { marketBuyers: marketRows },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (marketPanel !== null) return NextResponse.json({ error: "Choose selling or buying items." }, { status: 400 });
     const [sellers, buyers, marketSellers, marketBuyers] = await Promise.all([
       readOwnedRows(admin, "listings", accountId),
       readOwnedRows(admin, "buy_requests", accountId),
@@ -184,6 +189,7 @@ export async function GET(request: Request) {
     const hasPendingSubmissions = sellers.some((item) => item.status === "pending") || buyers.some((item) => item.status === "pending");
     let autoPublishSubmissions = false;
     let sellerLicenceRequired = true;
+    let sellerLicenceLabel = "trader licence";
     let hasApprovedSellerLicence = false;
     let hasActiveSubscription = false;
     if (hasPendingSubmissions) {
@@ -195,6 +201,7 @@ export async function GET(request: Request) {
       const postingSettings = postingSettingsResult.data;
       autoPublishSubmissions = postingSettings.auto_publish_submissions;
       sellerLicenceRequired = accountResult.data.account_type !== "farmer_producer";
+      sellerLicenceLabel = accountResult.data.account_type === "company" ? "business licence" : "trader licence";
       if (autoPublishSubmissions) {
         const now = new Date().toISOString();
         const [licenceResult, subscriptionResult] = await Promise.all([
@@ -219,7 +226,7 @@ export async function GET(request: Request) {
     const withPendingReason = (rows: typeof sellers, kind: "seller" | "buyer") => rows.map((item) => {
       if (item.status !== "pending") return item;
       if (!autoPublishSubmissions) return { ...item, pending_reason: "Your submission is waiting for admin review." };
-      const requirements = getPendingSubmissionRequirements(kind, sellerLicenceRequired, hasApprovedSellerLicence, hasActiveSubscription);
+      const requirements = getPendingSubmissionRequirements(kind, sellerLicenceRequired, hasApprovedSellerLicence, hasActiveSubscription, sellerLicenceLabel);
       return {
         ...item,
         pending_reason: requirements.length
@@ -297,6 +304,7 @@ export async function POST(request: Request) {
   }
   const autoPublishSubmissions = postingSettings.auto_publish_submissions;
   const sellerLicenceRequired = sellerProfile?.account_type !== "farmer_producer";
+  const sellerLicenceLabel = sellerProfile?.account_type === "company" ? "business licence" : "trader licence";
   if (text(values, "currency", 3) === "USD") {
     const { data: currencySettings, error } = await admin.from("marketplace_settings")
       .select("usd_enabled")
@@ -316,7 +324,7 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: "Could not verify your seller licence." }, { status: 503 });
     hasApprovedSellerLicence = Boolean(count);
     if (!hasApprovedSellerLicence && !autoPublishSubmissions) {
-      return NextResponse.json({ error: "An approved produce trader licence is required before listing produce." }, { status: 403 });
+      return NextResponse.json({ error: `An approved ${sellerLicenceLabel} is required before listing produce.` }, { status: 403 });
     }
   }
   let hasActiveSubscription = false;
@@ -333,7 +341,7 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: "Could not verify your account subscription." }, { status: 503 });
     hasActiveSubscription = Boolean(activeSubscription);
   }
-  const pendingRequirements = getPendingSubmissionRequirements(kind, sellerLicenceRequired, hasApprovedSellerLicence, hasActiveSubscription);
+  const pendingRequirements = getPendingSubmissionRequirements(kind, sellerLicenceRequired, hasApprovedSellerLicence, hasActiveSubscription, sellerLicenceLabel);
   const id = Number(body.id);
   const editing = Number.isSafeInteger(id) && id > 0;
   const { data: draft, error: draftError } = await admin.from("website_account_drafts")
