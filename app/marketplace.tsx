@@ -5989,7 +5989,7 @@ export default function Marketplace() {
             {pendingSubscriptions.length ? <div className="admin-subscription-request-list">{pendingSubscriptions.map((subscription) => <StaffTaskClaim type="subscription_payment" taskId={subscription.id} enabled={role === "staff"} onNotice={setNotice} key={subscription.id}>{({ canAct }) => <article className="admin-subscription-request">
               <div className="admin-subscription-request-heading"><div><strong>{subscription.account?.display_name ?? "Account"}</strong><span>{subscription.account?.username ?? "Unknown user"} · {subscription.account?.email ?? ""}</span></div><span className="admin-subscription-pending">Payment pending</span></div>
               <p>{subscription.months} month{subscription.months === 1 ? "" : "s"} · {money(Number(subscription.amount).toFixed(subscription.currency === "USD" ? 2 : 0), subscription.currency)} · Requested {new Date(subscription.requested_at).toLocaleString()}</p>
-              <p><strong>Payment reference:</strong> {subscription.payment_reference || "Not provided for this older request"}</p>
+              <p><strong>Payment reference number:</strong> {subscription.payment_reference || "Not provided for this older request"}</p>
               {subscription.payment_receipt_url ? <p><a href={subscription.payment_receipt_url} target="_blank" rel="noopener noreferrer">Open uploaded payment receipt</a></p> : <p>No receipt was attached to this older request.</p>}
               <label className="field-label admin-subscription-review-note">Rejection reason<textarea className="text-input" rows={2} maxLength={500} value={subscriptionRejectionNotes[subscription.id] ?? ""} onChange={(event) => setSubscriptionRejectionNotes((current) => ({ ...current, [subscription.id]: event.target.value }))} placeholder="Explain what needs to be corrected" /></label>
               <div className="admin-subscription-request-actions">
@@ -6465,7 +6465,7 @@ export default function Marketplace() {
           {pendingUserSubscription && <div className="user-subscription-status is-pending">
             <strong>Payment awaiting admin confirmation</strong>
             <span>{pendingUserSubscription.months} month{pendingUserSubscription.months === 1 ? "" : "s"} · {money(Number(pendingUserSubscription.amount).toFixed(pendingUserSubscription.currency === "USD" ? 2 : 0), pendingUserSubscription.currency)} · Requested {new Date(pendingUserSubscription.requested_at).toLocaleString()}</span>
-            {pendingUserSubscription.payment_reference && <span>Payment reference: {pendingUserSubscription.payment_reference}</span>}
+            {pendingUserSubscription.payment_reference && <span>Payment reference number: {pendingUserSubscription.payment_reference}</span>}
             <span>Your subscription period starts after the admin confirms the payment.</span>
           </div>}
           {!activeSubscription && !pendingUserSubscription && previousSubscription && <div className={`user-subscription-status is-${previousSubscription.status}`}>
@@ -6499,7 +6499,7 @@ export default function Marketplace() {
                   <input type="hidden" name="planId" value={plan.id} />
                   <input type="hidden" name="currency" value={selectedSubscriptionRequest.currency} />
                   <p>After paying <strong>{money(Number(selectedSubscriptionRequest.currency === "USD" ? plan.price_usd : plan.price_tzs).toFixed(selectedSubscriptionRequest.currency === "USD" ? 2 : 0), selectedSubscriptionRequest.currency)}</strong>, enter the transaction reference and attach the receipt.</p>
-                  <label className="field-label">Payment reference<input className="text-input" name="paymentReference" type="text" minLength={3} maxLength={120} required autoComplete="off" /></label>
+                  <label className="field-label">Payment reference number<input className="text-input" name="paymentReference" type="text" minLength={3} maxLength={120} required autoComplete="off" /></label>
                   <label className="field-label">Payment receipt (PDF, JPEG, or PNG)<input className="text-input" name="paymentReceipt" type="file" accept="application/pdf,image/jpeg,image/png" required onChange={(event) => setSubscriptionReceiptName(event.currentTarget.files?.[0]?.name ?? "")} /></label>
                   {subscriptionReceiptName && <span className="user-subscription-receipt-name">Selected: {subscriptionReceiptName}</span>}
                   <span className="user-subscription-receipt-help">Maximum file size: 4 MB.</span>
