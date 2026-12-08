@@ -2155,9 +2155,14 @@ export default function Marketplace() {
     if (!isSupabaseConfigured) return;
     let active = true;
     let boundaryTimer: number | undefined;
+    let marketHoursController: AbortController | null = null;
     const refreshMarketHours = async () => {
+      if (marketHoursController) return;
+      const controller = new AbortController();
+      marketHoursController = controller;
+      const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
       try {
-        const response = await fetch("/api/market-hours", { cache: "no-store" });
+        const response = await fetch("/api/market-hours", { cache: "no-store", signal: controller.signal });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not load market hours.");
         const schedule = result.schedule as MarketHoursSchedule;
@@ -2194,6 +2199,9 @@ export default function Marketplace() {
         setNextMarketOpenAt(null);
         setMarketHoursError(error instanceof Error ? error.message : "Could not verify market hours.");
         setMarketHoursLoaded(true);
+      } finally {
+        window.clearTimeout(timeoutId);
+        if (marketHoursController === controller) marketHoursController = null;
       }
     };
     void refreshMarketHours();
@@ -2203,6 +2211,7 @@ export default function Marketplace() {
     const removeResumeListener = onBrowserResume(refreshMarketHours);
     return () => {
       active = false;
+      marketHoursController?.abort();
       window.clearInterval(interval);
       if (boundaryTimer !== undefined) window.clearTimeout(boundaryTimer);
       removeResumeListener();

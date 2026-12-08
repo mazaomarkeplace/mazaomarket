@@ -4,16 +4,26 @@ import { getAdminClient } from "@/lib/admin-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
 export async function GET() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15_000);
   try {
     const admin = createSupabaseAdminClient();
     const { data, error } = await admin.from("marketplace_settings")
       .select("usd_enabled")
       .eq("id", true)
+      .abortSignal(controller.signal)
       .single();
     if (error) throw error;
     return NextResponse.json({ usdEnabled: data.usd_enabled }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return NextResponse.json({ error: "Could not load marketplace currency settings." }, { status: 503 });
+  } catch (error) {
+    if (!controller.signal.aborted) console.error("Could not load marketplace currency settings.", error);
+    return NextResponse.json({
+      error: controller.signal.aborted
+        ? "Marketplace currency settings are taking too long to load. Please try again."
+        : "Could not load marketplace currency settings.",
+    }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 

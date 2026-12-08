@@ -4,11 +4,14 @@ import { getAdminClient } from "@/lib/admin-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
 export async function GET() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15_000);
   try {
     const { data, error } = await createSupabaseAdminClient()
       .from("marketplace_settings")
       .select("auto_publish_submissions")
       .eq("id", true)
+      .abortSignal(controller.signal)
       .single();
     if (error) throw error;
     return NextResponse.json(
@@ -16,8 +19,14 @@ export async function GET() {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
-    console.error("Could not load automatic marketplace posting setting.", error);
-    return NextResponse.json({ error: "Could not load the posting setting. Run supabase/automatic-submission-publishing.sql." }, { status: 503 });
+    if (!controller.signal.aborted) console.error("Could not load automatic marketplace posting setting.", error);
+    return NextResponse.json({
+      error: controller.signal.aborted
+        ? "The automatic posting setting is taking too long to load. Please try again."
+        : "Could not load the posting setting. Run supabase/automatic-submission-publishing.sql.",
+    }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
