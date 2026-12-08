@@ -6327,12 +6327,12 @@ export default function Marketplace() {
               : "Choose the type of account you want to create."}</p>
             {!registrationAccountType
               ? <div className="account-type-options">
+                    <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("farmer_producer")}>
+                      <strong>Farmer/Producer Account</strong><span>For farmers selling produce they grow; no business licence required.</span><ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
                     <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("individual_trader")}>
                       <strong>Individual Trader Account</strong><span>For individuals who buy and resell produce.</span><ArrowUpRight size={14} aria-hidden="true" />
                     </button>
-                    <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("farmer_producer")}>
-                      <strong>Farmer/Producer Account</strong><span>For farmers selling produce they grow; no business licence required.</span><ArrowUpRight size={14} aria-hidden="true" />
-                </button>
                 <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("company")}>
                   <strong>Company Account</strong><span>For company business.</span><ArrowUpRight size={14} aria-hidden="true" />
                 </button>
