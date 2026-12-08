@@ -688,14 +688,18 @@ async function loadMarketplaceListings(
     ];
 
     let fetchedRows: Awaited<ReturnType<(typeof attempts)[number]>>["data"] = null;
-    for (const attempt of attempts) {
+    for (let index = 0; index < attempts.length; index += 1) {
       try {
-        const { data, error } = await attempt();
+        const { data, error } = await attempts[index]();
         if (error) throw error;
         fetchedRows = data ?? [];
         break;
-      } catch {
-        // Try the next fallback view before treating the marketplace as unavailable.
+      } catch (error) {
+        const code = typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+        const canUseFallback = index === 0 &&
+          typeof code === "string" &&
+          ["42P01", "42703", "PGRST204", "PGRST205"].includes(code);
+        if (!canUseFallback) throw error;
       }
     }
 
@@ -1585,7 +1589,7 @@ export default function Marketplace() {
       }
     };
     void refreshAccountCounts();
-    const interval = window.setInterval(() => void refreshAccountCounts(), 30_000);
+    const interval = window.setInterval(() => void refreshAccountCounts(), 60_000);
     const removeResumeListener = onBrowserResume(refreshAccountCounts);
     return () => {
       active = false;
