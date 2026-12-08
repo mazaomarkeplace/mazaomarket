@@ -141,7 +141,7 @@ export default function BankInformationPanel({ onNotice }: { onNotice: (message:
 
   return <section className="bank-information-panel">
     <div className="dialog-kicker">SELLER PAYOUT DETAILS</div>
-    <h2 id="dialog-title">Payout Information</h2>
+    <h2 id="dialog-title">My bank details</h2>
     <p className="dialog-copy">Choose a bank account, mobile money number, or Lipa number for receiving payments from your sales. You can save several methods and select one as your primary payout method.</p>
     {loading ? <p className="admin-empty">Loading your payout information…</p> : loadError ? <div className="user-bank-information-error"><p>{loadError}</p><button className="button button-outline" type="button" onClick={() => {
       setLoading(true);

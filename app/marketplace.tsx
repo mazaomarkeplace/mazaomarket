@@ -6041,7 +6041,7 @@ export default function Marketplace() {
             {user ? <>
               {role === "user" ? <>
                 <button type="button" onClick={() => { setDialog("bank-information"); setMenuOpen(false); }}>
-                  Payout Information <ArrowUpRight size={15} />
+                  My bank details <ArrowUpRight size={15} />
                 </button>
                 <button type="button" onClick={() => { setDialog("subscription"); setMenuOpen(false); void loadUserSubscriptions(); }}>
                   Subscription <ArrowUpRight size={15} />

@@ -295,6 +295,7 @@ export const publicTranslationPhrases = [
   "Most listed produce on the market",
   "Most requested produce",
   "My Buying Requests on market",
+  "My bank details",
   "My Produce Listings on market",
   "My cart ({{value1}})",
   "My licence",
