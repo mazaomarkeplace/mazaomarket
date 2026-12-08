@@ -249,6 +249,20 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-currency-switch:disabled { cursor: wait; opacity: .6; }
 .admin-currency-switch:focus-visible { outline: 2px solid #58805e; outline-offset: 3px; }
 .admin-subscriptions { max-width: 1100px; margin: 0 auto; }
+.admin-subscription-plan-settings { margin-bottom: 28px; border: 2px solid var(--panel-outline); border-radius: 4px; background: #fff; }
+.admin-subscription-plan-settings-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.admin-subscription-plan-settings-summary::-webkit-details-marker { display: none; }
+.admin-subscription-plan-settings-summary > span:first-child { display: grid; gap: 4px; }
+.admin-subscription-plan-settings-summary > span:first-child > span { color: #778075; font-size: 9px; font-weight: 700; letter-spacing: .08em; }
+.admin-subscription-plan-settings-summary strong { color: #354b39; font-size: 13px; }
+.admin-subscription-plan-settings-summary > span:last-child { display: flex; align-items: center; gap: 10px; color: #778075; font-size: 10px; }
+.admin-subscription-plan-settings[open] > .admin-subscription-plan-settings-summary { border-bottom: 1px solid var(--panel-outline); }
+.admin-subscription-plan-settings-chevron { transition: transform .18s ease; }
+.admin-subscription-plan-settings[open] .admin-subscription-plan-settings-chevron { transform: rotate(180deg); }
+.admin-subscription-plan-settings-content { padding: 16px; }
+.admin-subscription-plan-settings-content .admin-subscription-help { margin: 0 0 16px; }
+.admin-subscription-plan-settings-content .admin-subscription-plan-form { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.admin-subscription-plan-settings-content .admin-subscription-plans { margin-top: 24px; padding: 0; border: 0; border-radius: 0; }
 .admin-subscription-help { margin: -2px 0 18px; color: #778075; font-size: 10px; line-height: 1.6; }
 .admin-subscription-plan-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 12px; padding: 16px; border: 1px solid #e1e5dd; background: #fbfcf9; }
 .admin-subscription-plan-actions, .admin-subscription-request-actions { display: flex; flex-wrap: wrap; gap: 8px; }

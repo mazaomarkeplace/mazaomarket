@@ -5989,22 +5989,28 @@ export default function Marketplace() {
         {activeAdminPanel === "faq" && role === "admin" && <AdminUserGuide section="faq" onNotice={setNotice} />}
         {activeAdminPanel === "subscriptions" && (role === "admin" || staffCan("subscription_payment_confirmations")) && <section className="admin-subscriptions" aria-labelledby="admin-subscriptions-heading">
           <div className="admin-queue-heading"><div><span>SELLER AND BUYER ACCESS</span><h2 id="admin-subscriptions-heading">{role === "admin" ? "Seller/buyer subscription" : "Subscription Payment Confirmations"}</h2></div><button className="button button-outline" type="button" disabled={busyActions.has("subscription-refresh")} onClick={() => void withProgress("subscription-refresh", async () => { try { await refreshAdminSubscriptions(); } catch (error) { setNotice(error instanceof Error ? error.message : "Could not refresh subscriptions."); } })}><RefreshCw size={14} /> Refresh</button></div>
-          {role === "admin" && <>
-          <p className="admin-subscription-help">Plans use calendar months in Tanzania time, not fixed 30-day periods. For example, a one-month plan confirmed at 10:00 on 12 December expires at 10:00 on 11 January. Saving a duration that already exists updates its price; previous subscriptions keep their original price and duration.</p>
-          <form className="admin-subscription-plan-form" onSubmit={(event) => void saveSubscriptionPlan(event)}>
-            <label className="field-label">Months<input className="text-input" type="number" name="months" min="1" max="120" step="1" required value={subscriptionPlanForm.months} onChange={(event) => setSubscriptionPlanForm((current) => ({ ...current, months: event.target.value }))} /></label>
-            <label className="field-label">Amount in TSh<input className="text-input" type="number" name="price_tzs" min="0.01" step="0.01" required value={subscriptionPlanForm.price_tzs} onChange={(event) => setSubscriptionPlanForm((current) => ({ ...current, price_tzs: event.target.value }))} /></label>
-            <label className="field-label">Amount in USD<input className="text-input" type="number" name="price_usd" min="0.01" step="0.01" required value={subscriptionPlanForm.price_usd} onChange={(event) => setSubscriptionPlanForm((current) => ({ ...current, price_usd: event.target.value }))} /></label>
-            <div className="admin-subscription-plan-actions"><button className="button button-dark" type="submit" disabled={busyActions.has("subscription-plan-save")}>{busyActions.has("subscription-plan-save") ? "Saving…" : editingSubscriptionPlanId ? "Update plan" : "Save plan"}</button>{editingSubscriptionPlanId && <button className="button button-outline" type="button" onClick={() => { setEditingSubscriptionPlanId(null); setSubscriptionPlanForm({ months: "", price_tzs: "", price_usd: "" }); }}>Cancel</button>}</div>
-          </form>
-          <div className="admin-subscription-plans">
-            <div className="admin-queue-heading"><div><span>AVAILABLE PLANS</span><h3>Saved durations</h3></div><strong>{subscriptionPlans.length}</strong></div>
-            {subscriptionPlans.length ? <div className="admin-subscription-plan-list">{subscriptionPlans.map((plan) => <article className="admin-subscription-plan" key={plan.id}>
-              <div><strong>{plan.months} month{plan.months === 1 ? "" : "s"}</strong><span>{money(plan.price_tzs, "TZS")} · {money(Number(plan.price_usd).toFixed(2), "USD")}</span></div>
-              <button className="button button-outline" type="button" onClick={() => { setEditingSubscriptionPlanId(plan.id); setSubscriptionPlanForm({ months: String(plan.months), price_tzs: String(plan.price_tzs), price_usd: String(plan.price_usd) }); }}>Edit</button>
-            </article>)}</div> : <p className="admin-empty">No subscription plans saved yet.</p>}
-          </div>
-          </>}
+          {role === "admin" && <details className="admin-subscription-plan-settings">
+            <summary className="admin-subscription-plan-settings-summary">
+              <span><span>PLAN MANAGEMENT</span><strong>Manage subscription plans</strong></span>
+              <span>{subscriptionPlans.length} saved plan{subscriptionPlans.length === 1 ? "" : "s"}<ChevronDown className="admin-subscription-plan-settings-chevron" size={16} aria-hidden="true" /></span>
+            </summary>
+            <div className="admin-subscription-plan-settings-content">
+              <p className="admin-subscription-help">Plans use calendar months in Tanzania time, not fixed 30-day periods. For example, a one-month plan confirmed at 10:00 on 12 December expires at 10:00 on 11 January. Saving a duration that already exists updates its price; previous subscriptions keep their original price and duration.</p>
+              <form className="admin-subscription-plan-form" onSubmit={(event) => void saveSubscriptionPlan(event)}>
+                <label className="field-label">Months<input className="text-input" type="number" name="months" min="1" max="120" step="1" required value={subscriptionPlanForm.months} onChange={(event) => setSubscriptionPlanForm((current) => ({ ...current, months: event.target.value }))} /></label>
+                <label className="field-label">Amount in TSh<input className="text-input" type="number" name="price_tzs" min="0.01" step="0.01" required value={subscriptionPlanForm.price_tzs} onChange={(event) => setSubscriptionPlanForm((current) => ({ ...current, price_tzs: event.target.value }))} /></label>
+                <label className="field-label">Amount in USD<input className="text-input" type="number" name="price_usd" min="0.01" step="0.01" required value={subscriptionPlanForm.price_usd} onChange={(event) => setSubscriptionPlanForm((current) => ({ ...current, price_usd: event.target.value }))} /></label>
+                <div className="admin-subscription-plan-actions"><button className="button button-dark" type="submit" disabled={busyActions.has("subscription-plan-save")}>{busyActions.has("subscription-plan-save") ? "Saving…" : editingSubscriptionPlanId ? "Update plan" : "Save plan"}</button>{editingSubscriptionPlanId && <button className="button button-outline" type="button" onClick={() => { setEditingSubscriptionPlanId(null); setSubscriptionPlanForm({ months: "", price_tzs: "", price_usd: "" }); }}>Cancel</button>}</div>
+              </form>
+              <div className="admin-subscription-plans">
+                <div className="admin-queue-heading"><div><span>AVAILABLE PLANS</span><h3>Saved durations</h3></div><strong>{subscriptionPlans.length}</strong></div>
+                {subscriptionPlans.length ? <div className="admin-subscription-plan-list">{subscriptionPlans.map((plan) => <article className="admin-subscription-plan" key={plan.id}>
+                  <div><strong>{plan.months} month{plan.months === 1 ? "" : "s"}</strong><span>{money(plan.price_tzs, "TZS")} · {money(Number(plan.price_usd).toFixed(2), "USD")}</span></div>
+                  <button className="button button-outline" type="button" onClick={() => { setEditingSubscriptionPlanId(plan.id); setSubscriptionPlanForm({ months: String(plan.months), price_tzs: String(plan.price_tzs), price_usd: String(plan.price_usd) }); }}>Edit</button>
+                </article>)}</div> : <p className="admin-empty">No subscription plans saved yet.</p>}
+              </div>
+            </div>
+          </details>}
           <div className="admin-subscription-requests">
             <div className="admin-queue-heading"><div><span>PAYMENT CONFIRMATION</span><h3>Pending subscription confirmation</h3></div><strong>{pendingSubscriptions.length}</strong></div>
             {pendingSubscriptions.length ? <div className="admin-subscription-request-list">{pendingSubscriptions.map((subscription) => <StaffTaskClaim type="subscription_payment" taskId={subscription.id} enabled={role === "staff"} onNotice={setNotice} key={subscription.id}>{({ canAct }) => <article className="admin-subscription-request">
