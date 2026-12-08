@@ -8,7 +8,7 @@ export const SELLER_CARD_POSITION_ITEMS = [
   { key: "variety", label: "Variety" },
   { key: "stockLabel", label: "Stock label" },
   { key: "stockValue", label: "Stock quantity" },
-  { key: "minimumOrderLabel", label: "Minimum order label" },
+  { key: "minimumOrderLabel", label: "Min order label" },
   { key: "minimumOrderValue", label: "Minimum order quantity" },
   { key: "price", label: "Price" },
   { key: "grade", label: "Grade" },

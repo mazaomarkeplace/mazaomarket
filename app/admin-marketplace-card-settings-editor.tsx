@@ -78,6 +78,11 @@ const SIZE_FIELDS: { key: SizeKey; label: string; min: number; max: number }[] =
   { key: "detailsPhoneSize", label: "Details · phone", min: 7, max: 14 },
 ];
 
+const POSITION_MODES = [
+  { key: "desktop", label: "Desktop", horizontalAxis: "desktopX", verticalAxis: "desktopY" },
+  { key: "phone", label: "Phone", horizontalAxis: "phoneX", verticalAxis: "phoneY" },
+] as const;
+
 const COLOR_FIELDS: { key: ColorKey; label: string; sellerDefault: string; buyerDefault: string }[] = [
   { key: "titleColor", label: "Title", sellerDefault: "#26382e", buyerDefault: "#f6f7f1" },
   { key: "priceColor", label: "Price / offer", sellerDefault: "#395c46", buyerDefault: "#d2ee77" },
@@ -153,8 +158,6 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
     if (await onSave(resetDraft)) setDraft(copyAppearance(resetDraft));
   };
   const positionItems = kind === "seller" ? SELLER_CARD_POSITION_ITEMS : BUYER_CARD_POSITION_ITEMS;
-  const horizontalAxis = previewMode === "desktop" ? "desktopX" : "phoneX";
-  const verticalAxis = previewMode === "desktop" ? "desktopY" : "phoneY";
 
   return <section className="admin-marketplace-card-editor" aria-label="Marketplace card styling editor">
     <div className="admin-marketplace-card-editor-heading">
@@ -187,7 +190,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
                 <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3><span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "variety")}>Katumani</span></div></div>
                 <div className="seller-stock-row">
                   <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockLabel")}>Available</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockValue")}>50 kg</strong></div>
-                  <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderLabel")}>Minimum order</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderValue")}>1 kg</strong></div>
+                  <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderLabel")}>Min order</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderValue")}>1 kg</strong></div>
                 </div>
                 <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000 / kg</div><span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "grade")}>Grade 1</span></div>
                 <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Morogoro</span></div>
@@ -220,22 +223,27 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
       </fieldset>
 
       <section className="admin-marketplace-card-position-controls" aria-labelledby="admin-marketplace-card-position-heading">
-        <div><h4 id="admin-marketplace-card-position-heading">Individual element design</h4><p>Adjust position, text color, and desktop/phone font size for each card item. Controls match the {previewMode} preview.</p></div>
+        <div><h4 id="admin-marketplace-card-position-heading">Individual element design</h4><p>Adjust desktop and phone positions independently for each item, along with text color and font sizes.</p></div>
         <div className="admin-marketplace-card-position-list">
           {positionItems.map((item) => {
             const position = settings.positions[item.key] ?? { desktopX: 0, desktopY: 0, phoneX: 0, phoneY: 0 };
             const elementStyle = settings.elementStyles[item.key] ?? { color: null, desktopSize: null, phoneSize: null };
-            const horizontal = position[horizontalAxis];
-            const vertical = position[verticalAxis];
             return <details className="admin-marketplace-card-position-item" key={item.key}>
               <summary>{item.label}</summary>
               <div>
-                <label className="field-label">Horizontal offset: {horizontal}px
-                  <input aria-label={`${kind} ${item.label} ${previewMode} horizontal offset`} type="range" min={-120} max={120} step={1} value={horizontal} onChange={(event) => updatePosition(item.key, horizontalAxis, Number(event.target.value))} />
-                </label>
-                <label className="field-label">Vertical offset: {vertical}px
-                  <input aria-label={`${kind} ${item.label} ${previewMode} vertical offset`} type="range" min={-180} max={180} step={1} value={vertical} onChange={(event) => updatePosition(item.key, verticalAxis, Number(event.target.value))} />
-                </label>
+                {POSITION_MODES.map(({ key: mode, label, horizontalAxis, verticalAxis }) => {
+                  const horizontal = position[horizontalAxis];
+                  const vertical = position[verticalAxis];
+                  return <div className="admin-marketplace-card-position-device" key={mode}>
+                    <strong>{label}</strong>
+                    <label className="field-label">Horizontal offset: {horizontal}px
+                      <input aria-label={`${kind} ${item.label} ${mode} horizontal offset`} type="range" min={-120} max={120} step={1} value={horizontal} onChange={(event) => updatePosition(item.key, horizontalAxis, Number(event.target.value))} />
+                    </label>
+                    <label className="field-label">Vertical offset: {vertical}px
+                      <input aria-label={`${kind} ${item.label} ${mode} vertical offset`} type="range" min={-180} max={180} step={1} value={vertical} onChange={(event) => updatePosition(item.key, verticalAxis, Number(event.target.value))} />
+                    </label>
+                  </div>;
+                })}
                 {item.key === "accountTypeBadge" ? <p>The pill color is determined by the account type.</p> : <>
                   <label className="admin-marketplace-card-color">{item.label} text color
                     <input aria-label={`${kind} ${item.label} text color`} type="color" value={elementStyle.color ?? getDefaultElementColor(kind, item.key, settings)} onChange={(event) => updateElementStyle(item.key, "color", event.target.value)} />

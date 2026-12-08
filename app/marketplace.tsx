@@ -6171,7 +6171,7 @@ export default function Marketplace() {
                   <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockValue")} data-no-translate>{displayedWeight} {formatWeightUnit(listing.unit)}</strong>
                 </div>
                 <div className="seller-stock-item">
-                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderLabel")}>Minimum order</span>
+                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderLabel")}>Min order</span>
                   <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.unit)}</strong>
                 </div>
               </div>

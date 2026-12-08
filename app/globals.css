@@ -2035,6 +2035,9 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-preview-photo { background: linear-gradient(135deg, #6d8b7b, #b9cbb6 48%, #315847); }
 .admin-marketplace-card-preview-stage.is-desktop .marketplace-card-positioned { translate: var(--marketplace-card-position-desktop, 0 0); }
 .admin-marketplace-card-preview-stage.is-phone .marketplace-card-positioned { translate: var(--marketplace-card-position-phone, 0 0); }
+.admin-marketplace-card-preview-stage .seller-stock-row,
+.admin-marketplace-card-preview-stage .seller-stock-item { border: 0; background: transparent; box-shadow: none; }
+.admin-marketplace-card-preview-stage .seller-stock-item { padding: 0; }
 .admin-marketplace-card-preview-stage.is-phone .seller-card-info { padding: 4px 7px 0; }
 .admin-marketplace-card-preview-stage.is-phone .seller-photo { aspect-ratio: 1.6; }
 .admin-marketplace-card-preview-stage.is-phone .seller-name-row h3 { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-title-phone-size, 13px)); }
@@ -2073,6 +2076,9 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-position-item summary { padding: 7px 8px; color: #536653; font-size: 9px; font-weight: 650; cursor: pointer; }
 .admin-marketplace-card-position-item > div { display: grid; gap: 8px; padding: 8px; border-top: 1px solid #e1e8de; }
 .admin-marketplace-card-position-item .field-label { min-width: 0; margin: 0; font-size: 8px; }
+.admin-marketplace-card-position-device { display: grid; gap: 8px; }
+.admin-marketplace-card-position-device + .admin-marketplace-card-position-device { padding-top: 8px; border-top: 1px solid #e1e8de; }
+.admin-marketplace-card-position-device > strong { color: #536653; font-size: 9px; }
 .admin-marketplace-card-position-item input[type="range"] { width: 100%; margin: 5px 0 0; accent-color: #527250; }
 .admin-marketplace-card-alignment { display: grid; gap: 6px; margin: 0; padding: 9px; border: 1px solid #e1e8de; background: #fff; }
 .admin-marketplace-card-alignment legend { padding: 0 3px; color: #536653; font-size: 9px; font-weight: 650; }
