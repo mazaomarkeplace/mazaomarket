@@ -309,7 +309,11 @@ begin
   update public.account_subscriptions
   set status = 'active',
       starts_at = subscription_start,
-      expires_at = subscription_start + make_interval(days => requested_subscription.months * 30),
+      expires_at = (
+        (subscription_start at time zone 'Africa/Dar_es_Salaam')
+        + make_interval(months => requested_subscription.months)
+        - interval '1 day'
+      ) at time zone 'Africa/Dar_es_Salaam',
       paid_at = now(),
       reviewed_by = p_admin_id,
       reviewed_at = now(),

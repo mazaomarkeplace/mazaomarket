@@ -508,6 +508,8 @@ const money = (value: string, currency: Currency) => {
   }).format(Number(numericValue));
   return `${currency === "TZS" ? "TSh" : "$"} ${formattedValue}`;
 };
+const formatTanzaniaDateTime = (value: string | null | undefined) =>
+  value ? new Date(value).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "—";
 const produceDetails = (variety: string | null | undefined, grade: string | null | undefined) => {
   const details = [
     variety && `Variety: ${variety}`,
@@ -5934,7 +5936,7 @@ export default function Marketplace() {
                   </div>
                 </div>
                 {account.subscription && <span className="admin-account-subscription-details">
-                  <strong>Subscription:</strong> {account.subscription.months} month{account.subscription.months === 1 ? "" : "s"} · Starts {new Date(account.subscription.starts_at).toLocaleString()} · Ends {new Date(account.subscription.expires_at).toLocaleString()}
+                  <strong>Subscription:</strong> {account.subscription.months} month{account.subscription.months === 1 ? "" : "s"} · Starts {formatTanzaniaDateTime(account.subscription.starts_at)} Tanzania time · Ends {formatTanzaniaDateTime(account.subscription.expires_at)} Tanzania time
                 </span>}
               </div>
               <div className="admin-account-status-group">
@@ -5988,7 +5990,7 @@ export default function Marketplace() {
         {activeAdminPanel === "subscriptions" && (role === "admin" || staffCan("subscription_payment_confirmations")) && <section className="admin-subscriptions" aria-labelledby="admin-subscriptions-heading">
           <div className="admin-queue-heading"><div><span>SELLER AND BUYER ACCESS</span><h2 id="admin-subscriptions-heading">{role === "admin" ? "Seller/buyer subscription" : "Subscription Payment Confirmations"}</h2></div><button className="button button-outline" type="button" disabled={busyActions.has("subscription-refresh")} onClick={() => void withProgress("subscription-refresh", async () => { try { await refreshAdminSubscriptions(); } catch (error) { setNotice(error instanceof Error ? error.message : "Could not refresh subscriptions."); } })}><RefreshCw size={14} /> Refresh</button></div>
           {role === "admin" && <>
-          <p className="admin-subscription-help">Plans use 30-day months. Saving a duration that already exists updates its price; previous subscriptions keep their original price and duration.</p>
+          <p className="admin-subscription-help">Plans use calendar months in Tanzania time, not fixed 30-day periods. For example, a one-month plan confirmed at 10:00 on 12 December expires at 10:00 on 11 January. Saving a duration that already exists updates its price; previous subscriptions keep their original price and duration.</p>
           <form className="admin-subscription-plan-form" onSubmit={(event) => void saveSubscriptionPlan(event)}>
             <label className="field-label">Months<input className="text-input" type="number" name="months" min="1" max="120" step="1" required value={subscriptionPlanForm.months} onChange={(event) => setSubscriptionPlanForm((current) => ({ ...current, months: event.target.value }))} /></label>
             <label className="field-label">Amount in TSh<input className="text-input" type="number" name="price_tzs" min="0.01" step="0.01" required value={subscriptionPlanForm.price_tzs} onChange={(event) => setSubscriptionPlanForm((current) => ({ ...current, price_tzs: event.target.value }))} /></label>
@@ -6476,7 +6478,7 @@ export default function Marketplace() {
       {dialog === "subscription" && role === "user" && <>
         <div className="dialog-kicker">YOUR ACCOUNT</div>
         <h2 id="dialog-title">Seller/buyer subscription</h2>
-        <p className="dialog-copy">An approved listing or buying request appears on the market only while your account subscription is active. Each month is 30 days; the subscription begins when the admin confirms your payment.</p>
+        <p className="dialog-copy">An approved listing or buying request appears on the market only while your account subscription is active. Your subscription begins when an administrator confirms payment. Duration follows calendar months in Tanzania time, not fixed 30-day periods; for example, one month confirmed on 12 December 2026 at 10:00 expires on 11 January 2027 at 10:00 Tanzania time.</p>
         {!userSubscriptionLoaded ? <p className="admin-empty">Loading subscription options…</p> : userSubscriptionError ? <div className="user-subscription-status is-rejected"><strong>Could not load subscription information</strong><span>{userSubscriptionError}</span><button className="button button-outline" type="button" onClick={() => void loadUserSubscriptions()}>Try again</button></div> : <>
           <section className="subscription-payment-instructions" aria-labelledby="subscription-payment-heading">
             <h3 id="subscription-payment-heading">Payment methods and instructions</h3>
@@ -6487,23 +6489,23 @@ export default function Marketplace() {
           </section>
           {activeSubscription && <div className="user-subscription-status is-active">
             <strong>Subscription active · {activeSubscription.months} month{activeSubscription.months === 1 ? "" : "s"}</strong>
-            <span>Started {activeSubscription.starts_at ? new Date(activeSubscription.starts_at).toLocaleString() : "—"} · Expires {activeSubscription.expires_at ? new Date(activeSubscription.expires_at).toLocaleString() : "—"}</span>
+            <span>Started {formatTanzaniaDateTime(activeSubscription.starts_at)} Tanzania time · Expires {formatTanzaniaDateTime(activeSubscription.expires_at)} Tanzania time</span>
             <span>Paid {money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}</span>
           </div>}
           {scheduledSubscription && <div className="user-subscription-status is-scheduled">
             <strong>Next subscription scheduled · {scheduledSubscription.months} month{scheduledSubscription.months === 1 ? "" : "s"}</strong>
-            <span>Starts {scheduledSubscription.starts_at ? new Date(scheduledSubscription.starts_at).toLocaleString() : "—"} · Expires {scheduledSubscription.expires_at ? new Date(scheduledSubscription.expires_at).toLocaleString() : "—"}</span>
+            <span>Starts {formatTanzaniaDateTime(scheduledSubscription.starts_at)} Tanzania time · Expires {formatTanzaniaDateTime(scheduledSubscription.expires_at)} Tanzania time</span>
             <span>Your current subscription remains active until its expiry. Paid {money(Number(scheduledSubscription.amount).toFixed(scheduledSubscription.currency === "USD" ? 2 : 0), scheduledSubscription.currency)}.</span>
           </div>}
           {pendingUserSubscription && <div className="user-subscription-status is-pending">
             <strong>Payment awaiting admin confirmation</strong>
-            <span>{pendingUserSubscription.months} month{pendingUserSubscription.months === 1 ? "" : "s"} · {money(Number(pendingUserSubscription.amount).toFixed(pendingUserSubscription.currency === "USD" ? 2 : 0), pendingUserSubscription.currency)} · Requested {new Date(pendingUserSubscription.requested_at).toLocaleString()}</span>
+            <span>{pendingUserSubscription.months} month{pendingUserSubscription.months === 1 ? "" : "s"} · {money(Number(pendingUserSubscription.amount).toFixed(pendingUserSubscription.currency === "USD" ? 2 : 0), pendingUserSubscription.currency)} · Requested {formatTanzaniaDateTime(pendingUserSubscription.requested_at)} Tanzania time</span>
             {pendingUserSubscription.payment_reference && <span>Payment reference number: {pendingUserSubscription.payment_reference}</span>}
             <span>Your subscription period starts after the admin confirms the payment.</span>
           </div>}
           {!activeSubscription && !pendingUserSubscription && previousSubscription && <div className={`user-subscription-status is-${previousSubscription.status}`}>
             <strong>{previousSubscription.status === "expired" ? "Your subscription has expired" : "Subscription request rejected — you are not subscribed"}</strong>
-            {previousSubscription.status === "expired" && previousSubscription.expires_at && <span>It expired {new Date(previousSubscription.expires_at).toLocaleString()}.</span>}
+            {previousSubscription.status === "expired" && previousSubscription.expires_at && <span>It expired {formatTanzaniaDateTime(previousSubscription.expires_at)} Tanzania time.</span>}
             {previousSubscription.status === "rejected" && previousSubscription.review_note && <span>Admin’s reason: {previousSubscription.review_note}</span>}
             {previousSubscription.status === "rejected" && <span>The rejection ends that payment request. Submit a corrected request with a new payment reference and receipt.</span>}
           </div>}

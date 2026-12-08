@@ -31,7 +31,7 @@ Sign in with your **username and password**—not your email address. If you alr
 
 Open the subscription section in your account, choose an available plan, and select TSh or USD if USD is offered. Check the payment methods and any additional instructions shown there, then pay the amount displayed.
 
-Submit the transaction reference and a payment receipt in PDF, JPEG, or PNG format. Subscription receipts must be no larger than **4 MB**. Your subscription starts after an administrator confirms the payment. Each subscription month is 30 days; if you already have an active plan, a new plan may be scheduled to start after it expires.
+Submit the transaction reference and a payment receipt in PDF, JPEG, or PNG format. Subscription receipts must be no larger than **4 MB**. Your subscription starts after an administrator confirms the payment. Duration follows calendar months in Tanzania time, not fixed 30-day periods. For example, a one-month plan confirmed at 10:00 on 12 December 2026 expires at 10:00 on 11 January 2027. If you already have an active plan, a new plan may be scheduled to start after it expires.
 
 An active subscription is needed for your approved listing or buyer request to appear on the public market.
 
@@ -100,7 +100,7 @@ Ingia kwa kutumia **jina la mtumiaji na nenosiri**—si anwani ya barua pepe. Ik
 
 Fungua sehemu ya usajili kwenye akaunti yako, chagua mpango unaopatikana, kisha chagua TSh au USD ikiwa USD imewezeshwa. Kagua njia za malipo na maelekezo ya ziada yanayoonyeshwa hapo, kisha lipa kiasi kilichoonyeshwa.
 
-Wasilisha kumbukumbu ya muamala na risiti ya malipo katika PDF, JPEG au PNG. Risiti ya usajili isiwe kubwa kuliko **MB 4**. Usajili wako utaanza baada ya msimamizi kuthibitisha malipo. Kila mwezi wa usajili ni siku 30; ikiwa bado una usajili unaoendelea, mpango mpya unaweza kupangwa kuanza baada ya muda huo kuisha.
+Wasilisha kumbukumbu ya muamala na risiti ya malipo katika PDF, JPEG au PNG. Risiti ya usajili isiwe kubwa kuliko **MB 4**. Usajili wako utaanza baada ya msimamizi kuthibitisha malipo. Muda wa usajili huhesabiwa kwa miezi ya kalenda kwa saa za Tanzania, si kwa siku 30 zisizobadilika. Kwa mfano, mpango wa mwezi mmoja ukithibitishwa saa 10:00 tarehe 12 Desemba 2026 utaisha saa 10:00 tarehe 11 Januari 2027. Ikiwa bado una usajili unaoendelea, mpango mpya unaweza kupangwa kuanza baada ya muda huo kuisha.
 
 Usajili unaoendelea unahitajika ili tangazo lako lililoidhinishwa au ombi lako la mnunuzi lionekane kwenye soko la umma.
 
