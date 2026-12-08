@@ -75,7 +75,7 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
 }
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string } };
-type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; verified_seller?: boolean; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; product_certificate_path?: string | null; product_certificate_url?: string | null; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: "Processed" | "Unprocessed"; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type ProduceCount = { name: string; count: number };
 type ProduceDistribution = { total: number; produce: ProduceCount[] };
@@ -811,7 +811,6 @@ async function loadMarketplaceListings(
       review_message: row.review_message, product_certificate_path: row.product_certificate_path ?? null,
       pending_reason: typeof row.pending_reason === "string" ? row.pending_reason : undefined,
       product_certificate_url: row.signed_product_certificate_url ?? null,
-      verified_seller: row.verified_seller === true,
       website_account_seller: Boolean(row.website_user_id),
     } satisfies Seller;
   }));
@@ -2622,6 +2621,7 @@ export default function Marketplace() {
   };
   const openAccountLicences = async () => {
     setMenuOpen(false);
+    if (websiteAccountType === "farmer_producer") return;
     try {
       if (isSupabaseConfigured && role === "user") await refreshCertificates();
       openDialog("my-licenses");
@@ -6219,9 +6219,8 @@ export default function Marketplace() {
             <div className="seller-photo" style={{ backgroundColor: listing.accent }} role="group" aria-label={`${listing.produce} photos`}>
               {!hasImage && <Wheat size={38} strokeWidth={1.2} />}
               {hasImage && <Image className="seller-photo-image" src={listing.image} alt="" fill sizes="(max-width: 650px) 78vw, 320px" unoptimized onError={() => setFailedSellerImageIds((current) => new Set(current).add(listing.id))} />}
-              {listing.verified_seller && <span className="photo-tag"><span /> VERIFIED SELLER</span>}
-              {isReserved && <span className="photo-tag reservation-photo-tag">{reservationLabel}</span>}
-              {Boolean(listing.image_gallery?.some(Boolean)) && <button className="seller-gallery-trigger" type="button" onClick={() => showSellerGallery(listing)}>View more images</button>}
+              {isReserved && <span className="photo-tag reservation-photo-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "reservation")}>{reservationLabel}</span>}
+              {Boolean(listing.image_gallery?.some(Boolean)) && <button className="seller-gallery-trigger marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "gallery")} type="button" onClick={() => showSellerGallery(listing)}>View more images</button>}
             </div>
             {accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} seller-account-type-pill marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}
             <div className="seller-card-info">
@@ -6283,11 +6282,11 @@ export default function Marketplace() {
       {dialog === "my-profile" && role === "user" && <>
         <div className="dialog-kicker">YOUR ACCOUNT</div>
         <h2 id="dialog-title">My Profile</h2>
-        <p className="dialog-copy">Manage your bank details, subscription, and licence.</p>
+        <p className="dialog-copy">{websiteAccountType === "farmer_producer" ? "Manage your bank details and subscription." : "Manage your bank details, subscription, and licence."}</p>
         <div className="form-stack">
           <button className="button button-outline form-submit" type="button" onClick={() => setDialog("bank-information")}>My bank details <ArrowUpRight size={15} /></button>
           <button className="button button-outline form-submit" type="button" onClick={() => { setDialog("subscription"); void loadUserSubscriptions(); }}>Subscription <ArrowUpRight size={15} /></button>
-          <button className="button button-outline form-submit" type="button" onClick={() => void openAccountLicences()}>My licence <ArrowUpRight size={15} /></button>
+          {websiteAccountType !== "farmer_producer" && <button className="button button-outline form-submit" type="button" onClick={() => void openAccountLicences()}>My licence <ArrowUpRight size={15} /></button>}
         </div>
       </>}
       {dialog === "seller-market-edit" && editingMarketPost && <>
@@ -6678,7 +6677,7 @@ export default function Marketplace() {
         </div>
         {filteredWantedProduce.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredWantedProduce.length)} of {filteredWantedProduce.length} requests</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
-      {dialog === "my-licenses" && role === "user" && <><div className="dialog-kicker">PRODUCE TRADER VERIFICATION</div><h2 id="dialog-title">Your licences</h2><p className="dialog-copy">{websiteAccountType === "farmer_producer" ? "A licence is not required for Farmer/Producer accounts. You can still add a licence if you have one." : "An approved produce trader or broker licence is required to list produce."}</p><div className="certificate-options certificate-options-account">{(["dealer", "broker"] as const).map((kind) => {
+      {dialog === "my-licenses" && role === "user" && websiteAccountType !== "farmer_producer" && <><div className="dialog-kicker">PRODUCE TRADER VERIFICATION</div><h2 id="dialog-title">Your licences</h2><p className="dialog-copy">An approved produce trader or broker licence is required to list produce.</p><div className="certificate-options certificate-options-account">{(["dealer", "broker"] as const).map((kind) => {
         const certificate = certificates[kind];
         const canUpload = !certificate || certificate.status === "rejected";
         const title = kind === "dealer" ? "Produce trader licence" : "Produce broker licence";

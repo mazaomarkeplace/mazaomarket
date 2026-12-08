@@ -11,6 +11,7 @@ import {
   SELLER_CARD_POSITION_ITEMS,
   type MarketplaceCardAppearanceSettings,
   type MarketplaceCardElementPosition,
+  type MarketplaceCardElementStyle,
   type MarketplaceCardPositionKey,
   type MarketplaceCardStyleSettings,
 } from "@/lib/marketplace-card-settings";
@@ -24,6 +25,47 @@ type Props = {
 type CardKind = "seller" | "buyer";
 type SizeKey = "titleDesktopSize" | "titlePhoneSize" | "priceDesktopSize" | "pricePhoneSize" | "detailsDesktopSize" | "detailsPhoneSize";
 type ColorKey = "titleColor" | "priceColor" | "detailsColor";
+
+const ELEMENT_DEFAULT_COLORS: Record<CardKind, Partial<Record<MarketplaceCardPositionKey, string>>> = {
+  seller: {
+    produceName: "#26382e",
+    variety: "#788277",
+    quantity: "#788277",
+    price: "#395c46",
+    grade: "#788277",
+    location: "#788277",
+    reservation: "#415446",
+    gallery: "#395c46",
+    certificate: "#395c46",
+    action: "#ffffff",
+  },
+  buyer: {
+    wantedLabel: "#d2ee77",
+    location: "#a9b9ae",
+    produceName: "#f6f7f1",
+    quantityLabel: "#9fb1a3",
+    quantityValue: "#edf1eb",
+    varietyLabel: "#9fb1a3",
+    varietyValue: "#edf1eb",
+    gradeLabel: "#9fb1a3",
+    gradeValue: "#edf1eb",
+    offerLabel: "#9fb1a3",
+    offerValue: "#d2ee77",
+    action: "#eaf1e8",
+  },
+};
+
+function getDefaultElementColor(kind: CardKind, key: MarketplaceCardPositionKey, settings: MarketplaceCardStyleSettings) {
+  const defaultColor = ELEMENT_DEFAULT_COLORS[kind][key] ?? "#526153";
+  if (key === "produceName") return settings.titleColor ?? defaultColor;
+  if (kind === "seller" && key === "price") return settings.priceColor ?? defaultColor;
+  if (kind === "buyer" && key === "offerValue") return settings.priceColor ?? defaultColor;
+  if ((kind === "seller" && ["variety", "quantity", "grade", "location", "certificate"].includes(key)) ||
+    (kind === "buyer" && ["location", "quantityLabel", "quantityValue", "varietyLabel", "varietyValue", "gradeLabel", "gradeValue", "offerLabel"].includes(key))) {
+    return settings.detailsColor ?? defaultColor;
+  }
+  return defaultColor;
+}
 
 const SIZE_FIELDS: { key: SizeKey; label: string; min: number; max: number }[] = [
   { key: "titleDesktopSize", label: "Title · desktop", min: 10, max: 28 },
@@ -41,11 +83,14 @@ const COLOR_FIELDS: { key: ColorKey; label: string; sellerDefault: string; buyer
 ];
 
 function copyAppearance(settings: MarketplaceCardAppearanceSettings): MarketplaceCardAppearanceSettings {
-  return { seller: { ...settings.seller }, buyer: { ...settings.buyer } };
+  return {
+    seller: { ...settings.seller, elementStyles: { ...settings.seller.elementStyles } },
+    buyer: { ...settings.buyer, elementStyles: { ...settings.buyer.elementStyles } },
+  };
 }
 
 function copyCard(settings: MarketplaceCardStyleSettings): MarketplaceCardStyleSettings {
-  return { ...settings };
+  return { ...settings, elementStyles: { ...settings.elementStyles } };
 }
 
 export default function AdminMarketplaceCardSettingsEditor({ savedSettings, saving, onSave }: Props) {
@@ -73,6 +118,25 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
           positions: {
             ...current[kind].positions,
             [key]: { ...currentPosition, [axis]: value },
+          },
+        },
+      };
+    });
+  };
+  const updateElementStyle = <K extends keyof MarketplaceCardElementStyle>(
+    key: MarketplaceCardPositionKey,
+    property: K,
+    value: MarketplaceCardElementStyle[K],
+  ) => {
+    setDraft((current) => {
+      const currentStyle = current[kind].elementStyles[key] ?? { color: null, desktopSize: null, phoneSize: null };
+      return {
+        ...current,
+        [kind]: {
+          ...current[kind],
+          elementStyles: {
+            ...current[kind].elementStyles,
+            [key]: { ...currentStyle, [property]: value },
           },
         },
       };
@@ -111,13 +175,17 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
         {kind === "seller"
           ? <div className="seller-rail admin-marketplace-card-preview-rail" style={{ gridTemplateRows: "repeat(1, max-content)" }}>
             <article className="seller-card" style={getMarketplaceCardStyleProperties(settings)}>
-              <div className="seller-photo admin-marketplace-card-preview-photo"><Wheat size={38} strokeWidth={1.2} /></div>
+              <div className="seller-photo admin-marketplace-card-preview-photo">
+                <Wheat size={38} strokeWidth={1.2} />
+                <span className="photo-tag reservation-photo-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "reservation")}>Reserved for a buyer · payment verification</span>
+                <button className="seller-gallery-trigger marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gallery")} type="button" tabIndex={-1}>View more images</button>
+              </div>
               <span className="marketplace-account-type-pill is-farmer-producer seller-account-type-pill marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" />
               <div className="seller-card-info">
-                <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3><span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "variety")}>Katumani</span></div><span className="weight-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantity")}>50 kg</span></div>
+                <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3><span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "variety")}>Katumani</span></div><span className="weight-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantity")}>Reserved: 50 kg · Min 1 kg</span></div>
                 <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000</div><span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "grade")}>Grade 1</span></div>
                 <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Morogoro</span><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "certificate")}>See certificate</span></div>
-                <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Add to cart</button>
+                <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1} disabled>Temporarily unavailable</button>
               </div>
             </article>
           </div>
@@ -146,10 +214,11 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
       </fieldset>
 
       <section className="admin-marketplace-card-position-controls" aria-labelledby="admin-marketplace-card-position-heading">
-        <div><h4 id="admin-marketplace-card-position-heading">Individual element positions</h4><p>Adjust each text item or account type pill independently. Controls match the {previewMode} preview.</p></div>
+        <div><h4 id="admin-marketplace-card-position-heading">Individual element design</h4><p>Adjust position, text color, and desktop/phone font size for each card item. Controls match the {previewMode} preview.</p></div>
         <div className="admin-marketplace-card-position-list">
           {positionItems.map((item) => {
             const position = settings.positions[item.key] ?? { desktopX: 0, desktopY: 0, phoneX: 0, phoneY: 0 };
+            const elementStyle = settings.elementStyles[item.key] ?? { color: null, desktopSize: null, phoneSize: null };
             const horizontal = position[horizontalAxis];
             const vertical = position[verticalAxis];
             return <details className="admin-marketplace-card-position-item" key={item.key}>
@@ -161,6 +230,27 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
                 <label className="field-label">Vertical offset: {vertical}px
                   <input aria-label={`${kind} ${item.label} ${previewMode} vertical offset`} type="range" min={-180} max={180} step={1} value={vertical} onChange={(event) => updatePosition(item.key, verticalAxis, Number(event.target.value))} />
                 </label>
+                {item.key === "accountTypeBadge" ? <p>The pill color is determined by the account type.</p> : <>
+                  <label className="admin-marketplace-card-color">{item.label} text color
+                    <input aria-label={`${kind} ${item.label} text color`} type="color" value={elementStyle.color ?? getDefaultElementColor(kind, item.key, settings)} onChange={(event) => updateElementStyle(item.key, "color", event.target.value)} />
+                  </label>
+                  <label className="field-label">Desktop text size (7–28px)
+                    <input className="text-input" type="number" min={7} max={28} step={1} placeholder="Card default" value={elementStyle.desktopSize ?? ""} onChange={(event) => updateElementStyle(item.key, "desktopSize", event.target.value === "" ? null : Number(event.target.value))} />
+                  </label>
+                  <label className="field-label">Phone text size (7–28px)
+                    <input className="text-input" type="number" min={7} max={28} step={1} placeholder="Card default" value={elementStyle.phoneSize ?? ""} onChange={(event) => updateElementStyle(item.key, "phoneSize", event.target.value === "" ? null : Number(event.target.value))} />
+                  </label>
+                  <button className="button button-outline" type="button" onClick={() => setDraft((current) => ({
+                    ...current,
+                    [kind]: {
+                      ...current[kind],
+                      elementStyles: {
+                        ...current[kind].elementStyles,
+                        [item.key]: { color: null, desktopSize: null, phoneSize: null },
+                      },
+                    },
+                  }))}>Use card default text style</button>
+                </>}
               </div>
             </details>;
           })}

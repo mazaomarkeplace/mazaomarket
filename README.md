@@ -91,7 +91,7 @@ Active subscription plan prices are readable through the public Data API. Subscr
 - Buyer and seller account recovery emails go to the account's registered email and contain a single-use link that expires after 30 minutes. The user sets a new password on the site; passwords are never emailed. Apply `supabase/website-password-reset.sql` before deploying this flow. Administrator account recovery remains managed through Supabase Auth.
 - Only the admin signs in through Supabase Auth. The server checks the profile's admin role before issuing a Supabase session.
 - Website users can submit and manage their own pending or rejected requests; the admin reviews submissions using the Supabase-backed queue.
-- Website users must submit a produce-trader verification document before they can list produce. Verification files are private and accept PDF, JPEG, or PNG up to 10 MB; admin rejection requires a reason before the user can replace and resubmit a document.
+- Individual Trader and Company users must submit a produce-trader verification document before they can list produce; Farmer/Producer accounts are licence-exempt. Verification files are private and accept PDF, JPEG, or PNG up to 10 MB; admin rejection requires a reason before the user can replace and resubmit a document.
 
 ## Marketplace account-type pills
 
@@ -101,4 +101,4 @@ Approved seller listings and buyer requests show a color-only pill for the accou
 - Amber: Individual Trader
 - Blue-gray: Company
 
-The pill also has a screen-reader label. In Admin > Marketplace cards, its position can be adjusted independently for seller and buyer cards, with separate desktop and phone offsets. Run `supabase/marketplace-account-type-badges.sql` after `supabase/farmer-producer-accounts.sql`, `supabase/marketplace-private-offers.sql`, `supabase/partial-stock-purchases.sql`, and `supabase/staff-contact-privacy.sql`. Re-run it after any later SQL script that recreates the public listing or buyer-request views.
+The pill also has a screen-reader label. In Admin > Marketplace cards, admins can adjust its position independently for seller and buyer cards, with separate desktop and phone offsets. The card editor also supports independent position, text color, and desktop/phone font size for each card text element, including the reserved notice and gallery link. Run `supabase/marketplace-account-type-badges.sql` after `supabase/farmer-producer-accounts.sql`, `supabase/marketplace-private-offers.sql`, `supabase/partial-stock-purchases.sql`, and `supabase/staff-contact-privacy.sql`. Re-run it after any later SQL script that recreates the public listing or buyer-request views.

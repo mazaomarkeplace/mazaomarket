@@ -10,6 +10,8 @@ export const SELLER_CARD_POSITION_ITEMS = [
   { key: "price", label: "Price" },
   { key: "grade", label: "Grade" },
   { key: "location", label: "Location" },
+  { key: "reservation", label: "Reserved notice" },
+  { key: "gallery", label: "Gallery link" },
   { key: "certificate", label: "Certificate link" },
   { key: "action", label: "Action button" },
 ] as const;
@@ -41,6 +43,12 @@ export type MarketplaceCardElementPosition = {
   phoneY: number;
 };
 
+export type MarketplaceCardElementStyle = {
+  color: string | null;
+  desktopSize: number | null;
+  phoneSize: number | null;
+};
+
 export type MarketplaceCardStyleSettings = {
   alignment: MarketplaceCardAlignment;
   titleColor: string | null;
@@ -53,6 +61,7 @@ export type MarketplaceCardStyleSettings = {
   detailsDesktopSize: number | null;
   detailsPhoneSize: number | null;
   positions: Partial<Record<MarketplaceCardPositionKey, MarketplaceCardElementPosition>>;
+  elementStyles: Partial<Record<MarketplaceCardPositionKey, MarketplaceCardElementStyle>>;
 };
 
 export type MarketplaceCardAppearanceSettings = {
@@ -82,6 +91,7 @@ const createDefaultCardStyle = (
   detailsDesktopSize: null,
   detailsPhoneSize: null,
   positions: createDefaultPositions(items),
+  elementStyles: {},
 });
 
 export const DEFAULT_MARKETPLACE_CARD_APPEARANCE: MarketplaceCardAppearanceSettings = {
@@ -118,11 +128,15 @@ export function getMarketplaceCardStyleProperties(settings: MarketplaceCardStyle
 export function getMarketplaceCardPositionProperties(
   settings: MarketplaceCardStyleSettings,
   key: MarketplaceCardPositionKey,
-): CSSProperties & Record<`--marketplace-card-position-${string}`, string> {
+): CSSProperties & Record<`--marketplace-card-${string}`, string | undefined> {
   const position = settings.positions[key] ?? { desktopX: 0, desktopY: 0, phoneX: 0, phoneY: 0 };
+  const elementStyle = settings.elementStyles[key];
   return {
     "--marketplace-card-position-desktop": `${position.desktopX}px ${position.desktopY}px`,
     "--marketplace-card-position-phone": `${position.phoneX}px ${position.phoneY}px`,
+    "--marketplace-card-element-color": elementStyle?.color ?? undefined,
+    "--marketplace-card-element-desktop-size": elementStyle?.desktopSize == null ? undefined : `${elementStyle.desktopSize}px`,
+    "--marketplace-card-element-phone-size": elementStyle?.phoneSize == null ? undefined : `${elementStyle.phoneSize}px`,
   };
 }
 
@@ -152,6 +166,22 @@ function parseElementPosition(value: unknown): MarketplaceCardElementPosition | 
   };
 }
 
+function parseElementStyle(value: unknown): MarketplaceCardElementStyle | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const rawStyle = value as Record<string, unknown>;
+  const color = rawStyle.color === undefined ? null : rawStyle.color;
+  const desktopSize = rawStyle.desktopSize === undefined ? null : rawStyle.desktopSize;
+  const phoneSize = rawStyle.phoneSize === undefined ? null : rawStyle.phoneSize;
+  if ((color !== null && !isColor(color)) ||
+    !isSize(desktopSize, 7, 28) ||
+    !isSize(phoneSize, 7, 28)) return null;
+  return {
+    color,
+    desktopSize,
+    phoneSize,
+  };
+}
+
 function parseCardStyle(
   value: unknown,
   items: readonly { key: MarketplaceCardPositionKey; label: string }[],
@@ -160,7 +190,10 @@ function parseCardStyle(
   const settings = value as Record<string, unknown>;
   const rawPositions = settings.positions === undefined ? {} : settings.positions;
   if (typeof rawPositions !== "object" || rawPositions === null || Array.isArray(rawPositions)) return null;
+  const rawElementStyles = settings.elementStyles === undefined ? {} : settings.elementStyles;
+  if (typeof rawElementStyles !== "object" || rawElementStyles === null || Array.isArray(rawElementStyles)) return null;
   const parsedPositions: Partial<Record<MarketplaceCardPositionKey, MarketplaceCardElementPosition>> = {};
+  const parsedElementStyles: Partial<Record<MarketplaceCardPositionKey, MarketplaceCardElementStyle>> = {};
   for (const { key } of items) {
     const position = (rawPositions as Record<string, unknown>)[key];
     if (position === undefined) {
@@ -169,6 +202,12 @@ function parseCardStyle(
       const parsedPosition = parseElementPosition(position);
       if (!parsedPosition) return null;
       parsedPositions[key] = parsedPosition;
+    }
+    const elementStyle = (rawElementStyles as Record<string, unknown>)[key];
+    if (elementStyle !== undefined) {
+      const parsedElementStyle = parseElementStyle(elementStyle);
+      if (!parsedElementStyle) return null;
+      parsedElementStyles[key] = parsedElementStyle;
     }
   }
   if ((settings.alignment !== "spread" && settings.alignment !== "left" &&
@@ -195,6 +234,7 @@ function parseCardStyle(
     detailsDesktopSize: settings.detailsDesktopSize,
     detailsPhoneSize: settings.detailsPhoneSize,
     positions: parsedPositions,
+    elementStyles: parsedElementStyles,
   };
 }
 
