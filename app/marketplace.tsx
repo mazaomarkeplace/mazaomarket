@@ -2057,7 +2057,7 @@ export default function Marketplace() {
     void refreshCurrencySettings();
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void refreshCurrencySettings();
-    }, 30_000);
+    }, 60_000);
     const removeResumeListener = onBrowserResume(refreshCurrencySettings);
     return () => {
       active = false;
@@ -2095,7 +2095,7 @@ export default function Marketplace() {
     void refreshListingFeeSettings();
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void refreshListingFeeSettings();
-    }, 30_000);
+    }, 60_000);
     const removeResumeListener = onBrowserResume(refreshListingFeeSettings);
     return () => {
       active = false;
@@ -2127,7 +2127,7 @@ export default function Marketplace() {
     void refreshAutoPublishSetting();
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void refreshAutoPublishSetting();
-    }, 30_000);
+    }, 60_000);
     const removeResumeListener = onBrowserResume(refreshAutoPublishSetting);
     return () => {
       active = false;
@@ -2191,7 +2191,7 @@ export default function Marketplace() {
     void refreshMarketHours();
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void refreshMarketHours();
-    }, 15_000);
+    }, 30_000);
     const removeResumeListener = onBrowserResume(refreshMarketHours);
     return () => {
       active = false;
@@ -2884,7 +2884,7 @@ export default function Marketplace() {
       await openAccountMarket("my-wanted-produce", true);
     }
   });
-  const refreshListingsFromRealtime = useEffectEvent(async () => {
+  const refreshListingsFromRealtime = useEffectEvent(async (refreshAccountData = false) => {
     if (document.visibilityState !== "visible") return;
     if (produceStatsView) {
       setProduceStatsLoading(true);
@@ -2894,8 +2894,7 @@ export default function Marketplace() {
     try {
       await Promise.all([
         refreshRemoteListings(role === "user", true),
-        refreshOpenAccountMarket(),
-        refreshAccountListingCounts(),
+        ...(refreshAccountData ? [refreshOpenAccountMarket(), refreshAccountListingCounts()] : []),
       ]);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not refresh marketplace data.");
@@ -2905,21 +2904,47 @@ export default function Marketplace() {
     if (!isSupabaseConfigured) return;
     const supabase = getSupabaseBrowserClient();
     let refreshTimer: number | undefined;
-    const scheduleRefresh = () => {
-      if (document.visibilityState !== "visible" || refreshTimer !== undefined) return;
-      refreshTimer = window.setTimeout(() => {
-        refreshTimer = undefined;
-        refreshListingsFromRealtime();
-      }, 250);
+    let refreshInFlight = false;
+    let refreshPending = false;
+    let refreshAccountDataPending = false;
+    const refreshQueuedChanges = async () => {
+      refreshTimer = undefined;
+      if (refreshInFlight) return;
+      const refreshAccountData = refreshAccountDataPending;
+      refreshPending = false;
+      refreshAccountDataPending = false;
+      refreshInFlight = true;
+      try {
+        await refreshListingsFromRealtime(refreshAccountData);
+      } finally {
+        refreshInFlight = false;
+        if (refreshPending && document.visibilityState === "visible") {
+          const includeAccountData = refreshAccountDataPending;
+          refreshPending = false;
+          refreshAccountDataPending = false;
+          scheduleRefresh(includeAccountData);
+        }
+      }
+    };
+    const scheduleRefresh = (refreshAccountData = false) => {
+      if (document.visibilityState !== "visible") return;
+      refreshPending = true;
+      refreshAccountDataPending ||= refreshAccountData;
+      if (refreshTimer !== undefined || refreshInFlight) return;
+      refreshTimer = window.setTimeout(() => void refreshQueuedChanges(), 1_000);
+    };
+    const rowBelongsToCurrentAccount = (row: unknown) => {
+      if (role !== "user" || !userId || typeof row !== "object" || row === null) return false;
+      return ("website_user_id" in row && row.website_user_id === userId) ||
+        ("user_id" in row && row.user_id === userId);
+    };
+    const scheduleMarketplaceChange = (payload: { new: unknown; old: unknown }) => {
+      scheduleRefresh(rowBelongsToCurrentAccount(payload.new) || rowBelongsToCurrentAccount(payload.old));
     };
     const channel = supabase
       .channel("marketplace-live-updates")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "listings" }, scheduleRefresh)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "listings" }, scheduleRefresh)
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "listings" }, scheduleRefresh)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "buy_requests" }, scheduleRefresh)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "buy_requests" }, scheduleRefresh)
-      .on("postgres_changes", { event: "DELETE", schema: "public", table: "buy_requests" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "listings" }, scheduleMarketplaceChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "buy_requests" }, scheduleMarketplaceChange)
       .subscribe((status) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn(`Supabase Realtime subscription status: ${status}. Polling remains enabled.`);
@@ -2929,7 +2954,7 @@ export default function Marketplace() {
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [role, userId]);
   const refreshWebsiteDrafts = async () => {
     const response = await fetchWithWebsiteSession("/api/website-drafts", { cache: "no-store" });
     if (!response.ok) throw new Error("Could not load saved drafts.");
