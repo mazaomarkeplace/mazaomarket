@@ -2830,6 +2830,18 @@ export default function Marketplace() {
     }, 300);
     return () => window.clearTimeout(timeout);
   }, [query]);
+  const refreshAccountListingCounts = useEffectEvent(async () => {
+    if (role !== "user" || !userId || !isSupabaseConfigured) return;
+    try {
+      const response = await fetchWithWebsiteSession("/api/commerce?countsOnly=true", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not refresh account listing counts.");
+      setSellingCount(Number(result.sellingCount) || 0);
+      setBuyingCount(Number(result.buyingCount) || 0);
+    } catch (error) {
+      console.error("Could not refresh account listing counts.", error);
+    }
+  });
   const refreshOpenAccountMarket = useEffectEvent(async () => {
     if (role !== "user" || !userId) return;
     setAccountMarketLoaded((current) => current.accountId === userId
@@ -2852,6 +2864,7 @@ export default function Marketplace() {
       await Promise.all([
         refreshRemoteListings(role === "user", true),
         refreshOpenAccountMarket(),
+        refreshAccountListingCounts(),
       ]);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not refresh marketplace data.");

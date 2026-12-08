@@ -158,6 +158,33 @@ export async function GET(request: Request) {
       return NextResponse.json({ sellerItems: safeItems, hasMore: safeItems.length === pageSize }, { headers: { "Cache-Control": "no-store" } });
     }
 
+    if (url.searchParams.get("countsOnly") === "true") {
+      const now = new Date().toISOString();
+      const [
+        { data: profile, error: profileError },
+        { data: activeSubscription, error: activeSubscriptionError },
+        { count: sellingCount, error: sellingCountError },
+        { count: buyingCount, error: buyingCountError },
+      ] = await Promise.all([
+        admin.from("website_accounts").select("is_active").eq("id", accountId).single(),
+        admin.from("account_subscriptions").select("id").eq("website_user_id", accountId).eq("status", "active")
+          .lte("starts_at", now).gt("expires_at", now).limit(1).maybeSingle(),
+        admin.from("listings").select("id", { count: "exact", head: true })
+          .eq("website_user_id", accountId).eq("status", "approved").eq("is_active", true),
+        admin.from("buy_requests").select("id", { count: "exact", head: true })
+          .eq("website_user_id", accountId).eq("status", "approved").eq("is_active", true),
+      ]);
+      if (profileError || activeSubscriptionError || sellingCountError || buyingCountError) {
+        console.error("Failed to load account menu counts", profileError ?? activeSubscriptionError ?? sellingCountError ?? buyingCountError);
+        return NextResponse.json({ error: "Could not load your account counts." }, { status: 503 });
+      }
+      const canShowCounts = Boolean(profile.is_active && activeSubscription);
+      return NextResponse.json({
+        sellingCount: canShowCounts ? sellingCount ?? 0 : 0,
+        buyingCount: canShowCounts ? buyingCount ?? 0 : 0,
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+
     const [
       { data: profile, error: profileError },
       { data: cart, error: cartError },
