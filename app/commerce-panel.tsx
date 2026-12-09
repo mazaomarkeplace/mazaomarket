@@ -238,6 +238,7 @@ type OrderItem = {
   tracking_number: string | null;
   shipment_group_key?: string | null;
   delivered_at: string | null;
+  buyer_received_at: string | null;
   disputed_at: string | null;
   dispute_reason: string | null;
   payout_reference: string | null;
@@ -368,12 +369,17 @@ function statusLabel(status: string) {
   return status.replaceAll("_", " ");
 }
 
+const buyerShippedStatusLabel = "Your order has shipped. Confirm receipt. For a delivery issue, report it.";
+const buyerDeliveredStatusLabel = "Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.";
+const buyerReceiptConfirmedStatusLabel = "You confirmed receipt.";
+
 function buyerOrderStatusLabel(order: BuyerOrder) {
   if (order.items.some((item) => item.status === "disputed")) return "disputed";
   if (order.items.some((item) => item.status === "refund_due")) return "refund due";
   if (order.items.some((item) => item.status === "payout_due")) return "Seller payout pending";
-  if (order.items.some((item) => item.status === "delivered")) return "After your order is delivered, confirm receipt.";
-  if (order.items.some((item) => item.status === "shipped")) return "Your order has shipped. Check the tracking details for updates.";
+  if (order.items.some((item) => item.status === "delivered")) return buyerDeliveredStatusLabel;
+  if (order.items.some((item) => item.status === "shipped" && item.buyer_received_at)) return buyerReceiptConfirmedStatusLabel;
+  if (order.items.some((item) => item.status === "shipped")) return buyerShippedStatusLabel;
   if (order.items.length > 0 && order.items.every((item) => item.status === "payout_paid")) return "Completed. The seller has been paid.";
   if (order.payment_rejection_reason) return "Payment rejected by administrator";
   const status = order.payment_status;
@@ -440,8 +446,9 @@ function orderItemStatusLabel(item: OrderItem) {
   if (item.status === "payout_due") return "Seller payout pending";
   if (item.status === "payout_paid") return "Completed. The seller has been paid.";
   if (item.status === "refund_due") return "Refund due";
-  if (item.status === "delivered") return "After your order is delivered, confirm receipt.";
-  if (item.status === "shipped") return "Your order has shipped. Check the tracking details for updates.";
+  if (item.status === "delivered") return buyerDeliveredStatusLabel;
+  if (item.status === "shipped" && item.buyer_received_at) return buyerReceiptConfirmedStatusLabel;
+  if (item.status === "shipped") return buyerShippedStatusLabel;
   return statusLabel(item.status);
 }
 
@@ -1033,20 +1040,30 @@ export default function CommercePanel({ onNotice, onCounters }: {
       <div>
         <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
         <small>{orderItemStatusLabel(item)} · Total {amount(item.total_price, item.currency)}</small>
-        {item.status === "payout_due" &&         <small className="commerce-payout-note">Your order is complete. Mazaomarket is arranging the seller’s payment. No action is needed from you.</small>}
+        {item.status === "payout_due" && (item.buyer_received_at
+          ? <small className="commerce-payout-note">You confirmed receipt. Mazaomarket is arranging the seller’s payment. No further action is needed.</small>
+          : <small className="commerce-warning">Seller payout is pending. If you have a delivery issue, report it before the payout is completed.</small>)}
       </div>
     </div>)}
     {[...shipmentGroups.entries()].map(([shipmentGroupKey, items]) => {
-      const deliveredItem = items.find((item) => item.status === "delivered");
-      const disputeCandidates = items.filter((item) => ["shipped", "delivered"].includes(item.status));
+      const receiptItem = items.find((item) =>
+        ["shipped", "delivered"].includes(item.status) && !item.buyer_received_at,
+      );
+      const disputeCandidates = items.filter((item) =>
+        ["shipped", "delivered", "payout_due"].includes(item.status) && !item.buyer_received_at,
+      );
       const selectedDisputeItem = disputeCandidates.find((item) => item.id === disputeItems[shipmentGroupKey]);
       return <div className="commerce-delivery-details" key={shipmentGroupKey}>
         <strong>Shipment · {items.length} {items.length === 1 ? "item" : "items"}</strong>
         <span>Carrier: {items[0].shipping_carrier} · Tracking number: {items[0].tracking_number}</span>
-        <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)} — {orderItemStatusLabel(item)}</li>)}</ul>
-        {deliveredItem && <div className="commerce-item-actions">
-          <button className="button button-dark" type="button" disabled={busy === `receipt-${deliveredItem.id}`} onClick={() => void perform(`receipt-${deliveredItem.id}`, "confirm_receipt", { itemId: deliveredItem.id })}>{busy === `receipt-${deliveredItem.id}` ? "Confirming receipt…" : "Confirm that you received this shipment"}</button>
+        <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)} — {item.status === "shipped" && item.buyer_received_at ? <span>You confirmed receipt.</span> : orderItemStatusLabel(item)}</li>)}</ul>
+        {receiptItem && <div className="commerce-item-actions">
+          <button className="button button-dark" type="button" disabled={busy === `receipt-${receiptItem.id}`} onClick={() => void perform(`receipt-${receiptItem.id}`, "confirm_receipt", { itemId: receiptItem.id })}>{busy === `receipt-${receiptItem.id}` ? <span>Confirming receipt…</span> : <span>I received this shipment</span>}</button>
+          <small>Only confirm if you have the package and everything is okay. After confirming, you cannot report a delivery issue.</small>
+          <small>Mazaomarket separately verifies carrier delivery.</small>
         </div>}
+        {items.some((item) => item.status === "shipped" && item.buyer_received_at) &&
+          <small>You confirmed receipt. Mazaomarket still needs to verify carrier delivery. You cannot report an issue after confirming.</small>}
         {disputeCandidates.length > 0 && <div className="commerce-item-actions">
           <label className="field-label">Item to report
             <select className="text-input" value={selectedDisputeItem?.id ?? ""} onChange={(event) => setDisputeItems((current) => ({ ...current, [shipmentGroupKey]: event.target.value }))}>
@@ -1065,7 +1082,14 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </div>
   </details>;
   };
-  const renderSellerItem = (item: OrderItem, history = false) => <details className="commerce-seller-order-item" key={item.id}>
+  const renderSellerItem = (item: OrderItem, history = false) => {
+    const deliveryShownInShipmentGroup = !history &&
+      item.status === "paid" &&
+      !item.shipping_carrier?.trim() &&
+      !item.tracking_number?.trim() &&
+      Boolean(item.order?.id);
+
+    return <details className="commerce-seller-order-item" key={item.id}>
     <summary className="commerce-order-summary">
       <span><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong><small>Order {item.order?.control_number}</small></span>
       <span className="commerce-order-summary-status">{history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</span>
@@ -1091,7 +1115,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       <p className="commerce-warning">This product is hidden from the public market. Confirm that it is in stock before relisting it.</p>
       <button className="button button-outline" type="button" disabled={busy === `relist-${item.id}`} onClick={() => void perform(`relist-${item.id}`, "relist_unavailable", { itemId: item.id })}>{busy === `relist-${item.id}` ? "Relisting…" : "Confirm stock and relist"}</button>
     </div>}
-    {["paid", "shipped", "delivered", "disputed", "payout_due", "payout_paid", "refund_due", "refunded"].includes(item.status) && item.order?.buyer_name && <div className="commerce-delivery-details">
+    {["paid", "shipped", "delivered", "disputed", "payout_due", "payout_paid", "refund_due", "refunded"].includes(item.status) && item.order?.buyer_name && !deliveryShownInShipmentGroup && <div className="commerce-delivery-details">
       <strong>Deliver to</strong>
       <span>{item.order.buyer_name} · {item.order.buyer_phone}</span>
       <span>{item.order.delivery_address}, {item.order.delivery_district}, {item.order.delivery_region}, {item.order.delivery_country}</span>
@@ -1391,6 +1415,11 @@ export default function CommercePanel({ onNotice, onCounters }: {
             return <div className="commerce-order-item" key={`shipment-${firstItem.order?.id}`}>
               <div>
                 <strong>Order {firstItem.order?.control_number}</strong>
+                {firstItem.order?.buyer_name && <div className="commerce-delivery-details">
+                  <strong>Deliver to</strong>
+                  <span>{firstItem.order.buyer_name} · {firstItem.order.buyer_phone}</span>
+                  <span>{firstItem.order.delivery_address}, {firstItem.order.delivery_district}, {firstItem.order.delivery_region}, {firstItem.order.delivery_country}</span>
+                </div>}
                 <small>Enter one carrier and tracking number for these {group.length} {group.length === 1 ? "item" : "items"} going to the same delivery address.</small>
                 {group.map((item) => <span key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</span>)}
               </div>
