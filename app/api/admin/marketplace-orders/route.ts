@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { getAdminClient } from "@/lib/admin-auth";
 import { marketplacePayoutGroupKey } from "@/lib/marketplace-payouts";
+import { sendPendingMarketplacePaymentEmails } from "@/lib/marketplace-payment-emails";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getStaffAccess } from "@/lib/staff-auth";
 import { ownsStaffTaskClaim } from "@/lib/staff-task-claims";
@@ -90,7 +91,7 @@ export async function GET(request: Request) {
   }
   const filters = new Set([
     "processing", "processing_completed", "processing_history", "processing_all",
-    "needs_action", "active", "payment_submitted", "awaiting_payment",
+    "needs_action", "active", "awaiting_sellers", "payment_submitted", "awaiting_payment",
     "delivery_due", "receipt_confirmation", "disputes", "payout_due", "refund_due", "completed", "history", "all",
   ]);
   const requestedFilter = searchParams.get("filter") ?? "needs_action";
@@ -127,8 +128,17 @@ export async function GET(request: Request) {
   const queueRows = queue as { order_id: string | null; total_count: number | string; action_priority: number }[] | null;
   const totalCount = Number(queueRows?.[0]?.total_count ?? 0);
   const orderIds = (queueRows ?? []).map((row) => row.order_id).filter((id): id is string => typeof id === "string");
+  let schedulerHealth: unknown = null;
+  if (canProcessOrders) {
+    const { data: health, error: healthError } = await admin.rpc("get_marketplace_order_scheduler_health");
+    if (healthError) {
+      console.error("Could not load marketplace scheduler health.", healthError);
+      return NextResponse.json({ error: "Could not load marketplace scheduler health. Apply the partial-stock-purchases SQL migration, then retry." }, { status: 503 });
+    }
+    schedulerHealth = health;
+  }
   if (!orderIds.length) {
-    return NextResponse.json({ orders: [], totalCount, page, pageSize }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ orders: [], totalCount, page, pageSize, schedulerHealth }, { headers: { "Cache-Control": "no-store" } });
   }
   const { data, error } = await admin.from("marketplace_orders")
     .select("*, items:marketplace_order_items(*)").in("id", orderIds);
@@ -243,7 +253,7 @@ export async function GET(request: Request) {
       };
     }));
     const orders = signedOrders.filter((order) => order !== null);
-    return NextResponse.json({ orders, totalCount, page, pageSize }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ orders, totalCount, page, pageSize, schedulerHealth }, { headers: { "Cache-Control": "no-store" } });
   } catch (proofError) {
     console.error("Admin could not create signed marketplace order document links", proofError);
     return NextResponse.json({ error: "Could not load private order documents." }, { status: 503 });
@@ -418,6 +428,7 @@ export async function PATCH(request: Request) {
   const staffAccess = await getStaffAccess(request);
   const permission = action === "verify_payment"
     || action === "reject_payment"
+    || action === "resolve_stock_conflict"
     ? "marketplace_orders"
     : action === "mark_delivered"
       ? "delivery_confirmation"
@@ -428,7 +439,7 @@ export async function PATCH(request: Request) {
         : null;
   const admin = permission ? await getAdminClient(request, permission) : await getAdminClient(request);
   if (!admin) return NextResponse.json({ error: "Administrator or assigned staff access required." }, { status: 403 });
-  if (action !== "verify_payment" && action !== "reject_payment" && !/^[0-9a-f-]{36}$/i.test(itemId)) {
+  if (!["verify_payment", "reject_payment", "resolve_stock_conflict"].includes(action) && !/^[0-9a-f-]{36}$/i.test(itemId)) {
     return NextResponse.json({ error: "Choose a valid order item." }, { status: 400 });
   }
 
@@ -437,6 +448,50 @@ export async function PATCH(request: Request) {
     const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     const { data: { user } } = token ? await service.auth.getUser(token) : { data: { user: null } };
     if (!user) return NextResponse.json({ error: "Administrator session expired." }, { status: 401 });
+
+    if (action === "resolve_stock_conflict") {
+      if (!/^[0-9a-f-]{36}$/i.test(orderId)) return NextResponse.json({ error: "Choose a valid order." }, { status: 400 });
+      const resolution = text(body.resolution, 30);
+      const note = text(body.note, 500);
+      if (!["refund_due", "payment_not_received"].includes(resolution) || note.length < 5) {
+        return NextResponse.json({ error: "Choose how the payment was resolved and enter a note of at least five characters." }, { status: 400 });
+      }
+      if (staffAccess && !await ownsStaffTaskClaim(service, staffAccess.staffId, "marketplace_order", orderId)) {
+        return NextResponse.json({ error: "Claim this payment verification before handling it." }, { status: 409 });
+      }
+      const { error: resolutionError } = await service.rpc("resolve_marketplace_order_stock_conflict", {
+        p_order_id: orderId,
+        p_admin_id: user.id,
+        p_resolution: resolution,
+        p_note: note,
+      });
+      if (resolutionError) {
+        if (resolutionError.code === "P0002" || resolutionError.code === "22023") {
+          return NextResponse.json({ error: resolutionError.message }, { status: 409 });
+        }
+        throw resolutionError;
+      }
+      if (staffAccess) {
+        const { error: auditError } = await service.from("staff_audit_log").insert({
+          actor_user_id: staffAccess.userId,
+          staff_member_id: staffAccess.staffId,
+          action: "resolve_marketplace_stock_conflict",
+          entity_type: "marketplace_order",
+          entity_id: orderId,
+          details: { resolution, note },
+        });
+        if (auditError) {
+          console.error("Stock conflict resolved, but its staff audit entry could not be saved.", auditError);
+          return NextResponse.json({ error: "The stock conflict was resolved, but its audit record could not be saved. Contact the owner administrator." }, { status: 503 });
+        }
+        await recordStaffTaskCompletion(service, {
+          staffId: staffAccess.staffId,
+          fullName: staffAccess.fullName,
+          employeeCode: staffAccess.employeeCode,
+        }, "marketplace_order", orderId, `resolve_stock_conflict_${resolution}`);
+      }
+      return NextResponse.json({ ok: true });
+    }
 
     if (action === "verify_payment") {
       if (!/^[0-9a-f-]{36}$/i.test(orderId)) return NextResponse.json({ error: "Choose a valid order." }, { status: 400 });
@@ -458,6 +513,16 @@ export async function PATCH(request: Request) {
         }
         throw verifyError;
       }
+      let emailWarning: string | undefined;
+      try {
+        const notificationResult = await sendPendingMarketplacePaymentEmails(order.id);
+        if (notificationResult.emailFailures > 0) {
+          emailWarning = "Payment was verified, but one or more notification emails failed. The order scheduler will retry.";
+        }
+      } catch (emailError) {
+        console.error(`Payment was verified, but notification emails could not be processed for order ${order.id}.`, emailError);
+        emailWarning = "Payment was verified, but notification emails could not be processed. The order scheduler will retry.";
+      }
       if (staffAccess) {
         const { error: auditError } = await service.from("staff_audit_log").insert({
           actor_user_id: staffAccess.userId,
@@ -476,7 +541,7 @@ export async function PATCH(request: Request) {
           employeeCode: staffAccess.employeeCode,
         }, "marketplace_order", order.id, "verify_payment");
       }
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, ...(emailWarning ? { warning: emailWarning } : {}) });
     }
 
     if (action === "reject_payment") {

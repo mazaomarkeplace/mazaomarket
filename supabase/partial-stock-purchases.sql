@@ -47,7 +47,19 @@ alter table public.listings
     check (minimum_purchase_weight > 0 and minimum_purchase_weight <= weight);
 
 alter table public.marketplace_cart_items
-  add column if not exists quantity numeric;
+  add column if not exists quantity numeric,
+  add column if not exists updated_at timestamptz;
+
+update public.marketplace_cart_items
+set updated_at = created_at
+where updated_at is null;
+
+alter table public.marketplace_cart_items
+  alter column updated_at set default now(),
+  alter column updated_at set not null;
+
+create index if not exists marketplace_cart_items_updated_at_idx
+  on public.marketplace_cart_items (updated_at);
 
 update public.marketplace_cart_items as cart
 set quantity = least(listing.available_weight, listing.minimum_purchase_weight)
@@ -71,7 +83,22 @@ alter table public.marketplace_cart_items
 
 alter table public.marketplace_orders
   add column if not exists payment_rejection_reason text,
-  add column if not exists payment_rejected_by uuid references public.profiles (id) on delete set null;
+  add column if not exists payment_rejected_by uuid references public.profiles (id) on delete set null,
+  add column if not exists payment_stock_conflict boolean not null default false,
+  add column if not exists payment_stock_conflict_resolution text,
+  add column if not exists payment_stock_conflict_note text,
+  add column if not exists payment_stock_conflict_resolved_at timestamptz,
+  add column if not exists payment_stock_conflict_resolved_by uuid references public.profiles (id) on delete set null,
+  add column if not exists buyer_payment_verified_email_claimed_at timestamptz;
+
+alter table public.marketplace_order_items
+  add column if not exists dispatch_email_claimed_at timestamptz;
+
+alter table public.marketplace_orders
+  drop constraint if exists marketplace_orders_payment_stock_conflict_resolution_check;
+alter table public.marketplace_orders
+  add constraint marketplace_orders_payment_stock_conflict_resolution_check
+    check (payment_stock_conflict_resolution is null or payment_stock_conflict_resolution in ('refund_due', 'payment_not_received'));
 
 alter table public.marketplace_order_items
   add column if not exists minimum_purchase_weight numeric,
@@ -94,7 +121,7 @@ alter table public.marketplace_order_items
 
 alter table public.marketplace_order_items
   add constraint marketplace_order_items_inventory_state_check
-    check (inventory_state in ('legacy', 'none', 'not_reserved', 'reserved', 'committed', 'restored')),
+    check (inventory_state in ('legacy', 'none', 'not_reserved', 'reserved', 'committed', 'restored', 'stock_conflict')),
   add constraint marketplace_order_items_reserved_quantity_check
     check (reserved_quantity >= 0);
 
@@ -102,6 +129,9 @@ drop index if exists public.marketplace_order_items_one_active_reservation_idx;
 create index if not exists marketplace_order_items_listing_inventory_idx
   on public.marketplace_order_items (listing_id, status, inventory_state)
   where listing_id is not null;
+create index if not exists marketplace_orders_payment_review_idx
+  on public.marketplace_orders (payment_submitted_at)
+  where payment_status = 'payment_submitted';
 
 create or replace function private.set_marketplace_listing_inventory_defaults()
 returns trigger
@@ -134,6 +164,7 @@ declare
   selected_listing public.listings%rowtype;
   minimum_quantity numeric;
 begin
+  new.updated_at := now();
   select * into selected_listing
   from public.listings
   where id = new.listing_id
@@ -274,6 +305,14 @@ begin
   if cart_count = 0 then
     raise exception 'Your cart is empty.' using errcode = '22023';
   end if;
+  if exists (
+    select 1
+    from public.marketplace_cart_items as cart
+    where cart.buyer_id = p_buyer_id
+      and cart.updated_at <= now() - interval '24 hours'
+  ) then
+    raise exception 'One or more cart items expired after 24 hours without activity. Refresh those items before checkout.' using errcode = '22023';
+  end if;
   if currency_count <> 1 then
     raise exception 'A cart can contain items in only one currency.' using errcode = '22023';
   end if;
@@ -381,6 +420,7 @@ declare
   minimum_quantity numeric;
   updated_items integer := 0;
   changed_items integer := 0;
+  stock_conflict boolean := false;
 begin
   select * into selected_order
   from public.marketplace_orders
@@ -407,6 +447,59 @@ begin
     and item.inventory_state = 'not_reserved'
   order by listing.id
   for update of listing;
+
+  select exists (
+    select 1
+    from public.marketplace_order_items as item
+    left join public.listings as listing on listing.id = item.listing_id
+    where item.order_id = p_order_id
+      and item.status = 'awaiting_payment'
+      and item.inventory_state = 'not_reserved'
+      and (
+        item.listing_id is null
+        or listing.status is distinct from 'approved'
+        or listing.is_active is not true
+        or listing.marketplace_state is distinct from 'available'
+        or listing.website_user_id is null
+        or not private.is_website_account_active(listing.website_user_id)
+        or item.weight > listing.available_weight
+        or (
+          item.weight < least(item.minimum_purchase_weight, listing.available_weight)
+          and item.weight <> listing.available_weight
+        )
+      )
+  ) into stock_conflict;
+
+  if stock_conflict then
+    update public.marketplace_order_items
+    set status = 'payment_submitted',
+        inventory_state = case
+          when inventory_state = 'not_reserved' then 'stock_conflict'
+          else inventory_state
+        end
+    where order_id = p_order_id
+      and status = 'awaiting_payment';
+    get diagnostics updated_items = row_count;
+    if updated_items = 0 then raise exception 'This order has no payable items.' using errcode = '22023'; end if;
+
+    update public.marketplace_orders
+    set payment_status = 'payment_submitted',
+        payment_reference = trim(p_reference),
+        payment_note = nullif(trim(p_note), ''),
+        payment_proof_path = trim(p_proof_path),
+        payment_rejection_reason = null,
+        payment_rejected_by = null,
+        payment_submitted_at = now(),
+        payment_stock_conflict = true,
+        payment_stock_conflict_resolution = null,
+        payment_stock_conflict_note = null,
+        payment_stock_conflict_resolved_at = null,
+        payment_stock_conflict_resolved_by = null,
+        updated_at = now()
+    where id = p_order_id
+    returning * into updated_order;
+    return updated_order;
+  end if;
 
   for selected_item in
     select item.id, item.listing_id, item.weight, item.minimum_purchase_weight, item.inventory_state,
@@ -470,6 +563,11 @@ begin
       payment_rejection_reason = null,
       payment_rejected_by = null,
       payment_submitted_at = now(),
+      payment_stock_conflict = false,
+      payment_stock_conflict_resolution = null,
+      payment_stock_conflict_note = null,
+      payment_stock_conflict_resolved_at = null,
+      payment_stock_conflict_resolved_by = null,
       updated_at = now()
   where id = p_order_id
   returning * into updated_order;
@@ -501,6 +599,9 @@ begin
   if not found then raise exception 'Order not found.' using errcode = 'P0002'; end if;
   if selected_order.payment_status <> 'payment_submitted' then
     raise exception 'This order is not waiting for payment verification.' using errcode = '22023';
+  end if;
+  if selected_order.payment_stock_conflict then
+    raise exception 'Resolve the stock conflict before verifying payment.' using errcode = '22023';
   end if;
 
   update public.marketplace_order_items
@@ -633,6 +734,63 @@ $reject_marketplace_order_payment$;
 
 revoke all on function public.reject_marketplace_order_payment(uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.reject_marketplace_order_payment(uuid, uuid, text) to service_role;
+
+create or replace function public.resolve_marketplace_order_stock_conflict(
+  p_order_id uuid,
+  p_admin_id uuid,
+  p_resolution text,
+  p_note text
+)
+returns public.marketplace_orders
+language plpgsql
+security definer
+set search_path = ''
+as $resolve_marketplace_order_stock_conflict$
+declare
+  selected_order public.marketplace_orders%rowtype;
+  updated_order public.marketplace_orders%rowtype;
+  updated_items integer;
+begin
+  if p_admin_id is null
+    or p_resolution is null
+    or p_resolution not in ('refund_due', 'payment_not_received')
+    or p_note is null
+    or length(trim(p_note)) not between 5 and 500 then
+    raise exception 'Choose a resolution and enter a note of at least five characters.' using errcode = '22023';
+  end if;
+
+  select * into selected_order
+  from public.marketplace_orders
+  where id = p_order_id
+  for update;
+  if not found then raise exception 'Order not found.' using errcode = 'P0002'; end if;
+  if selected_order.payment_status <> 'payment_submitted'
+    or selected_order.payment_stock_conflict is not true then
+    raise exception 'This order is not awaiting stock-conflict resolution.' using errcode = '22023';
+  end if;
+
+  update public.marketplace_order_items
+  set status = case when p_resolution = 'refund_due' then 'refund_due' else 'cancelled' end
+  where order_id = p_order_id
+    and status = 'payment_submitted';
+  get diagnostics updated_items = row_count;
+  if updated_items = 0 then raise exception 'This order has no stock-conflict items.' using errcode = '22023'; end if;
+
+  update public.marketplace_orders
+  set payment_status = 'cancelled',
+      payment_stock_conflict_resolution = p_resolution,
+      payment_stock_conflict_note = trim(p_note),
+      payment_stock_conflict_resolved_at = now(),
+      payment_stock_conflict_resolved_by = p_admin_id,
+      updated_at = now()
+  where id = p_order_id
+  returning * into updated_order;
+  return updated_order;
+end;
+$resolve_marketplace_order_stock_conflict$;
+
+revoke all on function public.resolve_marketplace_order_stock_conflict(uuid, uuid, text, text) from public, anon, authenticated;
+grant execute on function public.resolve_marketplace_order_stock_conflict(uuid, uuid, text, text) to service_role;
 
 create or replace function private.hide_reserved_marketplace_listings()
 returns trigger
@@ -854,6 +1012,70 @@ $process_marketplace_orders$;
 revoke all on function public.process_marketplace_orders() from public, anon, authenticated;
 grant execute on function public.process_marketplace_orders() to service_role;
 
+create table if not exists private.marketplace_order_scheduler_runs (
+  id uuid primary key,
+  started_at timestamptz not null default now(),
+  completed_at timestamptz,
+  status text not null check (status in ('running', 'completed', 'failed'))
+);
+
+create or replace function public.record_marketplace_order_scheduler_run(
+  p_run_id uuid,
+  p_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $record_marketplace_order_scheduler_run$
+begin
+  if p_run_id is null or p_status is null or p_status not in ('started', 'completed', 'failed') then
+    raise exception 'Invalid marketplace scheduler heartbeat.' using errcode = '22023';
+  end if;
+
+  if p_status = 'started' then
+    insert into private.marketplace_order_scheduler_runs (id, status)
+    values (p_run_id, 'running');
+  else
+    update private.marketplace_order_scheduler_runs
+    set status = p_status,
+        completed_at = now()
+    where id = p_run_id and status = 'running';
+    if not found then
+      raise exception 'Marketplace scheduler run was not started.' using errcode = 'P0002';
+    end if;
+  end if;
+
+  delete from private.marketplace_order_scheduler_runs
+  where started_at < now() - interval '30 days';
+end;
+$record_marketplace_order_scheduler_run$;
+
+revoke all on function public.record_marketplace_order_scheduler_run(uuid, text) from public, anon, authenticated;
+grant execute on function public.record_marketplace_order_scheduler_run(uuid, text) to service_role;
+
+create or replace function public.get_marketplace_order_scheduler_health()
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $get_marketplace_order_scheduler_health$
+  select jsonb_build_object(
+    'last_started_at', (select max(started_at) from private.marketplace_order_scheduler_runs),
+    'last_completed_at', (select max(completed_at) from private.marketplace_order_scheduler_runs where status = 'completed'),
+    'last_failed_at', (select max(completed_at) from private.marketplace_order_scheduler_runs where status = 'failed'),
+    'last_status', (
+      select status
+      from private.marketplace_order_scheduler_runs
+      order by started_at desc
+      limit 1
+    )
+  );
+$get_marketplace_order_scheduler_health$;
+
+revoke all on function public.get_marketplace_order_scheduler_health() from public, anon, authenticated;
+grant execute on function public.get_marketplace_order_scheduler_health() to service_role;
+
 create or replace view public.marketplace_listings
 with (security_barrier = true)
 as
@@ -958,12 +1180,18 @@ begin
     or selected_listing.marketplace_state <> 'available' then
     raise exception 'Only an available approved listing can have its stock changed.' using errcode = '22023';
   end if;
-  if exists (select 1 from public.marketplace_cart_items where listing_id = p_listing_id) then
-    raise exception 'This listing is in a buyer cart. Remove it from carts before changing its stock.' using errcode = '22023';
+  if exists (
+    select 1
+    from public.marketplace_cart_items
+    where listing_id = p_listing_id
+      and updated_at > now() - interval '24 hours'
+  ) then
+    raise exception 'A buyer has used this listing in the last 24 hours. Wait until the cart becomes inactive before changing its stock.' using errcode = '22023';
   end if;
   if exists (
     select 1 from public.marketplace_order_items
     where listing_id = p_listing_id
+      and inventory_state <> 'stock_conflict'
       and status in (
         'awaiting_seller', 'awaiting_payment', 'payment_submitted', 'paid', 'shipped',
         'delivered', 'disputed', 'payout_due', 'refund_due'

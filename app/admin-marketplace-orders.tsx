@@ -58,11 +58,21 @@ type Order = {
   payment_proof_url: string | null;
   payment_note: string | null;
   payment_rejection_reason: string | null;
+  payment_submitted_at: string | null;
+  payment_stock_conflict: boolean;
+  payment_stock_conflict_resolution: string | null;
+  payment_stock_conflict_note: string | null;
   total_amount: string | number;
   currency: Currency;
   payment_deadline: string | null;
   created_at: string;
   items: Item[];
+};
+type SchedulerHealth = {
+  last_started_at: string | null;
+  last_completed_at: string | null;
+  last_failed_at: string | null;
+  last_status: "running" | "completed" | "failed" | null;
 };
 
 type OrderFilter =
@@ -72,6 +82,7 @@ type OrderFilter =
   | "processing_all"
   | "needs_action"
   | "active"
+  | "awaiting_sellers"
   | "payment_submitted"
   | "awaiting_payment"
   | "delivery_due"
@@ -96,11 +107,14 @@ function orderIsCompleted(order: Order) {
     order.items.every((item) => terminalItemStatuses.includes(item.status));
 }
 
-function orderQueueLabel(order: Order, filter: OrderFilter) {
+function orderQueueLabel(order: Order, filter: OrderFilter, now: number) {
   if (filter === "processing_completed") return "Completed";
   if (filter === "disputes") return "Open dispute";
   if (filter === "refund_due") return "Buyer refund";
+  if (order.payment_status === "payment_submitted" && order.payment_stock_conflict) return "Stock conflict · review required";
+  if (order.payment_status === "payment_submitted" && paymentReviewIsOverdue(order, now)) return "Payment verification overdue";
   if (order.payment_status === "payment_submitted") return "Payment verification";
+  if (order.payment_status === "awaiting_sellers") return "Awaiting seller availability";
   if (order.items.some((item) => item.status === "disputed")) return "Open dispute";
   if (order.items.some((item) => item.status === "payout_due")) return "Payout due";
   if (order.items.some((item) => item.status === "refund_due")) return "Refund due";
@@ -110,6 +124,22 @@ function orderQueueLabel(order: Order, filter: OrderFilter) {
   if (order.items.some((item) => item.status === "delivered")) return "Orders awaiting receipt confirmation";
   if (orderIsCompleted(order)) return "Completed";
   return order.payment_status.replaceAll("_", " ");
+}
+
+function paymentReviewIsOverdue(order: Order, now: number) {
+  const submittedAt = order.payment_submitted_at ? Date.parse(order.payment_submitted_at) : Number.NaN;
+  return order.payment_status === "payment_submitted" &&
+    Number.isFinite(submittedAt) &&
+    now - submittedAt >= 24 * 60 * 60 * 1000;
+}
+
+function isSchedulerHealth(value: unknown): value is SchedulerHealth {
+  if (typeof value !== "object" || value === null) return false;
+  const health = value as Record<string, unknown>;
+  return (health.last_started_at === null || typeof health.last_started_at === "string") &&
+    (health.last_completed_at === null || typeof health.last_completed_at === "string") &&
+    (health.last_failed_at === null || typeof health.last_failed_at === "string") &&
+    (health.last_status === null || ["running", "completed", "failed"].includes(String(health.last_status)));
 }
 
 function orderNeedsAdminAttention(order: Order) {
@@ -145,6 +175,14 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
   const [payoutReceipts, setPayoutReceipts] = useState<Record<string, File | undefined>>({});
   const [refundReferences, setRefundReferences] = useState<Record<string, string>>({});
   const [paymentRejectionReasons, setPaymentRejectionReasons] = useState<Record<string, string>>({});
+  const [stockConflictNotes, setStockConflictNotes] = useState<Record<string, string>>({});
+  const [schedulerHealth, setSchedulerHealth] = useState<SchedulerHealth | null>(null);
+  const [schedulerIsHealthy, setSchedulerIsHealthy] = useState(false);
+  const [reviewNow, setReviewNow] = useState(0);
+  const lastSchedulerSuccessLabel = schedulerHealth?.last_completed_at &&
+    Number.isFinite(Date.parse(schedulerHealth.last_completed_at))
+    ? new Date(schedulerHealth.last_completed_at).toLocaleString()
+    : "unknown";
   const claimTask = (type: StaffTaskType, taskId: string, render: (canAct: boolean) => ReactNode) =>
     isStaff
       ? <StaffTaskClaim type={type} taskId={taskId} onNotice={onNotice}>{({ canAct }) => render(canAct)}</StaffTaskClaim>
@@ -163,6 +201,20 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
     const result = await response.json();
     if (!isCurrent()) return;
     if (!response.ok) throw new Error(result.error ?? "Could not load marketplace orders.");
+    if (result.schedulerHealth !== null && result.schedulerHealth !== undefined && !isSchedulerHealth(result.schedulerHealth)) {
+      throw new Error("Marketplace scheduler health data is invalid.");
+    }
+    setReviewNow(Date.now());
+    setSchedulerHealth(isSchedulerHealth(result.schedulerHealth) ? result.schedulerHealth : null);
+    const lastSchedulerSuccess = isSchedulerHealth(result.schedulerHealth) && result.schedulerHealth.last_completed_at
+      ? Date.parse(result.schedulerHealth.last_completed_at)
+      : Number.NaN;
+    const lastSchedulerFailure = isSchedulerHealth(result.schedulerHealth) && result.schedulerHealth.last_failed_at
+      ? Date.parse(result.schedulerHealth.last_failed_at)
+      : Number.NaN;
+    setSchedulerIsHealthy(Number.isFinite(lastSchedulerSuccess)
+      && Date.now() - lastSchedulerSuccess < 5 * 60 * 1000
+      && (!Number.isFinite(lastSchedulerFailure) || lastSchedulerFailure <= lastSchedulerSuccess));
     if (page > Math.max(1, Math.ceil(Number(result.totalCount ?? 0) / 25))) {
       setLoading(true);
       setPage(Math.max(1, Math.ceil(Number(result.totalCount ?? 0) / 25)));
@@ -211,9 +263,8 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
         return false;
       }
       if (!response.ok) throw new Error(result.error ?? "Could not update the order.");
-      if (result.warning) onNotice(result.warning);
       await load();
-      onNotice("Marketplace order updated.");
+      onNotice(result.warning ?? "Marketplace order updated.");
       return true;
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "Could not update the order.");
@@ -272,6 +323,13 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
         void load().then(() => onNotice("Marketplace orders refreshed.")).catch((error: unknown) => onNotice(error instanceof Error ? error.message : "Could not refresh orders.")).finally(() => setBusy(""));
       }}>{busy === "refresh" ? "Refreshing…" : "Refresh"}</button>
     </div>
+    {canProcessOrders && <p className={schedulerIsHealthy ? "commerce-note" : "commerce-warning"}>
+      {schedulerIsHealthy
+        ? `Automated order processor last completed ${lastSchedulerSuccessLabel}.`
+        : schedulerHealth?.last_completed_at
+          ? `Automated order processor needs attention. Last successful run: ${lastSchedulerSuccessLabel}${schedulerHealth.last_status === "failed" ? " · the latest run failed" : ""}. Check the external scheduler.`
+          : "No successful automated order run has been recorded. Configure and monitor the external scheduler; unpaid order expiry may not run."}
+    </p>}
     <div className="admin-order-tools">
       <form className="admin-order-search" onSubmit={(event) => {
         event.preventDefault();
@@ -297,6 +355,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
           {!isStaff && <option value="needs_action">Needs admin action</option>}
           {canProcessOrders && <>
             <option value="processing">Active orders</option>
+            <option value="awaiting_sellers">Awaiting seller availability</option>
             <option value="payment_submitted">Payments awaiting verification</option>
             <option value="awaiting_payment">Awaiting buyer payment</option>
             <option value="receipt_confirmation">Orders awaiting receipt confirmation</option>
@@ -326,10 +385,15 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
           <span>{canProcessOrders ? `${order.buyer_name}${!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}` : `${order.items.length} task item${order.items.length === 1 ? "" : "s"}`}</span>
           {canProcessOrders && <span>{money(order.total_amount, order.currency)}</span>}
           <span>{new Date(order.created_at).toLocaleDateString()}</span>
-          <span className={`admin-order-status${orderNeedsAdminAttention(order) ? " needs-action" : orderIsCompleted(order) ? " completed" : ""}`}>{orderQueueLabel(order, filter)}</span>
+          <span className={`admin-order-status${orderNeedsAdminAttention(order) ? " needs-action" : orderIsCompleted(order) ? " completed" : ""}`}>{orderQueueLabel(order, filter, reviewNow)}</span>
         </summary>
         <div className="admin-commerce-order-details">
         <p>{canProcessOrders && `${money(order.total_amount, order.currency)} · `}Created {new Date(order.created_at).toLocaleString()}</p>
+        {canProcessOrders && order.payment_status === "payment_submitted" && order.payment_submitted_at &&
+          <p className={paymentReviewIsOverdue(order, reviewNow) ? "commerce-warning" : "commerce-note"}>
+            Payment proof submitted {new Date(order.payment_submitted_at).toLocaleString()} · 24-hour review target
+            {paymentReviewIsOverdue(order, reviewNow) ? " · OVERDUE" : ` · due ${new Date(Date.parse(order.payment_submitted_at) + 24 * 60 * 60 * 1000).toLocaleString()}`}
+          </p>}
         {canProcessOrders && <>
           <p>Buyer: {order.buyer_name}{!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}{!isStaff && order.buyer_phone ? ` · ${order.buyer_phone}` : ""}</p>
           <p>Delivery: {order.delivery_address}, {order.delivery_district}, {order.delivery_region}, {order.delivery_country}</p>
@@ -337,20 +401,45 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
         {canProcessOrders && order.payment_reference && <p>Buyer payment reference: <strong>{order.payment_reference}</strong>{order.payment_note ? ` · ${order.payment_note}` : ""}</p>}
         {canProcessOrders && order.payment_proof_url && <p><a className="certificate-file-link" href={order.payment_proof_url} target="_blank" rel="noreferrer">Open submitted payment proof</a></p>}
         {canProcessOrders && order.payment_rejection_reason && <p className="commerce-warning">Previous payment rejection reason: {order.payment_rejection_reason}</p>}
-        {canProcessOrders && order.payment_status === "payment_submitted" && claimTask("marketplace_order", order.id, (canAct) => <div className="admin-payment-review-actions">
-          <button className="button button-dark" type="button" disabled={!canAct || busy === `verify-${order.id}`} onClick={() => void act(`verify-${order.id}`, { action: "verify_payment", orderId: order.id })}>{busy === `verify-${order.id}` ? "Verifying payment…" : "Verify payment & notify seller"}</button>
-          {order.items.some((item) => item.inventory_state === "reserved") && <>
-            <label className="field-label">Reason for rejecting payment
-              <textarea className="review-message" minLength={5} maxLength={500} required value={paymentRejectionReasons[order.id] ?? ""} onChange={(event) => setPaymentRejectionReasons((current) => ({ ...current, [order.id]: event.target.value }))} />
+        {canProcessOrders && order.payment_stock_conflict && <p className="commerce-warning">
+          {order.payment_stock_conflict_resolution === "refund_due"
+            ? `Payment was confirmed; stock was not reserved and a refund is due. ${order.payment_stock_conflict_note ?? ""}`
+            : order.payment_stock_conflict_resolution === "payment_not_received"
+              ? `Admin confirmed payment was not received. ${order.payment_stock_conflict_note ?? ""}`
+              : "Stock was not reserved. Check the payment proof and transaction before choosing a resolution; do not verify this order as a normal purchase."}
+        </p>}
+        {canProcessOrders && order.payment_status === "payment_submitted" && claimTask("marketplace_order", order.id, (canAct) => order.payment_stock_conflict
+          ? <div className="admin-payment-review-actions">
+            <label className="field-label">Stock-conflict resolution note
+              <textarea className="review-message" minLength={5} maxLength={500} required value={stockConflictNotes[order.id] ?? ""} onChange={(event) => setStockConflictNotes((current) => ({ ...current, [order.id]: event.target.value }))} />
             </label>
-            <button className="button button-outline" type="button" disabled={!canAct || (paymentRejectionReasons[order.id]?.trim().length ?? 0) < 5 || busy === `reject-${order.id}`} onClick={() => {
-              const reason = paymentRejectionReasons[order.id]?.trim();
-              if (reason && window.confirm(`Reject payment for order ${order.control_number}? Its temporarily reserved stock will be restored.`)) {
-                void act(`reject-${order.id}`, { action: "reject_payment", orderId: order.id, reason });
+            <button className="button button-dark" type="button" disabled={!canAct || (stockConflictNotes[order.id]?.trim().length ?? 0) < 5 || busy === `stock-conflict-refund-${order.id}`} onClick={() => {
+              const note = stockConflictNotes[order.id]?.trim();
+              if (note && window.confirm(`Confirm payment was received for ${order.control_number} and queue a buyer refund?`)) {
+                void act(`stock-conflict-refund-${order.id}`, { action: "resolve_stock_conflict", orderId: order.id, resolution: "refund_due", note });
               }
-            }}>{busy === `reject-${order.id}` ? "Rejecting payment…" : "Reject payment & restore stock"}</button>
-          </>}
-        </div>)}
+            }}>{busy === `stock-conflict-refund-${order.id}` ? "Queueing refund…" : "Payment received — queue refund"}</button>
+            <button className="button button-outline" type="button" disabled={!canAct || (stockConflictNotes[order.id]?.trim().length ?? 0) < 5 || busy === `stock-conflict-not-received-${order.id}`} onClick={() => {
+              const note = stockConflictNotes[order.id]?.trim();
+              if (note && window.confirm(`Confirm no payment was received for ${order.control_number} and close the order?`)) {
+                void act(`stock-conflict-not-received-${order.id}`, { action: "resolve_stock_conflict", orderId: order.id, resolution: "payment_not_received", note });
+              }
+            }}>{busy === `stock-conflict-not-received-${order.id}` ? "Closing order…" : "No payment received — close order"}</button>
+          </div>
+          : <div className="admin-payment-review-actions">
+            <button className="button button-dark" type="button" disabled={!canAct || busy === `verify-${order.id}`} onClick={() => void act(`verify-${order.id}`, { action: "verify_payment", orderId: order.id })}>{busy === `verify-${order.id}` ? "Verifying payment & notifying sellers…" : "Verify payment & notify sellers"}</button>
+            {order.items.some((item) => item.inventory_state === "reserved") && <>
+              <label className="field-label">Reason for rejecting payment
+                <textarea className="review-message" minLength={5} maxLength={500} required value={paymentRejectionReasons[order.id] ?? ""} onChange={(event) => setPaymentRejectionReasons((current) => ({ ...current, [order.id]: event.target.value }))} />
+              </label>
+              <button className="button button-outline" type="button" disabled={!canAct || (paymentRejectionReasons[order.id]?.trim().length ?? 0) < 5 || busy === `reject-${order.id}`} onClick={() => {
+                const reason = paymentRejectionReasons[order.id]?.trim();
+                if (reason && window.confirm(`Reject payment for order ${order.control_number}? Its temporarily reserved stock will be restored.`)) {
+                  void act(`reject-${order.id}`, { action: "reject_payment", orderId: order.id, reason });
+                }
+              }}>{busy === `reject-${order.id}` ? "Rejecting payment…" : "Reject payment & restore stock"}</button>
+            </>}
+          </div>)}
         {(() => {
           const shipmentGroups = new Map<string, Item[]>();
           for (const item of order.items) {

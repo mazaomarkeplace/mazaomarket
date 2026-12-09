@@ -1,8 +1,9 @@
-import { timingSafeEqual } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { sendGmailEmail } from "@/lib/gmail";
 import { sendPendingSellerAvailabilityEmails } from "@/lib/marketplace-availability-email";
+import { sendPendingMarketplacePaymentEmails } from "@/lib/marketplace-payment-emails";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getPublicAppUrl } from "@/lib/public-app-url";
 
@@ -20,8 +21,15 @@ function isAuthorized(request: Request) {
 
 export async function GET(request: Request) {
   if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  const runId = randomUUID();
+  let admin: ReturnType<typeof createSupabaseAdminClient> | null = null;
   try {
-    const admin = createSupabaseAdminClient();
+    admin = createSupabaseAdminClient();
+    const { error: startError } = await admin.rpc("record_marketplace_order_scheduler_run", {
+      p_run_id: runId,
+      p_status: "started",
+    });
+    if (startError) throw startError;
     const { data: processed, error: processError } = await admin.rpc("process_marketplace_orders");
     if (processError) throw processError;
     const { data: processedPrivateOffers, error: privateOfferProcessError } = await admin.rpc("process_marketplace_private_offer_checkouts");
@@ -230,26 +238,9 @@ export async function GET(request: Request) {
       }
     }
 
-    const { data: paidOrders, error: paidOrdersError } = await admin.from("marketplace_orders")
-      .select("id, control_number, buyer_email, buyer_name")
-      .eq("payment_status", "paid").is("buyer_payment_verified_email_sent_at", null).limit(5);
-    if (paidOrdersError) throw paidOrdersError;
-    for (const order of paidOrders ?? []) {
-      try {
-        await sendGmailEmail({
-          to: order.buyer_email,
-          subject: `Payment verified for order ${order.control_number}`,
-          text: `Hello ${order.buyer_name},\n\nYour payment for order ${order.control_number} has been verified. Sellers have been asked to dispatch your available items. Follow shipping information in My orders.\n\nMazaomarket`,
-        });
-        const { error } = await admin.from("marketplace_orders")
-          .update({ buyer_payment_verified_email_sent_at: new Date().toISOString() }).eq("id", order.id).is("buyer_payment_verified_email_sent_at", null);
-        if (error) throw error;
-        sentCount += 1;
-      } catch (error) {
-        emailFailures += 1;
-        console.error(`Payment verification email failed for order ${order.id}`, error);
-      }
-    }
+    const paymentNotifications = await sendPendingMarketplacePaymentEmails();
+    sentCount += paymentNotifications.sentCount;
+    emailFailures += paymentNotifications.emailFailures;
 
     const { data: expiredOrders, error: expiredError } = await admin.from("marketplace_orders")
       .select("id, control_number, buyer_email, buyer_name")
@@ -287,28 +278,6 @@ export async function GET(request: Request) {
         .delete().eq("id", order.id).eq("payment_status", "expired")
         .lte("payment_deadline", cleanupCutoff);
       if (orderDeleteError) throw orderDeleteError;
-    }
-
-    const { data: dispatchItems, error: dispatchError } = await admin.from("marketplace_order_items")
-      .select("id, seller_email, produce_name, weight, unit, seller_amount, currency, order:marketplace_orders!inner(control_number, buyer_name, buyer_phone, delivery_country, delivery_region, delivery_district, delivery_address)")
-      .eq("status", "paid").is("dispatch_email_sent_at", null).limit(5);
-    if (dispatchError) throw dispatchError;
-    for (const item of dispatchItems ?? []) {
-      const order = Array.isArray(item.order) ? item.order[0] : item.order;
-      try {
-        await sendGmailEmail({
-          to: item.seller_email,
-          subject: `Payment verified: dispatch order ${order.control_number}`,
-          text: `Payment for order ${order.control_number} is verified. Dispatch ${item.produce_name} (${item.weight} ${item.unit}) and record courier tracking in My orders.\n\nBuyer: ${order.buyer_name}\nPhone: ${order.buyer_phone}\nDelivery: ${order.delivery_address}, ${order.delivery_district}, ${order.delivery_region}, ${order.delivery_country}\nSeller payout (excluding Mazaomarket fee): ${item.currency} ${Number(item.seller_amount).toLocaleString("en-US")}\n\nThe buyer email is intentionally not included. Sign in at ${getPublicAppUrl()}.`,
-        });
-        const { error } = await admin.from("marketplace_order_items")
-          .update({ dispatch_email_sent_at: new Date().toISOString() }).eq("id", item.id).is("dispatch_email_sent_at", null);
-        if (error) throw error;
-        sentCount += 1;
-      } catch (error) {
-        emailFailures += 1;
-        console.error(`Dispatch notification failed for order item ${item.id}`, error);
-      }
     }
 
     const { data: shippedItems, error: shippedError } = await admin.from("marketplace_order_items")
@@ -412,9 +381,25 @@ export async function GET(request: Request) {
       }
     }
 
+    const { error: finishError } = await admin.rpc("record_marketplace_order_scheduler_run", {
+      p_run_id: runId,
+      p_status: emailFailures ? "failed" : "completed",
+    });
+    if (finishError) throw finishError;
     return NextResponse.json({ ok: true, processed, processedPrivateOffers, sentCount, emailFailures }, { status: emailFailures ? 503 : 200 });
   } catch (error) {
     console.error("Marketplace order cron failed", error);
+    if (admin) {
+      try {
+        const { error: heartbeatError } = await admin.rpc("record_marketplace_order_scheduler_run", {
+          p_run_id: runId,
+          p_status: "failed",
+        });
+        if (heartbeatError) console.error("Could not record marketplace scheduler failure.", heartbeatError);
+      } catch (heartbeatError) {
+        console.error("Could not record marketplace scheduler failure.", heartbeatError);
+      }
+    }
     return NextResponse.json({ error: "Marketplace order processing failed." }, { status: 503 });
   }
 }

@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not securely upload payment proof. Please retry." }, { status: 503 });
   }
 
-  const { error: submitError } = await admin.rpc("submit_marketplace_order_payment", {
+  const { data: submittedOrder, error: submitError } = await admin.rpc("submit_marketplace_order_payment", {
     p_order_id: orderId,
     p_buyer_id: buyerId,
     p_reference: reference,
@@ -83,5 +83,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not submit payment proof. Please retry." }, { status: 503 });
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    stockConflict: submittedOrder?.payment_stock_conflict === true,
+  });
 }

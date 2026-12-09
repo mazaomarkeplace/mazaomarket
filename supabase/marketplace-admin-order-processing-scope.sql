@@ -20,6 +20,7 @@ as $$
       o.buyer_name,
       o.buyer_email,
       o.payment_status,
+      o.payment_submitted_at,
       o.created_at,
       count(i.id)::integer as item_count,
       count(i.id) filter (where i.status in (
@@ -132,21 +133,32 @@ as $$
       end
   ),
   page_rows as (
-    select id, priority, count(*) over () as matched_count, created_at
+    select id, priority, count(*) over () as matched_count,
+      row_number() over (
+        order by priority,
+          case when payment_status = 'payment_submitted' then payment_submitted_at end asc nulls last,
+          created_at desc
+      ) as queue_order
     from filtered
-    order by priority, created_at desc
+    order by priority,
+      case when payment_status = 'payment_submitted' then payment_submitted_at end asc nulls last,
+      created_at desc
     offset greatest(p_offset, 0)
     limit greatest(1, least(p_limit, 50))
   ),
   total as (
     select count(*) as matched_count from filtered
   )
-  select page_rows.id, page_rows.matched_count, page_rows.priority
-  from page_rows
-  union all
-  select null::uuid, total.matched_count, 0
-  from total
-  where not exists (select 1 from page_rows);
+  select queued.order_id, queued.matched_count, queued.priority
+  from (
+    select page_rows.id as order_id, page_rows.matched_count, page_rows.priority, page_rows.queue_order
+    from page_rows
+    union all
+    select null::uuid, total.matched_count, 0, 0::bigint
+    from total
+    where not exists (select 1 from page_rows)
+  ) as queued
+  order by queued.queue_order;
 $$;
 
 revoke all on function public.admin_marketplace_order_queue(text, text, integer, integer, boolean)
