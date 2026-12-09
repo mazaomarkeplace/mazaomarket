@@ -6944,13 +6944,6 @@ export default function Marketplace() {
                 {item.color && <p data-no-translate><strong>Variety:</strong> {item.color}</p>}
                 {item.comment && <p data-no-translate>{item.comment}</p>}
                 {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
-                <div className="submission-actions account-market-actions">
-                  <button className="account-market-action" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
-                  <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPostPrice("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
-                  <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-stock-${item.id}`)} onClick={() => void editMarketPostInventory(item)}>{busyActions.has(`market-stock-${item.id}`) ? "Updating stock…" : "Edit stock"}</button>
-                  <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => marketPhotoDraft?.listingId === item.id ? setMarketPhotoDraft(null) : openMarketPhotoEditor(item)}>{marketPhotoDraft?.listingId === item.id ? "Close photo editor" : "Edit photos"}</button>
-                  <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
-                </div>
                 {marketPhotoDraft?.listingId === item.id && <div className="account-market-photo-editor">
                   <strong>Primary photo</strong>
                   <div className="account-market-photo-primary">
@@ -6999,6 +6992,13 @@ export default function Marketplace() {
                 <p data-no-translate><strong>Price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>
                 {item.platform_fee_rate ? <p data-no-translate><strong>Market fee:</strong> {money(sellerPlatformFeeAmount(item), item.currency)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%)</p> : null}
                 <p data-no-translate><strong>Location:</strong> {item.location}</p>
+              </div>
+              <div className="submission-actions account-market-actions">
+                <button className="account-market-action" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
+                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPostPrice("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
+                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-stock-${item.id}`)} onClick={() => void editMarketPostInventory(item)}>{busyActions.has(`market-stock-${item.id}`) ? "Updating stock…" : "Edit stock"}</button>
+                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => marketPhotoDraft?.listingId === item.id ? setMarketPhotoDraft(null) : openMarketPhotoEditor(item)}>{marketPhotoDraft?.listingId === item.id ? "Close photo editor" : "Edit photos"}</button>
+                <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
               </div>
             </div>
           </details>)}

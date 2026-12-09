@@ -1287,7 +1287,7 @@ h1, h2, h3, p { margin-top: 0; }
 .account-market-image img { object-fit: cover; }
 .account-market-details { min-width: 0; display: grid; grid-column: 2; grid-row: 1; align-content: start; gap: 5px; }
 .account-market-details p { margin: 0; color: #747c73; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
-.account-market-summary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 7px; border-top: 1px solid #e8ece6; }
+.account-market-summary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; padding-top: 7px; border-top: 1px solid #e8ece6; }
 .account-market-summary p { margin: 0; color: #667366; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
 .account-market-item.has-no-image { grid-template-columns: minmax(0, 1fr); }
 .account-market-item.has-no-image .account-market-details { grid-column: 1 / -1; }
@@ -1335,7 +1335,7 @@ h1, h2, h3, p { margin-top: 0; }
 .user-account-record-details .submission-actions { margin-top: 2px; }
 .user-account-record-details.account-market-item { gap: 8px 12px; padding: 0 0 10px; }
 .user-account-record-details.account-market-item.has-no-image { grid-template-columns: minmax(0, 1fr); }
-.user-account-record-details.account-market-item .account-market-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 2px; }
+.user-account-record-details.account-market-item .account-market-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 0; padding-top: 7px; border-top: 1px solid #e8ece6; }
 .account-market-actions .account-market-action { min-height: 22px; padding: 1px 0; border: 0; background: transparent; color: #355443; font: inherit; font-size: 9px; font-weight: 650; line-height: 1.4; text-align: left; cursor: pointer; }
 .account-market-actions .account-market-action:hover:not(:disabled) { color: #203b2a; text-decoration: underline; text-underline-offset: 2px; }
 .account-market-actions .account-market-action:focus-visible { outline: 2px solid #66836a; outline-offset: 3px; }
