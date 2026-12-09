@@ -385,6 +385,10 @@ for (const sourcePath of sourcePaths) {
   "Buyer accepted another offer · closed",
   "Order failed · offer closed",
   "Offer closed",
+  "Buy now",
+  "Submitting\u2026",
+  "Payment details unavailable",
+  "Submit payment proof for verification",
 ].forEach(addPhrase);
 
 const output = `export const publicTranslationPhrases = ${JSON.stringify([...phrases].sort(), null, 2)} as const;\n`;

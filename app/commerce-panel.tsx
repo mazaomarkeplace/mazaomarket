@@ -472,6 +472,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [activeTab, setActiveTab] = useState<CommercePanelTab>("cart");
+  const [autoOpenBuyerOrderId, setAutoOpenBuyerOrderId] = useState<string | null>(null);
+  const [buyerOrderToScrollId, setBuyerOrderToScrollId] = useState<string | null>(null);
   const [buyerOlderOrders, setBuyerOlderOrders] = useState<BuyerOrder[]>([]);
   const [sellerOlderItems, setSellerOlderItems] = useState<OrderItem[]>([]);
   const [buyerHistoryHasMore, setBuyerHistoryHasMore] = useState(false);
@@ -513,6 +515,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const [declineReason, setDeclineReason] = useState("");
   const [declineExplanation, setDeclineExplanation] = useState("");
   const refreshSequence = useRef(0);
+  const autoOpenBuyerOrderRef = useRef<HTMLDetailsElement | null>(null);
+  const autoOpenBuyerPaymentFormRef = useRef<HTMLFormElement | null>(null);
   const knownSellerPrivateOfferOrderIds = useRef<Set<string> | null>(null);
   const quantityUpdatesInFlight = useRef(new Set<string>());
   const cartRefreshTimer = useRef<number | null>(null);
@@ -635,8 +639,18 @@ export default function CommercePanel({ onNotice, onCounters }: {
     };
   }, [data?.orderStatusChannel, onNotice, refresh]);
 
+  useEffect(() => {
+    if (activeTab !== "buying" || !buyerOrderToScrollId ||
+      !data?.buyerOrders.some((order) => order.id === buyerOrderToScrollId)) return;
+    const target = autoOpenBuyerPaymentFormRef.current ?? autoOpenBuyerOrderRef.current;
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    setBuyerOrderToScrollId(null);
+  }, [activeTab, buyerOrderToScrollId, data]);
+
   const perform = async (key: string, action: string, values: Record<string, unknown>) => {
     setBusy(key);
+    let checkoutCreatedOrder = false;
     try {
       const response = await fetchWithWebsiteSession("/api/commerce", {
         method: "POST",
@@ -645,6 +659,19 @@ export default function CommercePanel({ onNotice, onCounters }: {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "The request could not be completed.");
+      if (action === "checkout") {
+        const orderId = result.order?.id;
+        if (typeof orderId !== "string" || !orderId) {
+          throw new Error("The order was created, but its order details could not be opened. Refresh your Buying orders.");
+        }
+        checkoutCreatedOrder = true;
+        setBuyerOrderSearch("");
+        setBuyerStatusFilter("all");
+        setBuyerActivePage(1);
+        setAutoOpenBuyerOrderId(orderId);
+        setBuyerOrderToScrollId(orderId);
+        setActiveTab("buying");
+      }
       if (result.warning) onNotice(result.warning);
       if (action === "set_cart_quantity" && values.refresh === true) {
         onNotice("Cart item refreshed. Check the current stock and price before checkout.");
@@ -708,7 +735,10 @@ export default function CommercePanel({ onNotice, onCounters }: {
       await refresh();
       return result;
     } catch (error) {
-      onNotice(error instanceof Error ? error.message : "The request could not be completed.");
+      const message = error instanceof Error ? error.message : "The request could not be completed.";
+      onNotice(checkoutCreatedOrder
+        ? `Your order was created, but its latest details could not be loaded: ${message}`
+        : message);
       return null;
     } finally {
       setBusy("");
@@ -805,7 +835,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       const deadline = result.order.payment_deadline
         ? new Date(result.order.payment_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
         : "the deadline shown in My orders";
-      onNotice(`Order ${result.order.control_number} confirmed. Submit payment by ${deadline} Tanzania time. Stock is reserved when you submit payment proof for verification.`);
+      onNotice(`Order ${result.order.control_number} is open in Buying. Submit payment by ${deadline} Tanzania time. Stock is reserved when you submit payment proof for verification.`);
     }
   };
 
@@ -997,7 +1027,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
       shipmentGroups.set(shipmentGroupKey, group);
     }
 
-    return <details className="commerce-order" key={order.id}>
+    return <details className="commerce-order" key={order.id}
+      open={order.id === autoOpenBuyerOrderId ? true : undefined}
+      onToggle={(event) => {
+        if (order.id === autoOpenBuyerOrderId && !event.currentTarget.open) setAutoOpenBuyerOrderId(null);
+      }}
+      ref={order.id === buyerOrderToScrollId ? autoOpenBuyerOrderRef : undefined}>
     <summary className="commerce-order-summary">
       <span><strong><span className="commerce-order-number">Order {order.control_number}</span></strong></span>
       <span className="commerce-order-summary-status">{history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order)}</span>
@@ -1006,14 +1041,16 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </summary>
     <div className="commerce-order-details">
     {order.payment_deadline && order.payment_status === "awaiting_payment" &&
-      <p>Pay by {new Date(order.payment_deadline).toLocaleString()}</p>}
+      <p><strong>Pay by {new Date(order.payment_deadline).toLocaleString()}</strong></p>}
     {order.payment_rejection_reason && <p className="commerce-warning">Payment was rejected: {order.payment_rejection_reason}. The reserved stock has been restored; add the product to your cart again if you want to retry.</p>}
     {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
       if (window.confirm(`Remove order ${order.control_number} from your buying history? It will remain in Mazaomarket records.`)) {
         void perform(`hide-buyer-history-${order.id}`, "hide_order_history", { side: "buyer", entryId: order.id });
       }
     }}>{busy === `hide-buyer-history-${order.id}` ? "Removing…" : "Delete from history"}</button>}
-    {order.payment_status === "awaiting_payment" && <form className="commerce-payment-form" onSubmit={(event) => void submitPaymentProof(event, order.id)}>
+    {order.payment_status === "awaiting_payment" && <form className="commerce-payment-form"
+      ref={order.id === buyerOrderToScrollId ? autoOpenBuyerPaymentFormRef : undefined}
+      onSubmit={(event) => void submitPaymentProof(event, order.id)}>
       {data.paymentMethods.length
         ? <div className="commerce-payment-methods">
           <strong>Choose a payment method to view its details</strong>
@@ -1035,8 +1072,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
         setPaymentProofFiles((current) => ({ ...current, [order.id]: fileName }));
       }} /><small>{paymentProofFiles[order.id] || "Choose a receipt image or PDF"}</small></label>
       <input type="hidden" name="orderId" value={order.id} />
-      <button className="button button-dark" type="submit" disabled={busy === `payment-${order.id}` || !data.paymentMethods.length}>{busy === `payment-${order.id}` ? "Submitting…" : !data.paymentMethods.length ? "Payment details unavailable" : "Submit proof for verification"}</button>
+      <button className="button button-dark" type="submit" disabled={busy === `payment-${order.id}` || !data.paymentMethods.length}>{busy === `payment-${order.id}` ? "Submitting…" : !data.paymentMethods.length ? "Payment details unavailable" : "Submit payment proof for verification"}</button>
     </form>}
+    <div className="commerce-order-items">
     {(order.items ?? []).map((item) => <div className="commerce-order-item" key={item.id}>
       <div>
         <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
@@ -1046,6 +1084,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           : <small className="commerce-warning">Seller payout is pending. If you have a delivery issue, report it before the payout is completed.</small>)}
       </div>
     </div>)}
+    </div>
     {[...shipmentGroups.entries()].map(([shipmentGroupKey, items]) => {
       const receiptItem = items.find((item) =>
         ["shipped", "delivered"].includes(item.status) && !item.buyer_received_at,
@@ -1357,7 +1396,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
                 <label className="field-label">District<input className="text-input" required maxLength={100} value={district} onChange={(event) => setDistrict(event.target.value)} /></label>
                 <label className="field-label">Street / delivery address<input className="text-input" required maxLength={300} value={address} onChange={(event) => setAddress(event.target.value)} /></label>
               </div>
-              <button className="button button-dark" type="submit" disabled={busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{busy === "checkout" ? "Submitting…" : "Submit cart order"}</button>
+              <button className="button button-dark" type="submit" disabled={busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{busy === "checkout" ? "Submitting…" : "Buy now"}</button>
             </form>
           </aside>
         </div>
