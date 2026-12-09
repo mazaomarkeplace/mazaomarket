@@ -719,7 +719,7 @@ h1, h2, h3, p { margin-top: 0; }
 .section-head h2 { margin: 0; display: flex; align-items: center; gap: 10px; font-family: var(--font-display), Georgia, serif; font-size: 26px; line-height: 1.08; font-weight: 500; }
 .count-badge { min-width: 22px; height: 20px; display: inline-grid; place-items: center; border: 1px solid #d4dbd0; border-radius: 50%; color: #697669; font-family: var(--font-body), sans-serif; font-size: 9px; font-weight: 600; }
 .section-controls { display: flex; align-items: center; gap: 8px; }
-.section-post { margin-right: 7px; }
+.section-post { min-height: 34px; margin-right: 7px; }
 .round-control { width: 34px; height: 34px; border-radius: 50%; color: #687268; }
 .seller-rail, .buyer-rail { min-height: 104px; flex: 0 0 auto; gap: 14px; padding-bottom: 3px; }
 .seller-rail, .buyer-rail { display: grid; grid-template-rows: repeat(4, max-content); grid-auto-columns: 240px; grid-auto-flow: column; align-content: start; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -1544,7 +1544,7 @@ h1, h2, h3, p { margin-top: 0; }
   .section-head h2 { gap: 7px; font-size: 21px; }
   .count-badge { min-width: 19px; height: 18px; font-size: 8px; }
   .section-controls { width: 100%; gap: 5px; }
-  .section-post { position: static; min-height: 34px; margin: 0 auto 0 0; padding: 0 10px; font-size: 10px; font-weight: 700; }
+  .section-post { position: static; min-height: 30px; margin: 0 auto 0 0; padding: 0 10px; font-size: 10px; font-weight: 700; }
   .round-control { width: 29px; height: 29px; }
   .round-control svg { width: 14px; }
   .seller-rail, .buyer-rail { align-content: start; gap: 10px; }
@@ -1910,7 +1910,7 @@ h1, h2, h3, p { margin-top: 0; }
   .section-index { padding-top: 2px; font-size: 11px; }
   .section-kicker { margin-bottom: 2px; font-size: 7px; }
   .section-controls { width: auto; flex: 0 0 auto; gap: 3px; }
-  .section-post { min-height: 34px; margin: 0; padding: 0 9px; font-size: 10px; font-weight: 700; }
+  .section-post { min-height: 30px; margin: 0; padding: 0 9px; font-size: 10px; font-weight: 700; }
   .round-control { width: 23px; height: 23px; }
   .seller-rail, .buyer-rail, .empty-search { min-height: 0; flex: 0 0 auto; }
   .seller-rail, .buyer-rail { grid-template-rows: repeat(4, max-content); grid-auto-columns: clamp(168px, 58.5%, 240px); align-content: start; overflow-y: visible; }
