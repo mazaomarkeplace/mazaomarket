@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, Eye, EyeOff, ImagePlus, Menu, Plus, RefreshCw, Search, ShieldCheck, Wheat, X } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, Eye, EyeOff, ImagePlus, Menu, Paperclip, Plus, RefreshCw, Search, ShieldCheck, Wheat, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -1268,6 +1268,7 @@ export default function Marketplace() {
   const [language, setLanguage] = useState<Language>("en");
   const [certificates, setCertificates] = useState<Partial<Record<CertificateKind, CertificateSubmission>>>({});
   const [certificateFiles, setCertificateFiles] = useState<Partial<Record<CertificateKind, File>>>({});
+  const licenceFileInputRef = useRef<HTMLInputElement>(null);
   const [adminCertificates, setAdminCertificates] = useState<AdminCertificate[]>([]);
   const [myMarketProduce, setMyMarketProduce] = useState<AccountMarketListing[]>([]);
   const [myWantedProduce, setMyWantedProduce] = useState<AccountWantedProduce[]>([]);
@@ -4209,6 +4210,7 @@ export default function Marketplace() {
       if (!response.ok) throw new Error(result.error ?? "Could not submit the licence.");
       setCertificates((current) => ({ ...current, [kind]: result.certificate as CertificateSubmission }));
       setCertificateFiles((current) => ({ ...current, [kind]: undefined }));
+      if (licenceFileInputRef.current) licenceFileInputRef.current.value = "";
       setNotice("Licence received by the admin for verification.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not submit the licence.");
@@ -7274,7 +7276,8 @@ export default function Marketplace() {
           <summary className="certificate-option-heading"><h3>{userLicenceLabel}</h3><span className={`submission-status status-${certificate?.status ?? "empty"}`}>{certificate?.status ?? "Not submitted"}</span><ChevronDown size={16} aria-hidden="true" /></summary>
           {certificate?.review_message && <p className="submission-message">Admin rejection reason: {certificate.review_message}</p>}
           {certificate && <a className="certificate-file-link" href={certificate.signed_url} target="_blank" rel="noreferrer">View {certificate.file_name}</a>}
-          {canUpload && <><label className="field-label certificate-file-label">Upload your {userLicenceLabel.toLowerCase()} (PDF, JPEG, or PNG; max 10 MB)<input className="certificate-file-input" type="file" aria-label={`Upload your ${userLicenceLabel.toLowerCase()}`} accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(event) => {
+          {canUpload && <><div className="certificate-file-picker">
+            <input ref={licenceFileInputRef} id="user-licence-file-input" className="file-input" type="file" aria-label={`Upload your ${userLicenceLabel.toLowerCase()}`} accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             if (file && (file.size > 10 * 1024 * 1024 || !["application/pdf", "image/jpeg", "image/png"].includes(file.type))) {
               setNotice("Choose a PDF, JPEG, or PNG file no larger than 10 MB.");
@@ -7283,7 +7286,11 @@ export default function Marketplace() {
               return;
             }
             setCertificateFiles((current) => ({ ...current, dealer: file }));
-          }} /><span className="certificate-file-name">{certificateFiles.dealer?.name ?? "Choose a file"}</span></label>
+          }} />
+            <label className="certificate-file-attach" htmlFor="user-licence-file-input"><Paperclip size={15} aria-hidden="true" />Attach file</label>
+            <span className="certificate-file-name">{certificateFiles.dealer?.name ?? "No file selected"}</span>
+            <small className="certificate-file-help">PDF, JPEG, or PNG · max 10 MB</small>
+          </div>
           <button className="button button-dark" type="button" disabled={!certificateFiles.dealer || busyCertificate === "dealer"} onClick={() => void submitCertificate("dealer")}>{busyCertificate === "dealer" ? "Submitting for verification…" : "Submit for verification"}</button></>}
           {certificate?.status === "pending" && <p className="certificate-status-note">Received by the admin. Submission is locked while verification is pending.</p>}
           {certificate?.status === "approved" && <p className="certificate-status-note">Verified. Your account is enabled to list produce.</p>}

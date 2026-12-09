@@ -610,9 +610,12 @@ button.admin-account-status.is-license-unavailable { border: 0; font: inherit; c
 .certificate-option .submission-status { padding: 5px 7px; }
 .status-empty { background: #ecefe9; color: #778174; }
 .certificate-option .submission-message { margin: 10px 0 0; }
-.certificate-file-label { margin-top: 12px; }
-.certificate-file-input { width: 100%; color: #687368; font-size: 10px; }
-.certificate-file-name { min-height: 16px; overflow-wrap: anywhere; color: #748071; font-size: 9px; font-weight: 400; }
+.certificate-file-picker { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.certificate-file-attach { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #d5dfd1; border-radius: 4px; background: #fff; color: #395c46; font-size: 10px; font-weight: 650; cursor: pointer; }
+.certificate-file-attach:hover { background: #f3f7f0; }
+.certificate-file-picker .file-input:focus-visible + .certificate-file-attach { outline: 2px solid #58805e; outline-offset: 3px; }
+.certificate-file-name { min-width: 0; flex: 1 1 150px; overflow-wrap: anywhere; color: #748071; font-size: 9px; font-weight: 400; }
+.certificate-file-help { flex-basis: 100%; color: #788277; font-size: 9px; }
 .certificate-option > .button { min-height: 34px; margin-top: 10px; font-size: 10px; }
 .certificate-option .button:disabled, .admin-review-item .button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
 .submission-item .submission-actions .button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
@@ -1408,7 +1411,7 @@ h1, h2, h3, p { margin-top: 0; }
 .user-license-disclosure .certificate-option-heading > svg { flex: 0 0 auto; color: #738071; transition: transform 160ms ease; }
 .user-license-disclosure[open] .certificate-option-heading > svg { transform: rotate(180deg); }
 .user-license-disclosure > :not(summary) { margin-top: 10px; }
-.user-license-disclosure .certificate-file-label { margin-top: 12px; }
+.user-license-disclosure .certificate-file-picker { margin-top: 12px; }
 .account-market-details .submission-title h3 { overflow-wrap: anywhere; }
 .switch-dialog { margin-top: 20px; padding: 0; color: #777f75; font-size: 10px; }
 .account-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 4px; }
