@@ -302,7 +302,7 @@ export async function GET(request: Request) {
     ] = await Promise.all([
       admin.from("website_accounts").select("id, display_name, email, phone, delivery_country, delivery_region, delivery_district, delivery_address, is_active").eq("id", accountId).single(),
       admin.from("marketplace_cart_items")
-        .select("id, listing_id, quantity, created_at, listing:listings(id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, price, seller_price, platform_fee_amount, currency, image_path, website_user_id, seller_name, country, region, district, street, status, is_active, marketplace_state)")
+        .select("id, listing_id, quantity, created_at, updated_at, listing:listings(id, produce_name, color, comment, available_weight, minimum_purchase_weight, unit, price, currency, image_path, image_gallery_paths, country, region, district, street, status, is_active, marketplace_state)")
         .eq("buyer_id", accountId).order("created_at"),
       admin.from("marketplace_orders").select("*, items:marketplace_order_items(*)").eq("buyer_id", accountId).is("buyer_history_hidden_at", null).order("created_at", { ascending: false }).limit(50),
       admin.from("marketplace_order_items").select("*, order:marketplace_orders!inner(id, control_number, payment_status, payment_deadline, currency, created_at, buyer_name, buyer_phone, delivery_country, delivery_region, delivery_district, delivery_address)").eq("seller_id", accountId).is("seller_history_hidden_at", null).order("created_at", { ascending: false }).limit(100),
@@ -332,26 +332,43 @@ export async function GET(request: Request) {
     }
 
     const cartItemsWithImages = await Promise.all((cart ?? []).map(async (item) => {
+      const lastActivityAt = Date.parse(item.updated_at);
+      const stale = !Number.isFinite(lastActivityAt) || Date.now() - lastActivityAt >= 24 * 60 * 60 * 1000;
       const listing = Array.isArray(item.listing) ? item.listing[0] : item.listing;
-      if (!listing) return { ...item, listing: null };
-      if (!listing.image_path) return { ...item, listing: { ...listing, signed_image_url: null } };
-      const { data: image, error: imageError } = await admin.storage.from("produce-images")
-        .createSignedUrl(listing.image_path, 10 * 60);
+      if (!listing) return { ...item, stale, listing: null };
+      const imagePaths = [listing.image_path, ...(Array.isArray(listing.image_gallery_paths) ? listing.image_gallery_paths : [])]
+        .filter((path): path is string => typeof path === "string" && path.length > 0);
+      const { data: signedImages, error: imageError } = imagePaths.length
+        ? await admin.storage.from("produce-images").createSignedUrls(imagePaths, 10 * 60)
+        : { data: [], error: null };
       if (imageError) throw imageError;
-      return { ...item, listing: { ...listing, signed_image_url: image.signedUrl } };
+      const imageUrls = (signedImages ?? []).map((image) => image.signedUrl ?? "").filter(Boolean);
+      return {
+        ...item,
+        stale,
+        listing: {
+          id: listing.id,
+          produce_name: listing.produce_name,
+          color: listing.color,
+          comment: listing.comment,
+          available_weight: listing.available_weight,
+          minimum_purchase_weight: listing.minimum_purchase_weight,
+          unit: listing.unit,
+          price: listing.price,
+          currency: listing.currency,
+          country: listing.country,
+          region: listing.region,
+          district: listing.district,
+          street: listing.street,
+          status: listing.status,
+          is_active: listing.is_active,
+          marketplace_state: listing.marketplace_state,
+          signed_image_url: listing.image_path ? imageUrls[0] ?? null : null,
+          signed_image_gallery_urls: imageUrls.slice(listing.image_path ? 1 : 0),
+        },
+      };
     }));
-    const cartSellerIds = [...new Set(cartItemsWithImages
-      .map((item) => item.listing?.website_user_id)
-      .filter((id): id is string => typeof id === "string"))];
-    const { data: verifiedSellerRows, error: verifiedSellerError } = cartSellerIds.length
-      ? await admin.from("website_account_certificates").select("website_user_id")
-        .eq("status", "approved").in("website_user_id", cartSellerIds)
-      : { data: [], error: null };
-    if (verifiedSellerError) throw verifiedSellerError;
-    const verifiedSellerIds = new Set((verifiedSellerRows ?? []).map((certificate) => certificate.website_user_id));
-    const cartItemsWithListingDetails = cartItemsWithImages.map((item) => item.listing
-      ? { ...item, listing: { ...item.listing, verified_seller: verifiedSellerIds.has(item.listing.website_user_id) } }
-      : item);
+    const cartItemsWithListingDetails = cartItemsWithImages;
 
     const completedItemStatuses = new Set(completedHistoryItemStatuses);
     const closedPaymentStatuses = new Set(["expired", "cancelled"]);

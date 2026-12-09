@@ -2,8 +2,9 @@
 
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import Image from "next/image";
+import { createPortal } from "react-dom";
 import PrivateOfferForm from "./private-offer-form";
 import PayoutMethodDetails from "./payout-method-details";
 import { fetchWithWebsiteSession } from "@/lib/client-website-session";
@@ -202,16 +203,13 @@ type CartListing = {
   produce_name: string;
   color: string | null;
   comment: string | null;
-  weight: number;
   available_weight: number;
   minimum_purchase_weight: number;
   unit: string;
   price: number | string;
   currency: Currency;
-  image_path: string | null;
   signed_image_url: string | null;
-  seller_name: string;
-  verified_seller: boolean;
+  signed_image_gallery_urls: string[];
   country: string;
   region: string;
   district: string;
@@ -220,7 +218,7 @@ type CartListing = {
   is_active: boolean;
   marketplace_state: string;
 };
-type CartItem = { id: string; listing_id: number; quantity: number; listing: CartListing | null };
+type CartItem = { id: string; listing_id: number; quantity: number; updated_at: string; stale: boolean; listing: CartListing | null };
 type OrderItem = {
   id: string;
   listing_id: number | null;
@@ -466,19 +464,21 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const [data, setData] = useState<CommerceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
-  const [activeTab, setActiveTab] = useState<CommercePanelTab>("buying");
+  const [activeTab, setActiveTab] = useState<CommercePanelTab>("cart");
   const [buyerOlderOrders, setBuyerOlderOrders] = useState<BuyerOrder[]>([]);
   const [sellerOlderItems, setSellerOlderItems] = useState<OrderItem[]>([]);
   const [buyerHistoryHasMore, setBuyerHistoryHasMore] = useState(false);
   const [sellerHistoryHasMore, setSellerHistoryHasMore] = useState(false);
   const [historyLoading, setHistoryLoading] = useState<"buyer" | "seller" | "">("");
   const [buyerOrderSearch, setBuyerOrderSearch] = useState("");
+  const [freshnessNow, setFreshnessNow] = useState(0);
   const [sellerOrderSearch, setSellerOrderSearch] = useState("");
   const [buyerStatusFilter, setBuyerStatusFilter] = useState("all");
   const [sellerStatusFilter, setSellerStatusFilter] = useState("all");
   const [cartSearch, setCartSearch] = useState("");
   const [cartStatusFilter, setCartStatusFilter] = useState("all");
-  const [expandedCartItemId, setExpandedCartItemId] = useState<string | null>(null);
+  const [cartQuantityDrafts, setCartQuantityDrafts] = useState<Record<string, string>>({});
+  const [cartPhotoGallery, setCartPhotoGallery] = useState<{ images: string[]; produce: string; index: number } | null>(null);
   const [privateOfferSearch, setPrivateOfferSearch] = useState("");
   const [privateOfferStatusFilter, setPrivateOfferStatusFilter] = useState("all");
   const [selectedPrivateThreadId, setSelectedPrivateThreadId] = useState<string | null>(null);
@@ -516,6 +516,36 @@ export default function CommercePanel({ onNotice, onCounters }: {
     ]);
     const [result, offersResult] = await Promise.all([response.json(), offersResponse.json()]);
     if (requestSequence !== refreshSequence.current) return;
+  const quantityUpdatesInFlight = useRef(new Set<string>());
+  const cartRefreshTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const updateFreshnessClock = () => setFreshnessNow(Date.now());
+    updateFreshnessClock();
+    const interval = window.setInterval(updateFreshnessClock, 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!cartPhotoGallery) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") setCartPhotoGallery(null);
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setCartPhotoGallery((current) => current && ({ ...current, index: (current.index + current.images.length - 1) % current.images.length }));
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setCartPhotoGallery((current) => current && ({ ...current, index: (current.index + 1) % current.images.length }));
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [cartPhotoGallery]);
+
+  useEffect(() => () => {
+    if (cartRefreshTimer.current !== null) window.clearTimeout(cartRefreshTimer.current);
+  }, []);
     if (!response.ok) throw new Error(result.error ?? "Could not load your cart and orders.");
     if (!offersResponse.ok) throw new Error(offersResult.error ?? "Could not load private offers.");
     const commerce = { ...result, privateOffers: offersResult } as CommerceData;
@@ -618,6 +648,57 @@ export default function CommercePanel({ onNotice, onCounters }: {
       }
       if (action === "delete_expired_order") onNotice("The expired order was removed from your history. Transaction records remain available to Mazaomarket.");
       await refresh();
+      if (action === "set_cart_quantity" && values.refresh === true) {
+        onNotice("Cart item refreshed. Check the current stock and price before checkout.");
+      }
+      if (action === "set_cart_quantity") {
+        const cartItemId = typeof values.cartItemId === "string" ? values.cartItemId : "";
+        const quantity = Number(result.quantity);
+        if (!cartItemId || !Number.isFinite(quantity) || quantity <= 0) {
+          throw new Error("The updated cart quantity could not be confirmed.");
+        }
+        setData((current) => current ? {
+          ...current,
+          cartItems: current.cartItems.map((item) => item.id === cartItemId
+            ? { ...item, quantity, updated_at: new Date().toISOString(), stale: false }
+            : item),
+        } : current);
+        setCartQuantityDrafts((current) => {
+          if (!(cartItemId in current)) return current;
+          const next = { ...current };
+          delete next[cartItemId];
+          return next;
+        });
+        if (values.refresh === true) {
+          try {
+            await refresh();
+          } catch (error) {
+            onNotice(error instanceof Error
+              ? `Cart item refreshed, but its latest details could not be loaded: ${error.message}`
+              : "Cart item refreshed, but its latest details could not be loaded.");
+          }
+        } else {
+          if (cartRefreshTimer.current !== null) window.clearTimeout(cartRefreshTimer.current);
+          cartRefreshTimer.current = window.setTimeout(() => {
+            cartRefreshTimer.current = null;
+            void refresh().catch((error: unknown) => {
+              onNotice(error instanceof Error
+                ? `Quantity updated, but cart details could not be refreshed: ${error.message}`
+                : "Quantity updated, but cart details could not be refreshed.");
+            });
+          }, 300);
+        }
+        return result;
+      }
+      const removedCartItemId = values.cartItemId;
+      if (action === "remove_from_cart" && typeof removedCartItemId === "string") {
+        setCartQuantityDrafts((current) => {
+          if (!(removedCartItemId in current)) return current;
+          const next = { ...current };
+          delete next[removedCartItemId];
+          return next;
+        });
+      }
       return result;
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "The request could not be completed.");
@@ -715,6 +796,10 @@ export default function CommercePanel({ onNotice, onCounters }: {
         : "the deadline shown in My orders";
       onNotice(`Order ${result.order.control_number} confirmed. Submit payment by ${deadline} Tanzania time. Stock is reserved when you submit payment proof for verification.`);
     }
+    if (Object.keys(cartQuantityDrafts).length > 0 || busy !== "") {
+      onNotice("Finish updating cart quantities before submitting the order.");
+      return;
+    }
   };
 
   const submitPaymentProof = async (event: FormEvent<HTMLFormElement>, orderId: string) => {
@@ -743,7 +828,25 @@ export default function CommercePanel({ onNotice, onCounters }: {
 
   if (loading) return <p className="dialog-copy">Loading your cart and orders…</p>;
   if (!data) return <p className="dialog-copy">Your order details are unavailable. Close this panel and try again.</p>;
-  const total = data.cartItems.reduce((sum, item) => sum + item.quantity * Number(item.listing?.price ?? 0), 0);
+  const getCartQuantityBounds = (item: CartItem) => {
+    const availableWeight = Math.max(0, Number(item.listing?.available_weight ?? 0));
+    const minimumQuantity = item.listing && availableWeight > 0
+      ? Math.min(Number(item.listing.minimum_purchase_weight), availableWeight)
+      : Number(item.listing?.minimum_purchase_weight ?? 1);
+    return { availableWeight, minimumQuantity };
+  };
+  const parseCartQuantity = (item: CartItem, value: string) => {
+    const { availableWeight, minimumQuantity } = getCartQuantityBounds(item);
+    const quantity = Number(value);
+    return value.trim() && Number.isFinite(quantity) && quantity >= minimumQuantity && quantity <= availableWeight
+      ? quantity
+      : null;
+  };
+  const getCartQuantity = (item: CartItem) => {
+    const draft = cartQuantityDrafts[item.id];
+    return draft === undefined ? item.quantity : parseCartQuantity(item, draft) ?? item.quantity;
+  };
+  const total = data.cartItems.reduce((sum, item) => sum + getCartQuantity(item) * Number(item.listing?.price ?? 0), 0);
   const cartCurrency = data.cartItems[0]?.listing?.currency ?? "TZS";
   const allBuyerOrders = [...data.buyerOrders, ...buyerOlderOrders];
   const allSellerItems = [...data.sellerItems, ...sellerOlderItems];
@@ -787,14 +890,51 @@ export default function CommercePanel({ onNotice, onCounters }: {
       (item.quantity >= minimumQuantity || item.quantity === listing.available_weight);
   };
   const filteredCartItems = data.cartItems.filter((item) => {
-    const matchesSearch = !cartSearch.trim() || `${item.listing?.produce_name ?? ""} ${item.listing?.color ?? ""} ${item.listing?.comment ?? ""} ${item.listing?.seller_name ?? ""}`.toLocaleLowerCase().includes(cartSearch.trim().toLocaleLowerCase());
+    const matchesSearch = !cartSearch.trim() || `${item.listing?.produce_name ?? ""} ${item.listing?.color ?? ""} ${item.listing?.comment ?? ""}`.toLocaleLowerCase().includes(cartSearch.trim().toLocaleLowerCase());
     const matchesStatus = cartStatusFilter === "all" || (cartStatusFilter === "listed" ? isCartListingMarketListed(item) : !isCartListingMarketListed(item));
     return matchesSearch && matchesStatus;
   });
   const unavailableCartItemsCount = data.cartItems.filter((item) => !isCartListingMarketListed(item)).length;
-  const changeCartQuantity = (item: CartItem, nextQuantity: number) => {
-    if (!item.listing || !Number.isFinite(nextQuantity) || nextQuantity <= 0) return;
-    void perform(`quantity-${item.id}`, "set_cart_quantity", { cartItemId: item.id, quantity: nextQuantity });
+    const updatedAt = Date.parse(item.updated_at);
+    if (item.stale || !Number.isFinite(updatedAt) || freshnessNow - updatedAt >= 24 * 60 * 60 * 1000) return false;
+  const staleCartItemsCount = data.cartItems.filter((item) => {
+    const updatedAt = Date.parse(item.updated_at);
+    return item.stale || !Number.isFinite(updatedAt) || freshnessNow - updatedAt >= 24 * 60 * 60 * 1000;
+  }).length;
+  const changeCartQuantity = async (item: CartItem, nextQuantity: number, refreshItem = false) => {
+    if (!item.listing || busy !== "" || quantityUpdatesInFlight.current.has(item.id)) return;
+    const { availableWeight, minimumQuantity } = getCartQuantityBounds(item);
+    if (!Number.isFinite(nextQuantity) || nextQuantity < minimumQuantity || nextQuantity > availableWeight) return;
+    quantityUpdatesInFlight.current.add(item.id);
+    setCartQuantityDrafts((current) => {
+      if (!(item.id in current)) return current;
+      const next = { ...current };
+      delete next[item.id];
+      return next;
+    });
+    setData((current) => current ? {
+      ...current,
+      cartItems: current.cartItems.map((cartItem) => cartItem.id === item.id
+        ? { ...cartItem, quantity: nextQuantity }
+        : cartItem),
+    } : current);
+    try {
+      const result = await perform(`quantity-${item.id}`, "set_cart_quantity", {
+        cartItemId: item.id,
+        quantity: nextQuantity,
+        refresh: refreshItem,
+      });
+      if (!result) {
+        setData((current) => current ? {
+          ...current,
+          cartItems: current.cartItems.map((cartItem) => cartItem.id === item.id && cartItem.quantity === nextQuantity
+            ? { ...cartItem, quantity: item.quantity }
+            : cartItem),
+        } : current);
+      }
+    } finally {
+      quantityUpdatesInFlight.current.delete(item.id);
+    }
   };
   const filteredPrivateThreads = data.privateOffers.threads.filter((thread) => {
     const latestOffer = thread.offers[thread.offers.length - 1];
@@ -962,13 +1102,34 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </div>
   </details>;
 
-  return <div className="commerce-panel">
+    const cartPhotoGalleryOverlay = cartPhotoGallery && typeof document !== "undefined"
+      ? createPortal(
+        <div className="gallery-viewer-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setCartPhotoGallery(null);
+        }}>
+          <section className="gallery-viewer" role="dialog" aria-modal="true" aria-label={`${cartPhotoGallery.produce} photo gallery`}>
+            <button className="gallery-viewer-close" type="button" aria-label="Close photo gallery" onClick={() => setCartPhotoGallery(null)}><X size={22} /></button>
+            <div className="gallery-viewer-title">{cartPhotoGallery.produce}</div>
+            <div className="gallery-viewer-stage">
+              {cartPhotoGallery.images[cartPhotoGallery.index] && <Image src={cartPhotoGallery.images[cartPhotoGallery.index]} fill sizes="(max-width: 700px) 94vw, 1100px" unoptimized alt={`${cartPhotoGallery.produce}, photo ${cartPhotoGallery.index + 1} of ${cartPhotoGallery.images.length}`} />}
+            </div>
+            <div className="gallery-viewer-controls">
+              <button type="button" aria-label="Previous photo" disabled={cartPhotoGallery.images.length < 2} onClick={() => setCartPhotoGallery((current) => current && ({ ...current, index: (current.index + current.images.length - 1) % current.images.length }))}><ArrowLeft size={20} /></button>
+              <span>{cartPhotoGallery.index + 1} of {cartPhotoGallery.images.length}</span>
+              <button type="button" aria-label="Next photo" disabled={cartPhotoGallery.images.length < 2} onClick={() => setCartPhotoGallery((current) => current && ({ ...current, index: (current.index + 1) % current.images.length }))}><ArrowRight size={20} /></button>
+            </div>
+          </section>
+        </div>,
+        document.body,
+      )
+      : null;
+
+    return <>
+      <div className="commerce-panel">
     <div className="dialog-kicker">BUYER & SELLER ORDERS</div>
     <h2 id="dialog-title">Orders and Cart</h2>
     <nav className="commerce-tabs" aria-label="Orders and cart sections">
       {([
-        ["buying", "Buying", data.buyerOpenOrdersCount],
-        ["selling", "Selling", data.sellerOpenOrdersCount],
         ["cart", "Cart", data.cartItems.length],
         ["offers", "Offers", data.privateOffersCount],
       ] as const).map(([tab, label, count]) => <button
@@ -988,7 +1149,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </div>}
       {data.privateOffers.threads.length ? <div className="commerce-private-board">
         <details className="commerce-private-role-group" open>
+        ["buying", "Buying", data.buyerOpenOrdersCount],
           <summary className="commerce-private-group-heading"><span><strong>Your offers as a buyer</strong><small>{visibleBuyerPrivateThreads.length} offer{visibleBuyerPrivateThreads.length === 1 ? "" : "s"}</small></span><span className="commerce-private-group-count">{visibleBuyerPrivateThreads.length}</span><span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span></summary>
+        ["selling", "Selling", data.sellerOpenOrdersCount],
           <div className="commerce-private-card-list">
             {visibleBuyerPrivateThreads.map((thread) => { const latest = thread.offers[thread.offers.length - 1]; return <button type="button" className="commerce-private-card" key={thread.id} onClick={() => setSelectedPrivateThreadId(thread.id)}>
               {latest?.signed_image_url ? <Image className="commerce-private-card-image" src={latest.signed_image_url} alt={`${latest.produce_name} private offer`} width={90} height={90} unoptimized /> : <span className="commerce-private-card-image-placeholder" aria-hidden="true">M</span>}
@@ -1021,54 +1184,106 @@ export default function CommercePanel({ onNotice, onCounters }: {
               <span>{filteredCartItems.length} shown · {data.cartItems.length} total</span>
             </div>
             <div className="commerce-collection-tools">
-              <label className="commerce-order-search">Search cart<input className="text-input" type="search" value={cartSearch} placeholder="Product or seller" onChange={(event) => setCartSearch(event.target.value)} /></label>
+              <label className="commerce-order-search">Search cart<input className="text-input" type="search" value={cartSearch} placeholder="Product name" onChange={(event) => setCartSearch(event.target.value)} /></label>
               <label className="commerce-order-filter">Market status<select className="text-input" value={cartStatusFilter} onChange={(event) => setCartStatusFilter(event.target.value)}><option value="all">All items</option><option value="listed">Currently listed</option><option value="unavailable">Unavailable</option></select></label>
             </div>
             <div className="commerce-cart-item-list" aria-label="Items in your cart">
               {filteredCartItems.map((item) => {
                 const marketListed = isCartListingMarketListed(item);
-                const itemStatus = marketListed ? "Listed"
+                const updatedAt = Date.parse(item.updated_at);
+                const stale = item.stale || !Number.isFinite(updatedAt) || freshnessNow - updatedAt >= 24 * 60 * 60 * 1000;
+                const itemStatus = stale ? "Refresh needed"
+                  : marketListed ? "Listed"
                   : item.listing?.marketplace_state === "reserved" ? "Reserved"
                     : item.listing?.marketplace_state === "available" ? "Update quantity" : "Unavailable";
-                const expanded = expandedCartItemId === item.id;
-                const availableWeight = Math.max(0, Number(item.listing?.available_weight ?? 0));
-                const minimumQuantity = item.listing && availableWeight > 0
-                  ? Math.min(Number(item.listing.minimum_purchase_weight), availableWeight)
-                  : Number(item.listing?.minimum_purchase_weight ?? 1);
-                const previousQuantity = item.quantity > availableWeight && availableWeight > 0
+                const { availableWeight, minimumQuantity } = getCartQuantityBounds(item);
+                const quantity = getCartQuantity(item);
+                const quantityDraft = cartQuantityDrafts[item.id];
+                const invalidQuantityDraft = quantityDraft !== undefined && parseCartQuantity(item, quantityDraft) === null;
+                const previousQuantity = quantity > availableWeight && availableWeight > 0
                   ? availableWeight
-                  : Math.max(minimumQuantity, item.quantity - minimumQuantity);
-                const nextQuantity = item.quantity < minimumQuantity
+                  : Math.max(minimumQuantity, quantity - minimumQuantity);
+                const nextQuantity = quantity < minimumQuantity
                   ? minimumQuantity
-                  : Math.min(availableWeight, item.quantity + minimumQuantity);
+                  : Math.min(availableWeight, quantity + minimumQuantity);
+                const refreshedQuantity = availableWeight > 0
+                  ? Math.max(minimumQuantity, Math.min(quantity, availableWeight))
+                  : 0;
+                const photos = item.listing
+                  ? [item.listing.signed_image_url, ...item.listing.signed_image_gallery_urls].filter((url): url is string => Boolean(url))
+                  : [];
+                const listingProduceName = item.listing?.produce_name ?? "Produce";
+                const commitQuantityDraft = () => {
+                  if (quantityDraft === undefined) return;
+                  const next = parseCartQuantity(item, quantityDraft);
+                  if (next === null) return;
+                  if (next === item.quantity) {
+                    setCartQuantityDrafts((current) => {
+                      const updated = { ...current };
+                      delete updated[item.id];
+                      return updated;
+                    });
+                    return;
+                  }
+                  void changeCartQuantity(item, next);
+                };
                 return <article className="commerce-cart-item-entry" key={item.id}>
                   <div className="commerce-cart-item-card">
-                    <button className="commerce-cart-item-toggle" type="button" aria-expanded={expanded} onClick={() => setExpandedCartItemId(expanded ? null : item.id)}>
-                      <span className="commerce-cart-item-info">
-                        <strong>{item.listing?.produce_name ?? "Listing no longer available"}<ChevronDown size={13} aria-hidden="true" /></strong>
-                        <span>{item.listing ? `${item.quantity} ${formatWeightUnit(item.listing.unit)} · ${amount(Number(item.listing.price) * item.quantity, item.listing.currency)}` : "This listing is no longer available."}</span>
-                      </span>
-                    </button>
-                    {item.listing && <div className="commerce-cart-quantity" aria-label={`Quantity of ${item.listing.produce_name}`}>
-                      <button className="button button-outline" type="button" aria-label={`Decrease ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy === `quantity-${item.id}` || previousQuantity >= item.quantity} onClick={() => changeCartQuantity(item, previousQuantity)}>−</button>
-                      <span>{item.quantity} {formatWeightUnit(item.listing.unit)}</span>
-                      <button className="button button-outline" type="button" aria-label={`Increase ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy === `quantity-${item.id}` || nextQuantity <= item.quantity || nextQuantity > availableWeight} onClick={() => changeCartQuantity(item, nextQuantity)}>+</button>
-                    </div>}
-                    <span className={`commerce-cart-item-status${marketListed ? " is-available" : ""}`}>{itemStatus}</span>
-                    <button className="button button-outline commerce-cart-remove" type="button" aria-label={`Remove ${item.listing?.produce_name ?? "unavailable item"} from cart`} disabled={busy === `remove-${item.id}`} onClick={() => void perform(`remove-${item.id}`, "remove_from_cart", { cartItemId: item.id })}>Remove</button>
+                    {item.listing ? <>
+                      <div className="commerce-cart-product-details">
+                        <div className="commerce-cart-product-image">
+                          {photos[0] ? <Image src={photos[0]} alt={item.listing.produce_name} width={96} height={96} unoptimized /> : <span>No photo</span>}
+                        </div>
+                        <div className="commerce-cart-product-information">
+                          <h4>{item.listing.produce_name}</h4>
+                          <dl className="commerce-cart-product-rows">
+                            {item.listing.color && <div><dt>Variety:</dt><dd>{item.listing.color}</dd></div>}
+                            <div><dt>Available:</dt><dd>{item.listing.available_weight} {formatWeightUnit(item.listing.unit)}</dd></div>
+                            <div><dt>Min order:</dt><dd>{minimumQuantity} {formatWeightUnit(item.listing.unit)}</dd></div>
+                            {item.listing.comment && <div className="commerce-cart-product-row-grade"><dt>Grade:</dt><dd>{item.listing.comment}</dd></div>}
+                            <div className="commerce-cart-product-row-price"><dt>Price:</dt><dd>{amount(item.listing.price, item.listing.currency)} / {formatWeightUnit(item.listing.unit)}</dd></div>
+                            <div className="commerce-cart-product-row-location"><dt>Location:</dt><dd>{[item.listing.street, item.listing.district, item.listing.region, item.listing.country].filter(Boolean).join(", ") || "Location not provided"}</dd></div>
+                          </dl>
+                          <div className="commerce-cart-product-actions">
+                            <span className={`commerce-cart-item-status${marketListed ? " is-available" : ""}`}>{itemStatus}</span>
+                            {photos.length > 0 && <button className="commerce-cart-view-photos" type="button" onClick={() => setCartPhotoGallery({ images: photos, produce: listingProduceName, index: 0 })}>View photos</button>}
+                            {stale && availableWeight > 0 && item.listing.marketplace_state === "available" &&
+                              <button className="button button-outline commerce-cart-refresh" type="button" disabled={busy !== ""}
+                                onClick={() => void changeCartQuantity(item, refreshedQuantity, true)}>Refresh stock</button>}
+                            <button className="button button-outline commerce-cart-remove" type="button" aria-label={`Remove ${item.listing.produce_name} from cart`} disabled={busy !== ""} onClick={() => void perform(`remove-${item.id}`, "remove_from_cart", { cartItemId: item.id })}>Remove</button>
+                          </div>
+                        </div>
+                      </div>
+                      <aside className="commerce-cart-order-preview" aria-label={`Your order for ${item.listing.produce_name}`}>
+                        <h4>You are ordering</h4>
+                        <p className="commerce-cart-order-quantity">{quantity} {formatWeightUnit(item.listing.unit)}</p>
+                        <div className="commerce-cart-quantity" aria-label={`Quantity of ${item.listing.produce_name}`}>
+                          <button className="button button-outline" type="button" aria-label={`Decrease ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== "" || previousQuantity >= quantity} onMouseDown={(event) => event.preventDefault()} onClick={() => void changeCartQuantity(item, previousQuantity)}>−</button>
+                          <input className="text-input commerce-cart-quantity-input" aria-label={`Set quantity of ${item.listing.produce_name}`} type="number" min={minimumQuantity} max={availableWeight} step="any" value={quantityDraft ?? String(item.quantity)} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== ""}
+                            onChange={(event) => setCartQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                            onBlur={commitQuantityDraft}
+                            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} />
+                          <span>{formatWeightUnit(item.listing.unit)}</span>
+                          <button className="button button-outline" type="button" aria-label={`Increase ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== "" || nextQuantity <= quantity || nextQuantity > availableWeight} onMouseDown={(event) => event.preventDefault()} onClick={() => void changeCartQuantity(item, nextQuantity)}>+</button>
+                        </div>
+                        {invalidQuantityDraft && <p className="commerce-cart-quantity-error" role="alert">Enter a quantity from {minimumQuantity} to {availableWeight} {formatWeightUnit(item.listing.unit)}.</p>}
+                        <p className="commerce-cart-order-total">Total price <strong>{amount(quantity * Number(item.listing.price), item.listing.currency)}</strong></p>
+                      </aside>
+                    </> : <>
+                      <div className="commerce-cart-product-details">
+                        <div className="commerce-cart-product-image"><span>No photo</span></div>
+                        <div className="commerce-cart-product-information">
+                          <h4>Listing no longer available</h4>
+                          <p className="commerce-note">This item can no longer be ordered.</p>
+                          <div className="commerce-cart-product-actions">
+                            <span className="commerce-cart-item-status">Unavailable</span>
+                            <button className="button button-outline commerce-cart-remove" type="button" aria-label="Remove unavailable item from cart" disabled={busy !== ""} onClick={() => void perform(`remove-${item.id}`, "remove_from_cart", { cartItemId: item.id })}>Remove</button>
+                          </div>
+                        </div>
+                      </div>
+                      <aside className="commerce-cart-order-preview"><h4>You are ordering</h4><p>Unavailable</p></aside>
+                    </>}
                   </div>
-                  {expanded && item.listing && <div className="commerce-cart-listing-details">
-                    {item.listing.signed_image_url && <Image src={item.listing.signed_image_url} alt={item.listing.produce_name} width={120} height={120} unoptimized />}
-                    <div className="commerce-cart-listing-description">
-                      <strong>{item.listing.produce_name}{item.listing.color ? ` · ${item.listing.color}` : ""}</strong>
-                      {item.listing.verified_seller && <span className="commerce-cart-verified-seller">Verified seller</span>}
-                      <span>Seller: {item.listing.seller_name}</span>
-                      <span>Total stock: {item.listing.weight} {formatWeightUnit(item.listing.unit)} · Available: {item.listing.available_weight} {formatWeightUnit(item.listing.unit)} · Minimum purchase: {item.listing.available_weight > 0 ? Math.min(item.listing.minimum_purchase_weight, item.listing.available_weight) : item.listing.minimum_purchase_weight} {formatWeightUnit(item.listing.unit)}</span>
-                      {item.listing.comment && <span>{item.listing.comment}</span>}
-                      <span>{amount(item.listing.price, item.listing.currency)} per {formatWeightUnit(item.listing.unit)}</span>
-                      <span>{[item.listing.street, item.listing.district, item.listing.region, item.listing.country].filter(Boolean).join(", ") || "Location not provided"}</span>
-                    </div>
-                  </div>}
                 </article>;
               })}
               {!filteredCartItems.length && <p className="commerce-note">No cart items match your search and status filter.</p>}
@@ -1082,11 +1297,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
             <ul className="commerce-cart-order-summary" aria-label="Items included in this order">
               {data.cartItems.map((item) => <li key={item.id}>
                 <span>{item.listing?.produce_name ?? "Listing no longer available"}</span>
-                <strong>{item.listing ? `${item.quantity} ${formatWeightUnit(item.listing.unit)} · ${amount(item.quantity * Number(item.listing.price), item.listing.currency)}` : "Unavailable"}</strong>
+                <strong>{item.listing ? `${getCartQuantity(item)} ${formatWeightUnit(item.listing.unit)} · ${amount(getCartQuantity(item) * Number(item.listing.price), item.listing.currency)}` : "Unavailable"}</strong>
               </li>)}
             </ul>
             <p className="commerce-total">Cart total <strong>{amount(total, cartCurrency)}</strong></p>
-            {unavailableCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove the {unavailableCartItemsCount} unavailable {unavailableCartItemsCount === 1 ? "item" : "items"} before submitting the order.</p>}
+            {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount} cart {staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.</p>}
+            {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
               <p className="commerce-note">The order is created for the quantities shown above. Stock remains available until you submit payment proof; then those quantities are temporarily reserved while an administrator verifies payment. If payment is rejected, the reserved stock returns to the market.</p>
               <label className="field-label">Your name<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>
@@ -1099,7 +1315,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
                 <label className="field-label">District<input className="text-input" required maxLength={100} value={district} onChange={(event) => setDistrict(event.target.value)} /></label>
                 <label className="field-label">Street / delivery address<input className="text-input" required maxLength={300} value={address} onChange={(event) => setAddress(event.target.value)} /></label>
               </div>
-              <button className="button button-dark" type="submit" disabled={busy === "checkout" || unavailableCartItemsCount > 0}>{busy === "checkout" ? "Submitting…" : "Submit cart order"}</button>
+              <button className="button button-dark" type="submit" disabled={busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{busy === "checkout" ? "Submitting…" : "Submit cart order"}</button>
             </form>
           </aside>
         </div>
@@ -1284,5 +1500,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
         <div className="dialog-actions"><button type="button" className="button button-outline" onClick={() => setDeclineOffer(null)}>Cancel</button><button type="submit" className="button button-dark" disabled={busy !== "" || !declineReason}>Yes, decline offer</button></div>
       </form>}
     </div>}
-  </div>;
+    </div>
+    {cartPhotoGalleryOverlay}
+  </>;
 }
