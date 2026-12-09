@@ -154,8 +154,9 @@ alter table public.buy_requests
 alter table public.buy_requests drop constraint if exists buy_requests_unit_check;
 alter table public.buy_requests add constraint buy_requests_unit_check check (unit in ('kg', 'tons', 'bags'));
 alter table public.buy_requests drop constraint if exists buy_requests_shape_check;
+alter table public.buy_requests drop constraint if exists buy_requests_shape_length_check;
 update public.buy_requests set shape = case shape when 'Cut' then 'Processed' when 'Uncut' then 'Unprocessed' else shape end;
-alter table public.buy_requests add constraint buy_requests_shape_check check (shape in ('Processed', 'Unprocessed'));
+alter table public.buy_requests add constraint buy_requests_shape_length_check check (char_length(shape) <= 200);
 alter table public.buy_requests drop constraint if exists buy_requests_status_check;
 alter table public.buy_requests add constraint buy_requests_status_check check (status in ('pending', 'approved', 'rejected'));
 

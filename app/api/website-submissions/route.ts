@@ -518,10 +518,10 @@ export async function POST(request: Request) {
     const phone = text(values, "phone", 40);
     const optionalVariety = typeof values.color === "string" ? values.color.trim() : "";
     const optionalGrade = typeof values.quality === "string" ? values.quality.trim() : "";
-    const shape = text(values, "shape", 20) ?? "Unprocessed";
+    const shape = typeof values.shape === "string" ? values.shape.trim() : values.shape == null ? "" : null;
     const quality = optionalGrade || "Not specified";
     if (!produceName || !weight || !isWeightUnit(unit) ||
-      !["Processed", "Unprocessed"].includes(shape) ||
+      shape === null || shape.length > 200 ||
       optionalVariety.length > 100 || optionalGrade.length > 200 ||
       !offer || !["TZS", "USD"].includes(currency ?? "") || !buyerName || !location || !validEmail(email) || !phone) {
       return NextResponse.json({ error: "Check the buyer request details and try again." }, { status: 400 });

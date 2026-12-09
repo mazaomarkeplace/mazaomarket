@@ -77,7 +77,7 @@ begin
 
   if exists (
     select 1 from public.buy_requests
-    where shape not in ('Cut', 'Uncut', 'Processed', 'Unprocessed')
+    where char_length(shape) > 200
   ) or exists (
     select 1 from public.marketplace_private_offers
     where shape not in ('Cut', 'Uncut', 'Processed', 'Unprocessed')
@@ -117,14 +117,15 @@ alter table public.listings
 
 alter table public.buy_requests
   drop constraint if exists buy_requests_unit_check,
-  drop constraint if exists buy_requests_shape_check;
+  drop constraint if exists buy_requests_shape_check,
+  drop constraint if exists buy_requests_shape_length_check;
 
 update public.buy_requests
 set shape = case shape when 'Cut' then 'Processed' when 'Uncut' then 'Unprocessed' else shape end;
 
 alter table public.buy_requests
   add constraint buy_requests_unit_check check (unit in ('kg', 'tons', 'bags')),
-  add constraint buy_requests_shape_check check (shape in ('Processed', 'Unprocessed'));
+  add constraint buy_requests_shape_length_check check (char_length(shape) <= 200);
 
 alter table public.marketplace_private_offers
   drop constraint if exists marketplace_private_offers_check,

@@ -173,7 +173,7 @@ create table if not exists public.buy_requests (
   weight text not null,
   unit text not null check (unit in ('kg', 'tons')),
   color text not null,
-  shape text not null check (shape in ('Processed', 'Unprocessed')),
+  shape text not null check (char_length(shape) <= 200),
   quality text not null,
   offer numeric not null,
   currency text not null check (currency in ('TZS', 'USD')),
