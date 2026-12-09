@@ -7276,6 +7276,7 @@ export default function Marketplace() {
           <summary className="certificate-option-heading"><h3>{userLicenceLabel}</h3><span className={`submission-status status-${certificate?.status ?? "empty"}`}>{certificate?.status ?? "Not submitted"}</span><ChevronDown size={16} aria-hidden="true" /></summary>
           {certificate?.review_message && <p className="submission-message">Admin rejection reason: {certificate.review_message}</p>}
           {certificate && <a className="certificate-file-link" href={certificate.signed_url} target="_blank" rel="noreferrer">View {certificate.file_name}</a>}
+          {canUpload && websiteAccountType === "company" && <p className="certificate-business-licence-help">You can submit a <strong>BRELA certificate</strong>, a <strong>TIN certificate</strong>, or another <strong>relevant business document</strong>.</p>}
           {canUpload && <><div className="certificate-file-picker">
             <input ref={licenceFileInputRef} id="user-licence-file-input" className="file-input" type="file" aria-label={`Upload your ${userLicenceLabel.toLowerCase()}`} accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(event) => {
             const file = event.currentTarget.files?.[0];
