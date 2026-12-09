@@ -507,15 +507,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const [declineExplanation, setDeclineExplanation] = useState("");
   const refreshSequence = useRef(0);
   const knownSellerPrivateOfferOrderIds = useRef<Set<string> | null>(null);
-
-  const refresh = useCallback(async () => {
-    const requestSequence = ++refreshSequence.current;
-    const [response, offersResponse] = await Promise.all([
-      fetchWithWebsiteSession("/api/commerce", { cache: "no-store" }),
-      fetchWithWebsiteSession("/api/marketplace-offers", { cache: "no-store" }),
-    ]);
-    const [result, offersResult] = await Promise.all([response.json(), offersResponse.json()]);
-    if (requestSequence !== refreshSequence.current) return;
   const quantityUpdatesInFlight = useRef(new Set<string>());
   const cartRefreshTimer = useRef<number | null>(null);
 
@@ -546,6 +537,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
   useEffect(() => () => {
     if (cartRefreshTimer.current !== null) window.clearTimeout(cartRefreshTimer.current);
   }, []);
+
+  const refresh = useCallback(async () => {
+    const requestSequence = ++refreshSequence.current;
+    const [response, offersResponse] = await Promise.all([
+      fetchWithWebsiteSession("/api/commerce", { cache: "no-store" }),
+      fetchWithWebsiteSession("/api/marketplace-offers", { cache: "no-store" }),
+    ]);
+    const [result, offersResult] = await Promise.all([response.json(), offersResponse.json()]);
+    if (requestSequence !== refreshSequence.current) return;
     if (!response.ok) throw new Error(result.error ?? "Could not load your cart and orders.");
     if (!offersResponse.ok) throw new Error(offersResult.error ?? "Could not load private offers.");
     const commerce = { ...result, privateOffers: offersResult } as CommerceData;
@@ -639,15 +639,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "The request could not be completed.");
       if (result.warning) onNotice(result.warning);
-      if (action === "relist_unavailable") onNotice("You confirmed the product is in stock and relisted it on the market.");
-      if (action === "hide_order_history") {
-        onNotice(`Removed this entry from your ${values.side === "buyer" ? "buying" : "selling"} order history. Transaction records remain available to Mazaomarket.`);
-      }
-      if (action === "clear_order_history") {
-        onNotice(`Cleared ${result.hiddenCount} entries from your ${values.side === "buyer" ? "buying" : "selling"} order history. Transaction records remain available to Mazaomarket.`);
-      }
-      if (action === "delete_expired_order") onNotice("The expired order was removed from your history. Transaction records remain available to Mazaomarket.");
-      await refresh();
       if (action === "set_cart_quantity" && values.refresh === true) {
         onNotice("Cart item refreshed. Check the current stock and price before checkout.");
       }
@@ -699,6 +690,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
           return next;
         });
       }
+      if (action === "relist_unavailable") onNotice("You confirmed the product is in stock and relisted it on the market.");
+      if (action === "hide_order_history") {
+        onNotice(`Removed this entry from your ${values.side === "buyer" ? "buying" : "selling"} order history. Transaction records remain available to Mazaomarket.`);
+      }
+      if (action === "clear_order_history") {
+        onNotice(`Cleared ${result.hiddenCount} entries from your ${values.side === "buyer" ? "buying" : "selling"} order history. Transaction records remain available to Mazaomarket.`);
+      }
+      if (action === "delete_expired_order") onNotice("The expired order was removed from your history. Transaction records remain available to Mazaomarket.");
+      await refresh();
       return result;
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "The request could not be completed.");
@@ -787,6 +787,10 @@ export default function CommercePanel({ onNotice, onCounters }: {
 
   const checkout = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (Object.keys(cartQuantityDrafts).length > 0 || busy !== "") {
+      onNotice("Finish updating cart quantities before submitting the order.");
+      return;
+    }
     const result = await perform("checkout", "checkout", {
       buyerName, buyerPhone, country, region, district, address,
     });
@@ -795,10 +799,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
         ? new Date(result.order.payment_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
         : "the deadline shown in My orders";
       onNotice(`Order ${result.order.control_number} confirmed. Submit payment by ${deadline} Tanzania time. Stock is reserved when you submit payment proof for verification.`);
-    }
-    if (Object.keys(cartQuantityDrafts).length > 0 || busy !== "") {
-      onNotice("Finish updating cart quantities before submitting the order.");
-      return;
     }
   };
 
@@ -884,6 +884,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const orderPageSize = 10;
   const isCartListingMarketListed = (item: CartItem) => {
     const listing = item.listing;
+    const updatedAt = Date.parse(item.updated_at);
+    if (item.stale || !Number.isFinite(updatedAt) || freshnessNow - updatedAt >= 24 * 60 * 60 * 1000) return false;
     if (!listing || !listing.is_active || listing.status !== "approved" || listing.marketplace_state !== "available") return false;
     const minimumQuantity = Math.min(listing.minimum_purchase_weight, listing.available_weight);
     return listing.available_weight > 0 && item.quantity <= listing.available_weight &&
@@ -895,8 +897,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
     return matchesSearch && matchesStatus;
   });
   const unavailableCartItemsCount = data.cartItems.filter((item) => !isCartListingMarketListed(item)).length;
-    const updatedAt = Date.parse(item.updated_at);
-    if (item.stale || !Number.isFinite(updatedAt) || freshnessNow - updatedAt >= 24 * 60 * 60 * 1000) return false;
   const staleCartItemsCount = data.cartItems.filter((item) => {
     const updatedAt = Date.parse(item.updated_at);
     return item.stale || !Number.isFinite(updatedAt) || freshnessNow - updatedAt >= 24 * 60 * 60 * 1000;
