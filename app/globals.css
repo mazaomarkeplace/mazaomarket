@@ -969,7 +969,7 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-cart-quantity { display: flex; align-items: center; gap: 4px; color: #405544; font-size: 9px; white-space: nowrap; }
 .commerce-cart-quantity .button { width: 26px; min-width: 26px; height: 26px; min-height: 26px; padding: 0; border: 0; border-radius: 50%; background: #e8f1e4; color: #355d3d; box-shadow: none; font-size: 12px; }
 .commerce-cart-quantity .button:hover:not(:disabled) { background: #dce9d5; color: #244f3a; }
-.commerce-cart-quantity-input { width: 32px; min-width: 32px; min-height: 26px; padding: 0 2px; appearance: textfield; font-size: 11px; text-align: center; }
+.commerce-cart-quantity .commerce-cart-quantity-input { width: 32px; min-width: 32px; max-width: 32px; height: 20px; min-height: 20px; padding: 0 2px; box-sizing: border-box; flex: 0 0 32px; appearance: textfield; font-size: 11px; text-align: center; }
 .commerce-cart-quantity-input::-webkit-inner-spin-button, .commerce-cart-quantity-input::-webkit-outer-spin-button { margin: 0; appearance: none; }
 .commerce-cart-refresh, .commerce-cart-remove { min-height: 28px; padding: 0 8px; font-size: 9px; }
 .admin-payment-review-actions { display: grid; justify-items: start; gap: 8px; max-width: 420px; margin: 10px 0; }
