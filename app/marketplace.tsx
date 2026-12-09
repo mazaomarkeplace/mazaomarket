@@ -34,6 +34,7 @@ import { isStaffPermission, STAFF_PERMISSION_OPTIONS, type StaffPermission } fro
 import type { SalesLedgerTrendReport } from "@/lib/ledger-report";
 import { parsePublicWelcomeHeroSettings, type WelcomeHeroSettings } from "@/lib/welcome-hero";
 import { DEFAULT_MARKETPLACE_CARD_APPEARANCE, getMarketplaceCardPositionProperties, getMarketplaceCardStyleProperties, parseMarketplaceCardAppearanceSettings, type MarketplaceCardAppearanceSettings } from "@/lib/marketplace-card-settings";
+import { dispatchSupportInboxRealtimeChange, SUPPORT_INBOX_REALTIME_EVENT } from "@/lib/support-realtime";
 
 type Unit = WeightUnit;
 type Currency = "TZS" | "USD";
@@ -1297,6 +1298,10 @@ export default function Marketplace() {
   const [staffAccessStatus, setStaffAccessStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [staffChatUnreadCount, setStaffChatUnreadCount] = useState(0);
   const [supportUnreadCount, setSupportUnreadCount] = useState(0);
+  const [supportRealtimeChannel, setSupportRealtimeChannel] = useState<{ accountId: string; token: string } | null>(null);
+  const supportRealtimeChannelToken = role === "user" && supportRealtimeChannel?.accountId === userId
+    ? supportRealtimeChannel.token
+    : null;
   const staffAccessCache = useRef<{ userId: string; permissions: StaffPermission[]; roles: StaffRoleDetails[]; fullName: string | null } | null>(null);
   const staffAccessRequest = useRef<{ userId: string; promise: Promise<{ permissions: StaffPermission[]; roles: StaffRoleDetails[]; fullName: string | null }> } | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -1429,13 +1434,29 @@ export default function Marketplace() {
   useEffect(() => {
     const canReadSupport = role === "admin" || (role === "staff" && staffPermissions.includes("customer_support"));
     if (!userId || (role !== "user" && !canReadSupport)) return;
+    const supportInboxOpen = role === "user" ? dialog === "support" : activeAdminPanel === "support";
     let active = true;
     let loggedUnreadCountError = false;
-    const loadUnreadCount = async () => {
+    let loggedRealtimeTokenError = false;
+    let requestInFlight = false;
+    let refreshQueued = false;
+    let realtimeRefreshTimer: number | undefined;
+    const loadUnreadCount = async (
+      includeRealtime = role === "user" && !supportRealtimeChannelToken,
+    ) => {
+      if (!active) return;
+      if (requestInFlight) {
+        refreshQueued = true;
+        return;
+      }
+      requestInFlight = true;
       try {
         let response: Response;
         if (role === "user") {
-          response = await fetchWithWebsiteSession("/api/support?unreadOnly=1", { cache: "no-store" });
+          response = await fetchWithWebsiteSession(
+            `/api/support?unreadOnly=1${includeRealtime ? "&includeRealtime=1" : ""}`,
+            { cache: "no-store" },
+          );
         } else {
           const { data, error } = await getSupabaseBrowserClient().auth.getSession();
           if (error) throw error;
@@ -1450,21 +1471,96 @@ export default function Marketplace() {
         if (active) {
           setSupportUnreadCount(result.unread_count ?? 0);
           loggedUnreadCountError = false;
+          if (role === "user" && includeRealtime) {
+            if (typeof result.realtime_channel_token === "string") {
+              setSupportRealtimeChannel({ accountId: userId, token: result.realtime_channel_token });
+              loggedRealtimeTokenError = false;
+            } else {
+              if (!loggedRealtimeTokenError) {
+                console.error(result.realtime_error ?? "Support live updates are unavailable; 30-second fallback polling remains active.");
+                loggedRealtimeTokenError = true;
+              }
+            }
+          }
         }
       } catch (error) {
         if (active && !loggedUnreadCountError) {
           console.error("Could not load unread support messages.", error);
           loggedUnreadCountError = true;
         }
+      } finally {
+        requestInFlight = false;
+        if (active && refreshQueued) {
+          refreshQueued = false;
+          window.setTimeout(() => void loadUnreadCount(), 250);
+        }
       }
     };
+    const onRealtimeChange = () => {
+      if (supportInboxOpen || document.visibilityState !== "visible") return;
+      if (realtimeRefreshTimer !== undefined) window.clearTimeout(realtimeRefreshTimer);
+      realtimeRefreshTimer = window.setTimeout(() => {
+        realtimeRefreshTimer = undefined;
+        void loadUnreadCount();
+      }, 250);
+    };
+    const refreshOnReturn = () => {
+      if ((!supportInboxOpen || (role === "user" && !supportRealtimeChannelToken))
+        && document.visibilityState === "visible") void loadUnreadCount();
+    };
     void loadUnreadCount();
-    const interval = window.setInterval(() => void loadUnreadCount(), 30_000);
+    const interval = window.setInterval(() => {
+      if ((!supportInboxOpen || (role === "user" && !supportRealtimeChannelToken))
+        && document.visibilityState === "visible") void loadUnreadCount();
+    }, 30_000);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener(SUPPORT_INBOX_REALTIME_EVENT, onRealtimeChange);
     return () => {
       active = false;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener(SUPPORT_INBOX_REALTIME_EVENT, onRealtimeChange);
+      if (realtimeRefreshTimer !== undefined) window.clearTimeout(realtimeRefreshTimer);
     };
-  }, [role, userId, staffPermissions]);
+  }, [activeAdminPanel, dialog, role, staffPermissions, supportRealtimeChannelToken, userId]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !userId) return;
+    const canReadSupport = role === "admin" || (role === "staff" && staffPermissions.includes("customer_support"));
+    if (role !== "user" && !canReadSupport) return;
+    if (role === "user" && !supportRealtimeChannelToken) return;
+
+    const supabase = getSupabaseBrowserClient();
+    const topic = role === "user"
+      ? `support-user:${supportRealtimeChannelToken}`
+      : "support-admin-inbox-updates";
+    let active = true;
+    let loggedRealtimeError = false;
+    const channel = supabase
+      .channel(topic, role === "user" ? undefined : { config: { private: true } })
+      .on("broadcast", { event: "support_changed" }, ({ payload }) => {
+        dispatchSupportInboxRealtimeChange(
+          typeof payload?.thread_id === "string" ? payload.thread_id : undefined,
+        );
+      })
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          loggedRealtimeError = false;
+          dispatchSupportInboxRealtimeChange();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          if (!loggedRealtimeError) {
+            console.error("Support Realtime subscription failed; 30-second fallback polling remains active.");
+            loggedRealtimeError = true;
+          }
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [role, staffPermissions, supportRealtimeChannelToken, userId]);
 
   useEffect(() => {
     const url = new URL(window.location.href);

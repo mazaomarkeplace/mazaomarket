@@ -6,6 +6,7 @@ import Image from "next/image";
 import { LoaderCircle, Paperclip, Send } from "lucide-react";
 import { fetchWithWebsiteSession } from "@/lib/client-website-session";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { SUPPORT_INBOX_REALTIME_EVENT, type SupportInboxRealtimeChange } from "@/lib/support-realtime";
 import StaffTaskClaim from "./staff-task-claim";
 
 export type SupportThread = {
@@ -225,7 +226,9 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
   }, [admin, closeUnavailableConversation, loadThreads, onNotice, userFetch]);
   useEffect(() => {
     void loadThreads();
-    const interval = window.setInterval(() => void loadThreads(), admin ? 30_000 : 10_000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadThreads();
+    }, 30_000);
     const refreshOnReturn = () => {
       if (document.visibilityState === "visible") void loadThreads();
     };
@@ -240,9 +243,36 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
     void loadDetail(selectedId);
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadDetail(selectedId, false);
-    }, 10_000);
-    return () => window.clearInterval(interval);
+    }, 30_000);
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible") void loadDetail(selectedId, false);
+    };
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+    };
   }, [selectedId, admin, loadDetail]);
+  useEffect(() => {
+    let refreshTimer: number | undefined;
+    const refreshFromRealtime = (event: Event) => {
+      const { threadId } = (event as CustomEvent<SupportInboxRealtimeChange>).detail ?? {};
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = undefined;
+        void loadThreads();
+        const currentSelectedId = selectedIdRef.current;
+        if (currentSelectedId && (!threadId || currentSelectedId === threadId)) {
+          void loadDetail(currentSelectedId, false);
+        }
+      }, 400);
+    };
+    window.addEventListener(SUPPORT_INBOX_REALTIME_EVENT, refreshFromRealtime);
+    return () => {
+      window.removeEventListener(SUPPORT_INBOX_REALTIME_EVENT, refreshFromRealtime);
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+    };
+  }, [loadDetail, loadThreads]);
 
 
   const submitTicket = async (event: FormEvent<HTMLFormElement>) => {

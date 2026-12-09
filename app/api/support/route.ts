@@ -15,13 +15,40 @@ export async function GET(request: Request) {
   const accountId = await getWebsiteAccountId(request);
   if (!accountId) return NextResponse.json({ error: "Sign in again to access support." }, { status: 401 });
   const admin = createSupabaseAdminClient();
-  if (new URL(request.url).searchParams.get("unreadOnly") === "1") {
+  const searchParams = new URL(request.url).searchParams;
+  if (searchParams.get("unreadOnly") === "1") {
     const { data: unreadThreads, error: unreadError } = await admin.from("support_threads")
       .select("id").eq("website_user_id", accountId).eq("unread_by_user", true).is("hidden_by_user_at", null);
     if (unreadError) return NextResponse.json({ error: "Could not load unread support messages." }, { status: 503 });
     try {
       const unreadCounts = await getSupportUnreadCounts(admin, (unreadThreads ?? []).map((thread) => thread.id), "user");
-      return NextResponse.json({ unread_count: [...unreadCounts.values()].reduce((total, count) => total + count, 0) }, { headers: { "Cache-Control": "no-store" } });
+      const unreadCount = [...unreadCounts.values()].reduce((total, count) => total + count, 0);
+      if (searchParams.get("includeRealtime") !== "1") {
+        return NextResponse.json({ unread_count: unreadCount }, { headers: { "Cache-Control": "no-store" } });
+      }
+
+      const { data: account, error: accountError } = await admin.from("website_accounts")
+        .select("order_status_channel_token")
+        .eq("id", accountId)
+        .maybeSingle();
+      if (accountError) {
+        console.error("Could not load the support realtime channel.", accountError);
+        return NextResponse.json({
+          unread_count: unreadCount,
+          realtime_error: "Support live updates are unavailable.",
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
+      if (!account?.order_status_channel_token) {
+        console.error("The support realtime channel token is missing for the signed-in account.");
+        return NextResponse.json({
+          unread_count: unreadCount,
+          realtime_error: "Support live updates are unavailable.",
+        }, { headers: { "Cache-Control": "no-store" } });
+      }
+      return NextResponse.json({
+        unread_count: unreadCount,
+        realtime_channel_token: account.order_status_channel_token,
+      }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       console.error("Could not count unread support messages.", error);
       return NextResponse.json({ error: "Could not load unread support messages." }, { status: 503 });
