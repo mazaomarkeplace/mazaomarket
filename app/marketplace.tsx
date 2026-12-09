@@ -3113,7 +3113,9 @@ export default function Marketplace() {
     if (!isSupabaseConfigured || role !== "user" || !userId) return;
     const form = new FormData(formElement);
     const payload: Record<string, string | number> = {};
-    for (const [key, value] of form.entries()) if (typeof value === "string") payload[key] = value;
+    for (const [key, value] of form.entries()) {
+      if (typeof value === "string" && key !== "buyer-contact-source") payload[key] = value;
+    }
     if (editingSubmission?.kind === kind) payload.submissionId = editingSubmission.item.id;
     const imageFile = form.get("image");
     let imageData: string | undefined;
