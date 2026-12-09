@@ -1125,6 +1125,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </div>
     </div>
   </details>;
+  };
 
     const cartPhotoGalleryOverlay = cartPhotoGallery && typeof document !== "undefined"
       ? createPortal(
