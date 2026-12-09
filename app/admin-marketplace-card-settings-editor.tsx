@@ -55,6 +55,7 @@ const ELEMENT_DEFAULT_COLORS: Record<CardKind, Partial<Record<MarketplaceCardPos
     gradeValue: "#edf1eb",
     offerLabel: "#9fb1a3",
     offerValue: "#d2ee77",
+    unitOfferValue: "#a9b9ae",
     action: "#eaf1e8",
   },
 };
@@ -65,7 +66,7 @@ function getDefaultElementColor(kind: CardKind, key: MarketplaceCardPositionKey,
   if (kind === "seller" && key === "price") return settings.priceColor ?? defaultColor;
   if (kind === "buyer" && key === "offerValue") return settings.priceColor ?? defaultColor;
   if ((kind === "seller" && ["variety", "stockLabel", "minimumOrderLabel", "grade", "location"].includes(key)) ||
-    (kind === "buyer" && ["location", "quantityLabel", "quantityValue", "varietyLabel", "varietyValue", "otherDetailsLabel", "otherDetailsValue", "gradeLabel", "gradeValue", "offerLabel"].includes(key))) {
+    (kind === "buyer" && ["location", "quantityLabel", "quantityValue", "varietyLabel", "varietyValue", "otherDetailsLabel", "otherDetailsValue", "gradeLabel", "gradeValue", "offerLabel", "unitOfferValue"].includes(key))) {
     return settings.detailsColor ?? defaultColor;
   }
   return defaultColor;
@@ -205,7 +206,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
               <div className="buyer-card-top has-account-type-pill"><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Dodoma</span><span className="marketplace-account-type-pill is-farmer-producer marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" /></div>
               <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Dry beans</span></h3>
               <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityValue")}>200 kg</strong></div><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "varietyLabel")}>VARIETY</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "varietyValue")}>Rose coco</strong></div><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "otherDetailsLabel")}>OTHER DETAILS</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "otherDetailsValue")}>Unprocessed and sun-dried</strong></div><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gradeLabel")}>GRADE</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gradeValue")}>Premium</strong></div></div>
-              <div className="buyer-card-bottom"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerLabel")}>OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerValue")}>TSh 2,000/kg</strong></div><button className="private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Send private offer</button></div>
+              <div className="buyer-card-bottom"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerLabel")}>TOTAL OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerValue")}>TSh 400,000</strong><small className="buyer-offer-unit-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "unitOfferValue")}>TSh 2,000 / kg</small></div><button className="private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Send private offer</button></div>
             </article>
           </div>}
       </div>

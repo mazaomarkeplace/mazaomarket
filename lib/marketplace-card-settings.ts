@@ -33,6 +33,7 @@ export const BUYER_CARD_POSITION_ITEMS = [
   { key: "gradeValue", label: "Grade value" },
   { key: "offerLabel", label: "Offer label" },
   { key: "offerValue", label: "Offer value" },
+  { key: "unitOfferValue", label: "Offer per unit" },
   { key: "action", label: "Action button" },
 ] as const;
 
