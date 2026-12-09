@@ -829,6 +829,63 @@ async function updateMarketplaceListingPhotos(accountId: string, id: number, val
 export async function PATCH(request: Request) {
   const parsed = await readManagementRequest(request);
   if ("response" in parsed) return parsed.response;
+  if (parsed.values.action === "update_details") {
+    if (parsed.kind !== "buyer") return NextResponse.json({ error: "Only a buyer request can have its details updated here." }, { status: 400 });
+    const produceName = text(parsed.values, "produce_name", 120);
+    const weight = text(parsed.values, "weight", 80);
+    const unit = parsed.values.unit;
+    const colorValue = parsed.values.color;
+    const shapeValue = parsed.values.shape;
+    const qualityValue = parsed.values.quality;
+    const offer = positiveNumber(parsed.values, "offer");
+    const currency = parsed.values.currency;
+    const location = text(parsed.values, "location", 200);
+    if (typeof colorValue !== "string" || typeof shapeValue !== "string" || typeof qualityValue !== "string") {
+      return NextResponse.json({ error: "Enter valid request details, quantity, offer, currency, and location." }, { status: 400 });
+    }
+    const color = colorValue.trim();
+    const shape = shapeValue.trim();
+    const quality = qualityValue.trim();
+    if (!produceName || !weight || !isWeightUnit(unit) || color.length > 100 || shape.length > 200 ||
+      quality.length > 200 || offer === null || (currency !== "TZS" && currency !== "USD") || !location) {
+      return NextResponse.json({ error: "Enter valid request details, quantity, offer, currency, and location." }, { status: 400 });
+    }
+
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin.rpc("update_marketplace_buyer_request_details", {
+      p_website_user_id: parsed.accountId,
+      p_request_id: parsed.id,
+      p_produce_name: produceName,
+      p_weight: weight,
+      p_unit: unit,
+      p_color: color,
+      p_shape: shape,
+      p_quality: quality || "Not specified",
+      p_offer: offer,
+      p_currency: currency,
+      p_location: location,
+    });
+    if (error) {
+      if (error.code === "P0002") return NextResponse.json({ error: error.message }, { status: 404 });
+      if (error.code === "22023") return NextResponse.json({ error: error.message }, { status: 409 });
+      console.error("Could not update buyer request details.", error);
+      return NextResponse.json({ error: "The request could not be updated. Please try again." }, { status: 503 });
+    }
+    if (typeof data !== "object" || data === null || Array.isArray(data)) {
+      console.error("Buyer request update returned an invalid response.", { id: parsed.id });
+      return NextResponse.json({ error: "The request could not be updated. Please try again." }, { status: 503 });
+    }
+    const updated = data as Record<string, unknown>;
+    if (Number(updated.id) !== parsed.id || typeof updated.produce_name !== "string" || typeof updated.weight !== "string" ||
+      !isWeightUnit(updated.unit) || typeof updated.color !== "string" || typeof updated.shape !== "string" ||
+      typeof updated.quality !== "string" || (typeof updated.offer !== "number" && typeof updated.offer !== "string") ||
+      !Number.isFinite(Number(updated.offer)) || Number(updated.offer) <= 0 ||
+      (updated.currency !== "TZS" && updated.currency !== "USD") || typeof updated.location !== "string") {
+      console.error("Buyer request update returned incomplete details.", { id: parsed.id });
+      return NextResponse.json({ error: "The request was updated, but its details could not be displayed." }, { status: 503 });
+    }
+    return NextResponse.json({ updated: true, post: updated });
+  }
   if (parsed.values.action === "update_photos") {
     if (parsed.kind !== "seller") return NextResponse.json({ error: "Only a produce listing has photos to update." }, { status: 400 });
     return updateMarketplaceListingPhotos(parsed.accountId, parsed.id, parsed.values);

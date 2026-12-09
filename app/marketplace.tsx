@@ -1259,6 +1259,7 @@ export default function Marketplace() {
   const [busyActions, setBusyActions] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<Dialog>(null);
   const [editingMarketPost, setEditingMarketPost] = useState<AccountMarketListing | null>(null);
+  const [editingBuyerRequestId, setEditingBuyerRequestId] = useState<number | null>(null);
   const [editingMarketPriceUnit, setEditingMarketPriceUnit] = useState<WeightUnit>("kg");
   const [marketPhotoDraft, setMarketPhotoDraft] = useState<{
     listingId: number;
@@ -1597,6 +1598,11 @@ export default function Marketplace() {
     : [["TZS", "TSh"]];
   const getCurrencyDefault = (currency?: Currency): Currency =>
     currency && currencyOptions.some(([value]) => value === currency) ? currency : "TZS";
+  const getBuyerEditCurrencyOptions = (currency: Currency): [string, string][] => {
+    if (currencyOptions.some(([value]) => value === currency)) return currencyOptions;
+    const currentOption: [string, string] = [currency, `${currency} (current)`];
+    return [...currencyOptions, currentOption];
+  };
   const marketHoursChanged = marketHoursDraft.openTime !== marketHours.openTime ||
     marketHoursDraft.closeTime !== marketHours.closeTime ||
     marketHoursDraft.openDays.length !== marketHours.openDays.length ||
@@ -2677,7 +2683,10 @@ export default function Marketplace() {
     const panel = next === "my-market-produce" ? "selling" : "buying";
     const loadedForAccount = accountMarketLoaded.accountId === userId;
     setMenuOpen(false);
-    if (!forceReload) resetUserAccountList();
+    if (!forceReload) {
+      resetUserAccountList();
+      setEditingBuyerRequestId(null);
+    }
     setAccountMarketError("");
     setDialog(next);
     if (!loadedForAccount) {
@@ -2991,7 +3000,7 @@ export default function Marketplace() {
     }, 300);
     return () => window.clearTimeout(timeout);
   }, [query]);
-  const refreshAccountListingCounts = useEffectEvent(async () => {
+  const refreshAccountListingCounts = async () => {
     if (role !== "user" || !userId || !isSupabaseConfigured) return;
     try {
       const response = await fetchWithWebsiteSession("/api/commerce?countsOnly=true", { cache: "no-store" });
@@ -3002,7 +3011,7 @@ export default function Marketplace() {
     } catch (error) {
       console.error("Could not refresh account listing counts.", error);
     }
-  });
+  };
   const refreshOpenAccountMarket = useEffectEvent(async () => {
     if (role !== "user" || !userId) return;
     setAccountMarketLoaded((current) => current.accountId === userId
@@ -4316,6 +4325,7 @@ export default function Marketplace() {
         } catch {
           warning = [warning, "The post was deleted, but marketplace listings could not be refreshed."].filter(Boolean).join(" ");
         }
+        await refreshAccountListingCounts();
         setNotice(warning || "Post permanently deleted.");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "The post could not be deleted.");
@@ -4330,9 +4340,128 @@ export default function Marketplace() {
       setBuyers((current) => current.filter((request) => request.id !== item.id));
       setMyWantedProduce((current) => current.filter((request) => request.id !== item.id));
     }
+    await refreshAccountListingCounts();
     setNotice("Post permanently deleted.");
   };
-  const editMarketPostPrice = async (
+  const saveBuyerRequestDetails = async (event: FormEvent<HTMLFormElement>, item: AccountWantedProduce) => {
+    event.preventDefault();
+    if (!item.can_manage) {
+      setNotice(item.manage_block_reason ?? "This request cannot be changed while it is involved in a purchase.");
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    const produce = String(form.get("produce") ?? "").trim();
+    const weight = String(form.get("weight") ?? "").trim();
+    const unit = form.get("unit");
+    const color = String(form.get("color") ?? "").trim();
+    const shape = String(form.get("shape") ?? "").trim();
+    const quality = String(form.get("quality") ?? "").trim() || "Not specified";
+    const offer = Number(form.get("offer"));
+    const currencyValue = form.get("currency");
+    const currency: Currency | null = currencyValue === "TZS" || currencyValue === "USD" ? currencyValue : null;
+    const location = String(form.get("location") ?? "").trim();
+    if (!produce || produce.length > 120 || !weight || weight.length > 80 || !isWeightUnit(unit) ||
+      color.length > 100 || shape.length > 200 || quality.length > 200 || !Number.isFinite(offer) ||
+      offer <= 0 || offer > 999999999999.99 || !currency ||
+      (currency === "USD" && (!currencySettingsLoaded || (!usdEnabled && item.currency !== "USD"))) ||
+      !location || location.length > 200) {
+      setNotice(currency === "USD" && (!currencySettingsLoaded || (!usdEnabled && item.currency !== "USD"))
+        ? "USD is disabled. Select TSh to update this request."
+        : "Enter valid request details, quantity, offer, currency, and location.");
+      return;
+    }
+    if (!isSupabaseConfigured) {
+      setMyWantedProduce((current) => current.map((request) => request.id === item.id
+        ? { ...request, produce, weight, unit, color, shape, quality, offer: String(offer), currency, location }
+        : request));
+      setBuyers((current) => current.map((request) => request.id === item.id
+        ? { ...request, produce, weight, unit, color, shape, quality, offer: String(offer), currency, location }
+        : request));
+      setEditingBuyerRequestId(null);
+      setNotice("Buyer request updated.");
+      return;
+    }
+    if (role !== "user") {
+      setNotice("Sign in as the account that owns this request to edit it.");
+      return;
+    }
+
+    await withProgress(`market-post-buyer-${item.id}`, async () => {
+      try {
+        const response = await fetchWithWebsiteSession("/api/website-submissions", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "buyer",
+            id: item.id,
+            action: "update_details",
+            produce_name: produce,
+            weight,
+            unit,
+            color,
+            shape,
+            quality,
+            offer,
+            currency,
+            location,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          setNotice(result.error ?? "The buyer request could not be updated.");
+          return;
+        }
+        const updatedPost: unknown = result.post;
+        if (typeof updatedPost !== "object" || updatedPost === null || Array.isArray(updatedPost)) {
+          setNotice("The request was updated, but its details could not be displayed.");
+          return;
+        }
+        const updated = updatedPost as Record<string, unknown>;
+        const updatedOffer = Number(updated.offer);
+        const updatedUnit = isWeightUnit(updated.unit) ? updated.unit : null;
+        const updatedCurrency: Currency | null = updated.currency === "TZS" || updated.currency === "USD" ? updated.currency : null;
+        if (Number(updated.id) !== item.id || typeof updated.produce_name !== "string" ||
+          typeof updated.weight !== "string" || !updatedUnit ||
+          typeof updated.color !== "string" || typeof updated.shape !== "string" ||
+          typeof updated.quality !== "string" || !Number.isFinite(updatedOffer) ||
+          !updatedCurrency || typeof updated.location !== "string") {
+          setNotice("The request was updated, but its details could not be displayed.");
+          return;
+        }
+        const savedRequest = {
+          produce: updated.produce_name,
+          weight: updated.weight,
+          unit: updatedUnit,
+          color: updated.color,
+          shape: updated.shape,
+          quality: updated.quality,
+          offer: String(updatedOffer),
+          currency: updatedCurrency,
+          location: updated.location,
+        };
+        setMyWantedProduce((current) => current.map((request) => request.id === item.id
+          ? { ...request, ...savedRequest }
+          : request));
+        setBuyers((current) => current.map((request) => request.id === item.id
+          ? { ...request, ...savedRequest }
+          : request));
+        setEditingBuyerRequestId(null);
+        let refreshFailed = false;
+        try {
+          await refreshRemoteListings();
+        } catch {
+          refreshFailed = true;
+        }
+        await refreshAccountListingCounts();
+        setNotice(refreshFailed
+          ? "Buyer request updated, but marketplace listings could not be refreshed."
+          : "Buyer request updated.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "The buyer request could not be updated.");
+      }
+    });
+  };
+  const editMarketPost = async (
     kind: "seller" | "buyer",
     item: AccountMarketListing | AccountWantedProduce,
   ) => {
@@ -4354,48 +4483,7 @@ export default function Marketplace() {
       setNotice("The selected post type is invalid.");
       return;
     }
-    const enteredPrice = window.prompt(`Enter the new buyer offer in ${item.currency}.`, String(item.offer));
-    if (enteredPrice === null) return;
-    const price = Number(enteredPrice);
-    if (!Number.isFinite(price) || price <= 0) {
-      setNotice("Enter a price greater than zero.");
-      return;
-    }
-    if (!window.confirm(`Change the buyer offer to ${money(String(price), item.currency)}? The post must still be idle when the change is submitted.`)) return;
-
-    await withProgress(`market-post-buyer-${item.id}`, async () => {
-      try {
-        const response = await fetchWithWebsiteSession("/api/website-submissions", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "buyer", id: item.id, price }),
-        });
-        const result = await response.json();
-        if (!response.ok) { setNotice(result.error ?? "The price could not be updated."); return; }
-        const updatedPost: unknown = result.post;
-        if (typeof updatedPost !== "object" || updatedPost === null || Array.isArray(updatedPost)) {
-          setNotice("The price was updated, but the updated post could not be displayed.");
-          return;
-        }
-        const updated = updatedPost as Record<string, unknown>;
-        const isNumberOrString = (value: unknown) => typeof value === "number" || typeof value === "string";
-        if (!isNumberOrString(updated.offer)) {
-          setNotice("The price was updated, but the updated post could not be displayed.");
-          return;
-        }
-        setMyWantedProduce((current) => current.map((request) => request.id === item.id
-          ? { ...request, offer: String(updated.offer) }
-          : request));
-        try {
-          await refreshRemoteListings();
-          setNotice("Buyer offer updated.");
-        } catch {
-          setNotice("Buyer offer updated, but marketplace listings could not be refreshed.");
-        }
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "The buyer offer could not be updated.");
-      }
-    });
+    setEditingBuyerRequestId(item.id);
   };
   const saveMarketListingPriceAndLocation = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -5321,6 +5409,7 @@ export default function Marketplace() {
       setNotice("Saved in this browser as pending. Connect Supabase to enable real admin review.");
     }
     invalidateAccountMarketCache("buying");
+    void refreshAccountListingCounts();
     formElement.reset();
     setEditingSubmission(null);
     setDialog(null);
@@ -7084,7 +7173,7 @@ export default function Marketplace() {
               </div>
               <div className="submission-actions account-market-actions">
                 <button className="account-market-action" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
-                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPostPrice("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
+                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPost("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
                 <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-stock-${item.id}`)} onClick={() => void editMarketPostInventory(item)}>{busyActions.has(`market-stock-${item.id}`) ? "Updating stock…" : "Edit stock"}</button>
                 <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => marketPhotoDraft?.listingId === item.id ? setMarketPhotoDraft(null) : openMarketPhotoEditor(item)}>{marketPhotoDraft?.listingId === item.id ? "Close photo editor" : "Edit photos"}</button>
                 <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
@@ -7105,11 +7194,38 @@ export default function Marketplace() {
           {busyActions.has("load-my-wanted-produce") && !myWantedProduce.length && <div className="empty-search account-market-loading" role="status">Loading your buying requests…</div>}
           {visibleWantedProduce.map((item) => <details className="user-account-record user-buying-request-record" key={`wanted-produce-${item.id}`}>
             <summary><span className="user-buying-request-summary"><span className={`submission-status ${item.marketplace_status === "temporarily_unavailable" ? "status-pending" : "status-approved"}`}>{item.marketplace_status === "temporarily_unavailable" ? "Temporarily unavailable" : "Looking to buy"}</span><strong data-no-translate><span className="user-buying-request-property-label">Produce:</span> <span className="user-buying-request-property-value">{item.produce}</span></strong><small><strong>Quantity:</strong> {item.weight} {formatWeightUnit(item.unit)} · <strong>Offer:</strong> {money(item.offer, item.currency)}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
-            <div className="user-account-record-details user-buying-request-details"><p data-no-translate><strong>Variety:</strong> {item.color || "Not specified"}{item.shape.trim() && <> · <strong>Processing:</strong> {item.shape}</>} · <strong>Grade:</strong> {item.quality || "Not specified"}</p><p data-no-translate><strong>Location:</strong> {item.location}</p>
+            <div className="user-account-record-details user-buying-request-details">
+              <div className="user-buying-request-details-grid" data-no-translate>
+                {item.color && <p><strong>Variety</strong><span>{item.color}</span></p>}
+                {item.shape.trim() && <p><strong>Processing</strong><span>{item.shape}</span></p>}
+                {item.quality && item.quality !== "Not specified" && <p><strong>Grade</strong><span>{item.quality}</span></p>}
+                <p className="user-buying-request-location"><strong>Location</strong><span>{item.location}</span></p>
+              </div>
               {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
-              <div className="submission-actions">
-                <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => void editMarketPostPrice("buyer", item)}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Updating…" : "Edit offer"}</button>
-                <button className="button button-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => void withProgress(`market-post-buyer-${item.id}`, () => deleteSubmission("buyer", item))}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
+              {editingBuyerRequestId === item.id && <form className="buyer-request-edit-form form-stack" onSubmit={(event) => void saveBuyerRequestDetails(event, item)}>
+                <Field label="Product name" name="produce" defaultValue={item.produce} maxLength={120} required />
+                <div className="field-row field-row-weight">
+                  <Field label="Weight" name="weight" defaultValue={item.weight} maxLength={80} required />
+                  <SelectField label="Unit" name="unit" defaultValue={item.unit} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]} />
+                </div>
+                <div className="field-row">
+                  <Field label="Variety (optional)" name="color" defaultValue={item.color} maxLength={100} />
+                  <Field label="Grade (optional)" name="quality" defaultValue={item.quality === "Not specified" ? "" : item.quality} maxLength={200} />
+                </div>
+                <Field label="Processing details (optional)" name="shape" defaultValue={item.shape} maxLength={200} />
+                <div className="field-row field-row-weight">
+                  <Field label="Offer price" name="offer" type="number" min="0.01" step="any" defaultValue={item.offer} required />
+                  <SelectField label="Currency" name="currency" defaultValue={item.currency} options={getBuyerEditCurrencyOptions(item.currency)} showPlaceholder={false} />
+                </div>
+                <Field label="Location" name="location" defaultValue={item.location} maxLength={200} required />
+                <div className="submission-actions account-market-actions">
+                  <button className="account-market-action" type="submit" disabled={busyActions.has(`market-post-buyer-${item.id}`)}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Saving…" : "Save changes"}</button>
+                  <button className="account-market-action" type="button" disabled={busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => setEditingBuyerRequestId(null)}>Cancel</button>
+                </div>
+              </form>}
+              <div className="submission-actions account-market-actions">
+                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => editingBuyerRequestId === item.id ? setEditingBuyerRequestId(null) : void editMarketPost("buyer", item)}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Saving…" : editingBuyerRequestId === item.id ? "Close editor" : "Edit request"}</button>
+                <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => void withProgress(`market-post-buyer-${item.id}`, () => deleteSubmission("buyer", item))}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
               </div>
             </div>
           </details>)}
