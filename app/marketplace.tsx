@@ -7046,7 +7046,7 @@ export default function Marketplace() {
           </div>
           <Field label="Other details (optional)" name="shape" placeholder="e.g. Unprocessed, dried, milled, or other relevant details" maxLength={200} defaultValue={editingBuyer?.shape ?? ""} />
           <div className="field-row field-row-weight">
-            <Field label="Offer price" name="offer" type="number" min="0.01" step="any" defaultValue={editingBuyer?.offer ?? ""} required />
+            <Field label="Total offer price" name="offer" type="number" min="0.01" step="any" defaultValue={editingBuyer?.offer ?? ""} required />
             <SelectField key={`buyer-currency-${currencyOptions.map(([value]) => value).join("-")}-${editingBuyer?.currency ?? "new"}`} label="Currency" name="currency" defaultValue={getCurrencyDefault(editingBuyer?.currency)} options={currencyOptions} showPlaceholder={false} />
           </div>
           {canUseBuyerAccountDetails && <fieldset className="buyer-contact-options">
@@ -7245,7 +7245,7 @@ export default function Marketplace() {
                 </div>
                 <Field label="Other details (optional)" name="shape" placeholder="e.g. Unprocessed, dried, milled, or other relevant details" defaultValue={item.shape} maxLength={200} />
                 <div className="field-row field-row-weight">
-                  <Field label="Offer price" name="offer" type="number" min="0.01" step="any" defaultValue={item.offer} required />
+                  <Field label="Total offer price" name="offer" type="number" min="0.01" step="any" defaultValue={item.offer} required />
                   <SelectField label="Currency" name="currency" defaultValue={item.currency} options={getMarketEditCurrencyOptions(item.currency)} showPlaceholder={false} />
                 </div>
                 <Field label="Location" name="location" defaultValue={item.location} maxLength={200} required />
