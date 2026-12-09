@@ -1257,17 +1257,20 @@ export default function CommercePanel({ onNotice, onCounters }: {
                       <aside className="commerce-cart-order-preview" aria-label={`Your order for ${item.listing.produce_name}`}>
                         <h4>You are ordering</h4>
                         <p className="commerce-cart-order-quantity">{quantity} {formatWeightUnit(item.listing.unit)}</p>
-                        <div className="commerce-cart-quantity" aria-label={`Quantity of ${item.listing.produce_name}`}>
-                          <button className="button button-outline" type="button" aria-label={`Decrease ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== "" || previousQuantity >= quantity} onMouseDown={(event) => event.preventDefault()} onClick={() => void changeCartQuantity(item, previousQuantity)}>−</button>
-                          <input className="text-input commerce-cart-quantity-input" aria-label={`Set quantity of ${item.listing.produce_name}`} type="number" min={minimumQuantity} max={availableWeight} step="any" value={quantityDraft ?? String(item.quantity)} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== ""}
-                            onChange={(event) => setCartQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
-                            onBlur={commitQuantityDraft}
-                            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} />
-                          <span>{formatWeightUnit(item.listing.unit)}</span>
-                          <button className="button button-outline" type="button" aria-label={`Increase ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== "" || nextQuantity <= quantity || nextQuantity > availableWeight} onMouseDown={(event) => event.preventDefault()} onClick={() => void changeCartQuantity(item, nextQuantity)}>+</button>
-                        </div>
-                        {invalidQuantityDraft && <p className="commerce-cart-quantity-error" role="alert">Enter a quantity from {minimumQuantity} to {availableWeight} {formatWeightUnit(item.listing.unit)}.</p>}
                         <p className="commerce-cart-order-total">Total price <strong>{amount(quantity * Number(item.listing.price), item.listing.currency)}</strong></p>
+                        <div className="commerce-cart-quantity-control">
+                          <span>Change quantity</span>
+                          <div className="commerce-cart-quantity" aria-label={`Quantity of ${item.listing.produce_name}`}>
+                            <button className="button button-outline" type="button" aria-label={`Decrease ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== "" || previousQuantity >= quantity} onMouseDown={(event) => event.preventDefault()} onClick={() => void changeCartQuantity(item, previousQuantity)}>−</button>
+                            <input className="text-input commerce-cart-quantity-input" aria-label={`Set quantity of ${item.listing.produce_name}`} type="number" min={minimumQuantity} max={availableWeight} step="any" value={quantityDraft ?? String(item.quantity)} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== ""}
+                              onChange={(event) => setCartQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))}
+                              onBlur={commitQuantityDraft}
+                              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} />
+                            <span>{formatWeightUnit(item.listing.unit)}</span>
+                            <button className="button button-outline" type="button" aria-label={`Increase ${item.listing.produce_name} quantity`} disabled={availableWeight <= 0 || item.listing.marketplace_state !== "available" || busy !== "" || nextQuantity <= quantity || nextQuantity > availableWeight} onMouseDown={(event) => event.preventDefault()} onClick={() => void changeCartQuantity(item, nextQuantity)}>+</button>
+                          </div>
+                          {invalidQuantityDraft && <p className="commerce-cart-quantity-error" role="alert">Enter a quantity from {minimumQuantity} to {availableWeight} {formatWeightUnit(item.listing.unit)}.</p>}
+                        </div>
                       </aside>
                     </> : <>
                       <div className="commerce-cart-product-details">
