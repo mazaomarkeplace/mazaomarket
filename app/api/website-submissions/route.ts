@@ -689,7 +689,64 @@ async function manageMarketplacePost(
   return NextResponse.json({ updated: true, post: result });
 }
 
-async function updateMarketplaceListingPhotos(accountId: string, id: number, values: Record<string, unknown>) {
+async function updateMarketplaceListing(accountId: string, id: number, values: Record<string, unknown>) {
+  const updateListingDetails = values.action === "update_listing";
+  let listingDetails: {
+    produceName: string;
+    weight: number;
+    minimumPurchaseWeight: number;
+    unit: "kg" | "tons";
+    color: string;
+    comment: string;
+    price: number;
+    currency: "TZS" | "USD";
+    country: string;
+    region: string;
+    district: string;
+    street: string;
+  } | null = null;
+  if (updateListingDetails) {
+    const produceName = text(values, "produce_name", 120);
+    const weight = positiveNumber(values, "weight");
+    const minimumPurchaseWeight = positiveNumber(values, "minimum_purchase_weight");
+    const unit = values.unit;
+    const colorValue = values.color;
+    const commentValue = values.comment;
+    const price = positiveNumber(values, "price");
+    const currency = values.currency;
+    const country = text(values, "country", 100);
+    const region = text(values, "region", 100);
+    const district = text(values, "district", 100);
+    const street = text(values, "street", 300);
+    if (typeof colorValue !== "string" || typeof commentValue !== "string") {
+      return NextResponse.json({ error: "Enter valid produce variety and additional details." }, { status: 400 });
+    }
+    const color = colorValue.trim();
+    const comment = commentValue.trim();
+    if (!produceName || weight === null || weight > 999999999999.99 ||
+      minimumPurchaseWeight === null || minimumPurchaseWeight > weight || !isWeightUnit(unit) ||
+      color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) ||
+      price === null || price > 999999999999.99 ||
+      (currency !== "TZS" && currency !== "USD") ||
+      !country || !region || !district || !street) {
+      return NextResponse.json({ error: "Enter valid product details, stock, price, currency, and location." }, { status: 400 });
+    }
+    listingDetails = {
+      produceName,
+      weight,
+      minimumPurchaseWeight,
+      unit,
+      color,
+      comment,
+      price,
+      currency,
+      country,
+      region,
+      district,
+      street,
+    };
+  }
+
   const admin = createSupabaseAdminClient();
   const { data: listing, error: listingError } = await admin.from("listings")
     .select("image_path, image_gallery_paths")
@@ -780,32 +837,59 @@ async function updateMarketplaceListingPhotos(accountId: string, id: number, val
 
   let updateResult: Awaited<ReturnType<typeof admin.rpc>>;
   try {
-    updateResult = await admin.rpc("update_marketplace_listing_photos", {
-      p_website_user_id: accountId,
-      p_listing_id: id,
-      p_image_path: imagePath,
-      p_image_gallery_paths: galleryPaths,
-    });
+    if (listingDetails) {
+      updateResult = await admin.rpc("update_marketplace_seller_listing", {
+        p_website_user_id: accountId,
+        p_listing_id: id,
+        p_produce_name: listingDetails.produceName,
+        p_weight: listingDetails.weight,
+        p_minimum_purchase_weight: listingDetails.minimumPurchaseWeight,
+        p_unit: listingDetails.unit,
+        p_color: listingDetails.color || null,
+        p_comment: listingDetails.comment || null,
+        p_seller_price: listingDetails.price,
+        p_currency: listingDetails.currency,
+        p_country: listingDetails.country,
+        p_region: listingDetails.region,
+        p_district: listingDetails.district,
+        p_street: listingDetails.street,
+        p_image_path: imagePath,
+        p_image_gallery_paths: galleryPaths,
+      });
+    } else {
+      updateResult = await admin.rpc("update_marketplace_listing_photos", {
+        p_website_user_id: accountId,
+        p_listing_id: id,
+        p_image_path: imagePath,
+        p_image_gallery_paths: galleryPaths,
+      });
+    }
   } catch (error) {
     await removeUploadedPhotos();
-    console.error("Could not update marketplace listing photos.", error);
-    return NextResponse.json({ error: "The listing photos could not be changed. Please try again." }, { status: 503 });
+    console.error("Could not update marketplace listing.", error);
+    return NextResponse.json({ error: "The listing could not be changed. Please try again." }, { status: 503 });
   }
   const { data, error } = updateResult;
   if (error) {
     await removeUploadedPhotos();
     if (error.code === "P0002") return NextResponse.json({ error: error.message }, { status: 404 });
-    if (error.code === "22023") return NextResponse.json({ error: error.message }, { status: 409 });
-    console.error("Could not update marketplace listing photos.", error);
-    if (error.code === "42883" || error.code === "PGRST202") {
-      return NextResponse.json({ error: "Photo editing is not enabled yet. Apply the marketplace listing photo update SQL before trying again." }, { status: 503 });
+    if (error.code === "22023" || error.code === "23514") {
+      return NextResponse.json({ error: error.message }, { status: 409 });
     }
-    return NextResponse.json({ error: "The listing photos could not be changed. Please try again." }, { status: 503 });
+    console.error("Could not update marketplace listing.", error);
+    if (error.code === "42883" || error.code === "PGRST202") {
+      return NextResponse.json({
+        error: updateListingDetails
+          ? "Full listing editing is not enabled yet. Apply the seller listing update migration before trying again."
+          : "Photo editing is not enabled yet. Apply the marketplace listing photo update SQL before trying again.",
+      }, { status: 503 });
+    }
+    return NextResponse.json({ error: "The listing could not be changed. Please try again." }, { status: 503 });
   }
   if (typeof data !== "object" || data === null || Array.isArray(data)
     || data.updated !== true || !Array.isArray(data.previous_image_gallery_paths)) {
-    console.error("Marketplace listing photo update returned an invalid response.", { id });
-    return NextResponse.json({ error: "The listing photos could not be changed. Please try again." }, { status: 503 });
+    console.error("Marketplace listing update returned an invalid response.", { id });
+    return NextResponse.json({ error: "The listing could not be changed. Please try again." }, { status: 503 });
   }
 
   const newPaths = new Set([imagePath, ...galleryPaths]);
@@ -819,8 +903,8 @@ async function updateMarketplaceListingPhotos(accountId: string, id: number, val
       const { error: cleanupError } = await admin.storage.from("produce-images").remove(previousPaths);
       if (cleanupError) throw cleanupError;
     } catch (cleanupError) {
-      console.error("Listing photos were updated, but replaced files could not be removed from storage.", cleanupError);
-      warning = "Photos were updated, but replaced photo files could not be removed from storage.";
+      console.error("Listing was updated, but replaced photos could not be removed from storage.", cleanupError);
+      warning = "The listing was updated, but replaced photos could not be removed from storage.";
     }
   }
   return NextResponse.json({ updated: true, warning });
@@ -829,6 +913,10 @@ async function updateMarketplaceListingPhotos(accountId: string, id: number, val
 export async function PATCH(request: Request) {
   const parsed = await readManagementRequest(request);
   if ("response" in parsed) return parsed.response;
+  if (parsed.values.action === "update_listing") {
+    if (parsed.kind !== "seller") return NextResponse.json({ error: "Only a produce listing can be fully edited here." }, { status: 400 });
+    return updateMarketplaceListing(parsed.accountId, parsed.id, parsed.values);
+  }
   if (parsed.values.action === "update_details") {
     if (parsed.kind !== "buyer") return NextResponse.json({ error: "Only a buyer request can have its details updated here." }, { status: 400 });
     const produceName = text(parsed.values, "produce_name", 120);
@@ -888,7 +976,7 @@ export async function PATCH(request: Request) {
   }
   if (parsed.values.action === "update_photos") {
     if (parsed.kind !== "seller") return NextResponse.json({ error: "Only a produce listing has photos to update." }, { status: 400 });
-    return updateMarketplaceListingPhotos(parsed.accountId, parsed.id, parsed.values);
+    return updateMarketplaceListing(parsed.accountId, parsed.id, parsed.values);
   }
   if (parsed.values.action === "update_inventory") {
     if (parsed.kind !== "seller") return NextResponse.json({ error: "Only a produce listing has stock to update." }, { status: 400 });

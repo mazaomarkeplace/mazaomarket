@@ -1261,6 +1261,7 @@ export default function Marketplace() {
   const [editingMarketPost, setEditingMarketPost] = useState<AccountMarketListing | null>(null);
   const [editingBuyerRequestId, setEditingBuyerRequestId] = useState<number | null>(null);
   const [editingMarketPriceUnit, setEditingMarketPriceUnit] = useState<WeightUnit>("kg");
+  const [editingMarketListingUnit, setEditingMarketListingUnit] = useState<WeightUnit>("kg");
   const [marketPhotoDraft, setMarketPhotoDraft] = useState<{
     listingId: number;
     primaryImageData: string;
@@ -1598,7 +1599,7 @@ export default function Marketplace() {
     : [["TZS", "TSh"]];
   const getCurrencyDefault = (currency?: Currency): Currency =>
     currency && currencyOptions.some(([value]) => value === currency) ? currency : "TZS";
-  const getBuyerEditCurrencyOptions = (currency: Currency): [string, string][] => {
+  const getMarketEditCurrencyOptions = (currency: Currency): [string, string][] => {
     if (currencyOptions.some(([value]) => value === currency)) return currencyOptions;
     const currentOption: [string, string] = [currency, `${currency} (current)`];
     return [...currencyOptions, currentOption];
@@ -4475,6 +4476,8 @@ export default function Marketplace() {
         return;
       }
       setEditingMarketPriceUnit(isWeightUnit(item.unit) ? item.unit : "kg");
+      setEditingMarketListingUnit(isWeightUnit(item.unit) ? item.unit : "kg");
+      openMarketPhotoEditor(item);
       setEditingMarketPost(item);
       setDialog("seller-market-edit");
       return;
@@ -4485,7 +4488,7 @@ export default function Marketplace() {
     }
     setEditingBuyerRequestId(item.id);
   };
-  const saveMarketListingPriceAndLocation = async (event: FormEvent<HTMLFormElement>) => {
+  const saveMarketListing = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const listing = editingMarketPost;
     if (!listing) return;
@@ -4494,30 +4497,93 @@ export default function Marketplace() {
       return;
     }
     const form = new FormData(event.currentTarget);
+    const produce = String(form.get("produce_name") ?? "").trim();
+    const totalWeight = Number(form.get("weight"));
+    const minimumPurchaseWeight = Number(form.get("minimum_purchase_weight"));
+    const unit = form.get("unit");
     const price = Number(form.get("price"));
     const priceUnit = form.get("price_unit");
-    const currency = form.get("currency");
+    const currencyValue = form.get("currency");
+    const currency = currencyValue === "TZS" || currencyValue === "USD" ? currencyValue : null;
+    const color = String(form.get("color") ?? "").trim();
+    const comment = String(form.get("comment") ?? "").trim();
     const country = String(form.get("country") ?? "").trim();
     const region = String(form.get("region") ?? "").trim();
     const district = String(form.get("district") ?? "").trim();
     const street = String(form.get("street") ?? "").trim();
-    if (!isWeightUnit(priceUnit)) {
-      setNotice("Select a valid unit for the price.");
+    if (!isWeightUnit(unit) || !isWeightUnit(priceUnit)) {
+      setNotice("Select valid units for the listing and price.");
       return;
     }
-    if (currency !== "TZS" && currency !== "USD") {
+    if (!currency) {
       setNotice("Select a valid currency for the price.");
       return;
     }
-    if (currency === "USD" && (!currencySettingsLoaded || !usdEnabled)) {
-      setNotice("USD is disabled. Select TSh to update this listing.");
+    const selectedCurrency: Currency = currency;
+    if (selectedCurrency === "USD" && (!currencySettingsLoaded || !usdEnabled)) {
+      if (listing.currency !== "USD" || !currencySettingsLoaded) {
+        setNotice("USD is disabled. Select TSh to update this listing.");
+        return;
+      }
+    }
+    const normalizedPrice = convertWeightUnitPrice(price, priceUnit, unit);
+    if (!produce || produce.length > 120 || !Number.isFinite(totalWeight) || totalWeight <= 0 ||
+      totalWeight > 999999999999.99 || !Number.isFinite(minimumPurchaseWeight) ||
+      minimumPurchaseWeight <= 0 || minimumPurchaseWeight > totalWeight ||
+      !Number.isFinite(normalizedPrice) || normalizedPrice <= 0 || normalizedPrice > 999999999999.99 ||
+      color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) ||
+      !country || country.length > 100 || !region || region.length > 100 ||
+      !district || district.length > 100 || !street || street.length > 300) {
+      setNotice("Enter valid product details, stock, price, and complete location details.");
       return;
     }
-    const normalizedPrice = convertWeightUnitPrice(price, priceUnit, listing.unit);
-    if (!Number.isFinite(normalizedPrice) || normalizedPrice <= 0 || !country || country.length > 100 ||
-      !region || region.length > 100 || !district || district.length > 100 ||
-      !street || street.length > 300) {
-      setNotice("Enter a valid price and complete country, region, district, and street details.");
+    const draft = marketPhotoDraft;
+    if (!draft || draft.listingId !== listing.id) {
+      setNotice("The listing photo editor is not ready. Close and reopen the listing editor.");
+      return;
+    }
+
+    const roundedPrice = Number(normalizedPrice.toFixed(selectedCurrency === "TZS" ? 0 : 2));
+    const feeRate = listing.platform_fee_rate ?? 0;
+    const platformFeeAmount = Number((roundedPrice * feeRate).toFixed(selectedCurrency === "TZS" ? 0 : 2));
+    const marketPrice = roundedPrice + platformFeeAmount;
+    if (!isSupabaseConfigured) {
+      const retainedGalleryUrls = draft.galleryPaths.map((path) => {
+        const index = draft.galleryPaths.indexOf(path);
+        return draft.galleryUrls[index] ?? "";
+      }).filter(Boolean);
+      const updatedListing = {
+        produce,
+        color,
+        comment,
+        weight: String(totalWeight),
+        available_weight: String(totalWeight),
+        minimum_purchase_weight: String(minimumPurchaseWeight),
+        unit,
+        seller_price: String(roundedPrice),
+        platform_fee_amount: String(platformFeeAmount),
+        price: String(marketPrice),
+        currency: selectedCurrency,
+        country,
+        region,
+        district,
+        street,
+        location: [district, region, country].join(", "),
+        image: draft.primaryImageData || listing.image,
+        image_gallery_paths: draft.galleryPaths,
+        image_gallery: [...retainedGalleryUrls, ...draft.galleryImageData],
+      };
+      setMyMarketProduce((current) => current.map((item) => item.id === listing.id ? { ...item, ...updatedListing } : item));
+      setSellers((current) => current.map((item) => item.id === listing.id ? { ...item, ...updatedListing } : item));
+      setLastUpdated(new Date());
+      setEditingMarketPost(null);
+      setMarketPhotoDraft(null);
+      setDialog(null);
+      setNotice("Listing updated.");
+      return;
+    }
+    if (role !== "user") {
+      setNotice("Sign in as the account that owns this listing to edit it.");
       return;
     }
 
@@ -4526,107 +4592,51 @@ export default function Marketplace() {
         const response = await fetchWithWebsiteSession("/api/website-submissions", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kind: "seller", id: listing.id, price: normalizedPrice, currency, country, region, district, street }),
-        });
-        const result = await response.json();
-        if (!response.ok) {
-          setNotice(result.error ?? "The listing price and location could not be updated.");
-          return;
-        }
-        const updatedPost: unknown = result.post;
-        if (typeof updatedPost !== "object" || updatedPost === null || Array.isArray(updatedPost)) {
-          setNotice("The listing was updated, but the updated details could not be displayed.");
-          return;
-        }
-        const updated = updatedPost as Record<string, unknown>;
-        const updatedCountry = updated.country;
-        const updatedRegion = updated.region;
-        const updatedDistrict = updated.district;
-        const updatedStreet = updated.street;
-        const updatedCurrency = updated.currency;
-        if (![updated.seller_price, updated.platform_fee_rate, updated.platform_fee_amount, updated.price]
-          .every((value) => typeof value === "number" || typeof value === "string") ||
-          typeof updatedCountry !== "string" || typeof updatedRegion !== "string" ||
-          typeof updatedDistrict !== "string" || typeof updatedStreet !== "string" ||
-          (updatedCurrency !== "TZS" && updatedCurrency !== "USD")) {
-          setNotice("The listing was updated, but the updated details could not be displayed.");
-          return;
-        }
-        setMyMarketProduce((current) => current.map((item) => item.id === listing.id ? {
-          ...item,
-          seller_price: String(updated.seller_price),
-          platform_fee_rate: Number(updated.platform_fee_rate),
-          platform_fee_amount: String(updated.platform_fee_amount),
-          price: String(updated.price),
-          currency: updatedCurrency,
-          country: updatedCountry,
-          region: updatedRegion,
-          district: updatedDistrict,
-          street: updatedStreet,
-          location: [updatedDistrict, updatedRegion, updatedCountry].join(", "),
-        } : item));
-        setEditingMarketPost(null);
-        setDialog(null);
-        try {
-          await refreshRemoteListings();
-          setNotice("Listing price and location updated.");
-        } catch {
-          setNotice("Listing price and location updated, but marketplace listings could not be refreshed.");
-        }
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "The listing price and location could not be updated.");
-      }
-    });
-  };
-  const editMarketPostInventory = async (item: AccountMarketListing) => {
-    if (!item.can_manage) {
-      setNotice(item.manage_block_reason ?? "This listing cannot be changed while it is involved in a purchase.");
-      return;
-    }
-    const enteredStock = window.prompt(`Enter the new total stock in ${formatWeightUnit(item.unit)}.`, item.available_weight ?? item.weight);
-    if (enteredStock === null) return;
-    const totalWeight = Number(enteredStock);
-    if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
-      setNotice("Enter a total stock greater than zero.");
-      return;
-    }
-    const enteredMinimum = window.prompt(`Enter the minimum purchase quantity in ${formatWeightUnit(item.unit)}.`, item.minimum_purchase_weight ?? "1");
-    if (enteredMinimum === null) return;
-    const minimumPurchaseWeight = Number(enteredMinimum);
-    if (!Number.isFinite(minimumPurchaseWeight) || minimumPurchaseWeight <= 0 || minimumPurchaseWeight > totalWeight) {
-      setNotice("Enter a minimum purchase greater than zero and no larger than the total stock.");
-      return;
-    }
-
-    await withProgress(`market-stock-${item.id}`, async () => {
-      try {
-        const response = await fetchWithWebsiteSession("/api/website-submissions", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             kind: "seller",
-            id: item.id,
-            action: "update_inventory",
-            totalWeight,
-            minimumPurchaseWeight,
+            id: listing.id,
+            action: "update_listing",
+            produce_name: produce,
+            weight: totalWeight,
+            minimum_purchase_weight: minimumPurchaseWeight,
+            unit,
+            color,
+            comment,
+            price: normalizedPrice,
+            currency: selectedCurrency,
+            country,
+            region,
+            district,
+            street,
+            primaryImageData: draft.primaryImageData || null,
+            retainedGalleryPaths: draft.galleryPaths,
+            galleryImageData: draft.galleryImageData,
           }),
         });
-        const result = await response.json();
-        if (!response.ok) { setNotice(result.error ?? "The stock could not be updated."); return; }
-        setMyMarketProduce((current) => current.map((listing) => listing.id === item.id ? {
-          ...listing,
-          weight: String(totalWeight),
-          available_weight: String(totalWeight),
-          minimum_purchase_weight: String(minimumPurchaseWeight),
-        } : listing));
-        try {
-          await refreshRemoteListings();
-          setNotice("Stock and minimum purchase updated.");
-        } catch {
-          setNotice("Stock updated, but marketplace listings could not be refreshed.");
+        const result = await readApiObject(response, "Listing update");
+        if (!response.ok || result.updated !== true) {
+          setNotice(getApiError(result, "The listing could not be updated."));
+          return;
         }
+        setEditingMarketPost(null);
+        setMarketPhotoDraft(null);
+        setDialog(null);
+        let refreshFailed = false;
+        try {
+          await Promise.all([
+            refreshRemoteListings(),
+            openAccountMarket("my-market-produce", true),
+          ]);
+        } catch {
+          refreshFailed = true;
+        }
+        await refreshAccountListingCounts();
+        setNotice([
+          typeof result.warning === "string" ? result.warning : "",
+          refreshFailed ? "The listing was updated, but marketplace listings could not be refreshed." : "",
+        ].filter(Boolean).join(" ") || "Listing updated.");
       } catch (error) {
-        setNotice(error instanceof Error ? error.message : "The stock could not be updated.");
+        setNotice(error instanceof Error ? error.message : "The listing could not be updated.");
       }
     });
   };
@@ -4684,34 +4694,49 @@ export default function Marketplace() {
       }
     });
   };
-  const saveMarketPhotos = async (item: AccountMarketListing) => {
+  const renderMarketListingPhotoEditor = (item: AccountMarketListing) => {
     const draft = marketPhotoDraft;
-    if (!draft || draft.listingId !== item.id) return;
-    await withProgress(`market-photo-save-${item.id}`, async () => {
-      try {
-        const response = await fetchWithWebsiteSession("/api/website-submissions", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            kind: "seller",
-            id: item.id,
-            action: "update_photos",
-            primaryImageData: draft.primaryImageData || null,
-            retainedGalleryPaths: draft.galleryPaths,
-            galleryImageData: draft.galleryImageData,
-          }),
-        });
-        const result = await readApiObject(response, "Listing photo update");
-        if (!response.ok || result.updated !== true) {
-          throw new Error(getApiError(result, "The listing photos could not be changed."));
-        }
-        setMarketPhotoDraft(null);
-        await openAccountMarket("my-market-produce", true);
-        setNotice(typeof result.warning === "string" ? result.warning : "Listing photos updated.");
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "The listing photos could not be changed.");
-      }
-    });
+    if (!draft || draft.listingId !== item.id) return null;
+    return <div className="account-market-photo-editor">
+      <strong>Primary photo</strong>
+      <div className="account-market-photo-primary">
+        <div className="account-market-image">
+          {(draft.primaryImageData || item.image)
+            ? <Image src={draft.primaryImageData || item.image} alt={`${item.produce} primary photo preview`} fill sizes="88px" unoptimized />
+            : <span>Photo unavailable</span>}
+        </div>
+        <label className="button button-outline account-market-photo-upload">Replace primary photo
+          <input type="file" accept="image/png,image/jpeg" onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            void chooseMarketPrimaryPhoto(item, file);
+          }} />
+        </label>
+      </div>
+      <strong>Additional photos ({draft.galleryPaths.length + draft.galleryImageData.length}/2)</strong>
+      <div className="seller-gallery-thumbnails account-market-photo-thumbnails">
+        {draft.galleryPaths.map((path, index) => <div className="seller-gallery-thumbnail" key={path}>
+          {draft.galleryUrls[index] && <Image src={draft.galleryUrls[index]} alt={`${item.produce}, additional photo ${index + 1}`} fill sizes="70px" unoptimized />}
+          <button type="button" aria-label={`Remove additional photo ${index + 1}`} onClick={() => setMarketPhotoDraft((current) => current?.listingId === item.id
+            ? { ...current, galleryPaths: current.galleryPaths.filter((_, currentIndex) => currentIndex !== index), galleryUrls: current.galleryUrls.filter((_, currentIndex) => currentIndex !== index) }
+            : current)}><X size={13} /></button>
+        </div>)}
+        {draft.galleryImageData.map((imageData, index) => <div className="seller-gallery-thumbnail" key={`new-${index}`}>
+          <Image src={imageData} alt={`${item.produce}, new additional photo ${index + 1}`} fill sizes="70px" unoptimized />
+          <button type="button" aria-label={`Remove new additional photo ${index + 1}`} onClick={() => setMarketPhotoDraft((current) => current?.listingId === item.id
+            ? { ...current, galleryImageData: current.galleryImageData.filter((_, currentIndex) => currentIndex !== index) }
+            : current)}><X size={13} /></button>
+        </div>)}
+      </div>
+      {draft.galleryPaths.length + draft.galleryImageData.length < 2 && <label className="button button-outline account-market-photo-upload">Add additional photos
+        <input type="file" accept="image/png,image/jpeg" multiple onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          void addMarketGalleryPhotos(item, files);
+        }} />
+      </label>}
+      <small>Photo changes save together with the rest of the listing.</small>
+    </div>;
   };
   const editSubmission = async (kind: "seller" | "buyer", item: Seller | Buyer) => {
     await withProgress(`submission-edit-${kind}-${item.id}`, async () => {
@@ -6750,13 +6775,35 @@ export default function Marketplace() {
       </>}
       {dialog === "seller-market-edit" && editingMarketPost && <>
         <div className="dialog-kicker">EDIT LISTING</div>
-        <h2 id="dialog-title">Update price and location.</h2>
-        <p className="dialog-copy">These location changes apply to this listing and future activity. Listings in a buyer’s cart or linked to an order remain locked.</p>
-        <form className="form-stack form-scroll" key={editingMarketPost.id} onSubmit={saveMarketListingPriceAndLocation}>
+        <h2 id="dialog-title">Edit your listing.</h2>
+        <p className="dialog-copy">Update the listing details, stock, price, location, and photos together. Listings in a buyer’s cart or linked to an order remain locked.</p>
+        <form className="form-stack form-scroll" key={editingMarketPost.id} onSubmit={saveMarketListing}>
+          <Field label="Product name" name="produce_name" defaultValue={editingMarketPost.produce} maxLength={120} required />
+          <div className="field-row field-row-weight">
+            <Field label={`Total stock (${formatWeightUnit(editingMarketListingUnit)})`} name="weight" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.available_weight ?? editingMarketPost.weight} required />
+            <SelectField label="Unit" name="unit" defaultValue={editingMarketListingUnit} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]}
+              onChange={(value, form) => {
+                if (!isWeightUnit(value) || value === editingMarketListingUnit) return;
+                for (const fieldName of ["weight", "minimum_purchase_weight"]) {
+                  const field = form?.elements.namedItem(fieldName);
+                  if (!(field instanceof HTMLInputElement) || !field.value.trim()) continue;
+                  const quantity = Number(field.value);
+                  if (Number.isFinite(quantity) && quantity > 0) {
+                    field.value = String(convertWeight(quantity, editingMarketListingUnit, value));
+                  }
+                }
+                setEditingMarketListingUnit(value);
+              }} />
+          </div>
+          <Field label={`Minimum purchase (${formatWeightUnit(editingMarketListingUnit)})`} name="minimum_purchase_weight" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.minimum_purchase_weight ?? "1"} required />
+          <div className="field-row">
+            <Field label="Variety (optional)" name="color" defaultValue={editingMarketPost.color ?? ""} maxLength={60} />
+            <Field label="Other details (optional)" name="comment" defaultValue={editingMarketPost.comment ?? ""} maxLength={100} />
+          </div>
           <div className="field-row seller-pricing-row">
             <Field label={`Your price per ${editingMarketPriceUnit === "kg" ? "kg" : "ton"}`} name="price" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.seller_price ?? editingMarketPost.price} required />
-            <SelectField label="Unit" name="price_unit" defaultValue={editingMarketPriceUnit}
-              options={editingMarketPost.unit === "kg" ? [["kg", "kg"]] : [["kg", "kg"], ["tons", "t"]]}
+            <SelectField label="Price unit" name="price_unit" defaultValue={editingMarketPriceUnit}
+              options={[["kg", "kg"], ["tons", "t"]]}
               onChange={(value, form) => {
                 if (!isWeightUnit(value)) return;
                 const priceInput = form?.elements.namedItem("price");
@@ -6768,7 +6815,7 @@ export default function Marketplace() {
                 }
                 setEditingMarketPriceUnit(value);
               }} />
-            <SelectField key={`market-edit-currency-${currencyOptions.map(([value]) => value).join("-")}-${editingMarketPost.currency}`} label="Currency" name="currency" defaultValue={getCurrencyDefault(editingMarketPost.currency)} options={currencyOptions} showPlaceholder={false} />
+            <SelectField label="Currency" name="currency" defaultValue={editingMarketPost.currency} options={getMarketEditCurrencyOptions(editingMarketPost.currency)} showPlaceholder={false} />
           </div>
           <div className="field-row">
             <Field label="Country" name="country" defaultValue={editingMarketPost.country ?? ""} maxLength={100} required />
@@ -6778,10 +6825,11 @@ export default function Marketplace() {
             <Field label="District" name="district" defaultValue={editingMarketPost.district ?? ""} maxLength={100} required />
             <Field label="Street address" name="street" defaultValue={editingMarketPost.street ?? ""} maxLength={300} required />
           </div>
-          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has(`market-post-seller-${editingMarketPost.id}`)}>
-            {busyActions.has(`market-post-seller-${editingMarketPost.id}`) ? "Updating…" : "Save price and location"}
+          {renderMarketListingPhotoEditor(editingMarketPost)}
+          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has(`market-post-seller-${editingMarketPost.id}`) || busyActions.has(`market-photo-process-${editingMarketPost.id}`)}>
+            {busyActions.has(`market-post-seller-${editingMarketPost.id}`) ? "Saving listing…" : busyActions.has(`market-photo-process-${editingMarketPost.id}`) ? "Processing photos…" : "Save all changes"}
           </button>
-          <button className="button button-outline form-submit" type="button" onClick={() => { setEditingMarketPost(null); setDialog(null); }}>Cancel</button>
+          <button className="button button-outline form-submit" type="button" disabled={busyActions.has(`market-post-seller-${editingMarketPost.id}`)} onClick={() => { setEditingMarketPost(null); setMarketPhotoDraft(null); setDialog(null); }}>Cancel</button>
         </form>
       </>}
       {dialog === "create" && <>
@@ -7121,49 +7169,6 @@ export default function Marketplace() {
                 {item.color && <p data-no-translate><strong>Variety:</strong> {item.color}</p>}
                 {item.comment && <p data-no-translate>{item.comment}</p>}
                 {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
-                {marketPhotoDraft?.listingId === item.id && <div className="account-market-photo-editor">
-                  <strong>Primary photo</strong>
-                  <div className="account-market-photo-primary">
-                    <div className="account-market-image">
-                      {(marketPhotoDraft.primaryImageData || item.image)
-                        ? <Image src={marketPhotoDraft.primaryImageData || item.image} alt={`${item.produce} primary photo preview`} fill sizes="88px" unoptimized />
-                        : <span>Photo unavailable</span>}
-                    </div>
-                    <label className="button button-outline account-market-photo-upload">Replace primary photo
-                      <input type="file" accept="image/png,image/jpeg" onChange={(event) => {
-                        const file = event.currentTarget.files?.[0];
-                        event.currentTarget.value = "";
-                        void chooseMarketPrimaryPhoto(item, file);
-                      }} />
-                    </label>
-                  </div>
-                  <strong>Additional photos ({marketPhotoDraft.galleryPaths.length + marketPhotoDraft.galleryImageData.length}/2)</strong>
-                  <div className="seller-gallery-thumbnails account-market-photo-thumbnails">
-                    {marketPhotoDraft.galleryPaths.map((path, index) => <div className="seller-gallery-thumbnail" key={path}>
-                      {marketPhotoDraft.galleryUrls[index] && <Image src={marketPhotoDraft.galleryUrls[index]} alt={`${item.produce}, additional photo ${index + 1}`} fill sizes="70px" unoptimized />}
-                      <button type="button" aria-label={`Remove additional photo ${index + 1}`} onClick={() => setMarketPhotoDraft((current) => current?.listingId === item.id
-                        ? { ...current, galleryPaths: current.galleryPaths.filter((_, currentIndex) => currentIndex !== index), galleryUrls: current.galleryUrls.filter((_, currentIndex) => currentIndex !== index) }
-                        : current)}><X size={13} /></button>
-                    </div>)}
-                    {marketPhotoDraft.galleryImageData.map((imageData, index) => <div className="seller-gallery-thumbnail" key={`new-${index}`}>
-                      <Image src={imageData} alt={`${item.produce}, new additional photo ${index + 1}`} fill sizes="70px" unoptimized />
-                      <button type="button" aria-label={`Remove new additional photo ${index + 1}`} onClick={() => setMarketPhotoDraft((current) => current?.listingId === item.id
-                        ? { ...current, galleryImageData: current.galleryImageData.filter((_, currentIndex) => currentIndex !== index) }
-                        : current)}><X size={13} /></button>
-                    </div>)}
-                  </div>
-                  {marketPhotoDraft.galleryPaths.length + marketPhotoDraft.galleryImageData.length < 2 && <label className="button button-outline account-market-photo-upload">Add additional photos
-                    <input type="file" accept="image/png,image/jpeg" multiple onChange={(event) => {
-                      const files = Array.from(event.currentTarget.files ?? []);
-                      event.currentTarget.value = "";
-                      void addMarketGalleryPhotos(item, files);
-                    }} />
-                  </label>}
-                  <div className="submission-actions">
-                    <button className="button button-outline" type="button" onClick={() => setMarketPhotoDraft(null)}>Cancel</button>
-                    <button className="button button-dark" type="button" disabled={busyActions.has(`market-photo-process-${item.id}`) || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => void saveMarketPhotos(item)}>{busyActions.has(`market-photo-save-${item.id}`) ? "Saving photos…" : "Save photos"}</button>
-                  </div>
-                </div>}
               </div>
               <div className="account-market-summary">
                 <p data-no-translate><strong>Your price:</strong> {money(sellerBasePrice(item), item.currency)} per {formatWeightUnit(item.unit)}</p>
@@ -7173,9 +7178,7 @@ export default function Marketplace() {
               </div>
               <div className="submission-actions account-market-actions">
                 <button className="account-market-action" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
-                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPost("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
-                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-stock-${item.id}`)} onClick={() => void editMarketPostInventory(item)}>{busyActions.has(`market-stock-${item.id}`) ? "Updating stock…" : "Edit stock"}</button>
-                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => marketPhotoDraft?.listingId === item.id ? setMarketPhotoDraft(null) : openMarketPhotoEditor(item)}>{marketPhotoDraft?.listingId === item.id ? "Close photo editor" : "Edit photos"}</button>
+                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPost("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Saving…" : "Edit listing"}</button>
                 <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
               </div>
             </div>
@@ -7217,7 +7220,7 @@ export default function Marketplace() {
                 <Field label="Other details (optional)" name="shape" placeholder="e.g. Unprocessed, dried, milled, or other relevant details" defaultValue={item.shape} maxLength={200} />
                 <div className="field-row field-row-weight">
                   <Field label="Offer price" name="offer" type="number" min="0.01" step="any" defaultValue={item.offer} required />
-                  <SelectField label="Currency" name="currency" defaultValue={item.currency} options={getBuyerEditCurrencyOptions(item.currency)} showPlaceholder={false} />
+                  <SelectField label="Currency" name="currency" defaultValue={item.currency} options={getMarketEditCurrencyOptions(item.currency)} showPlaceholder={false} />
                 </div>
                 <Field label="Location" name="location" defaultValue={item.location} maxLength={200} required />
                 <div className="submission-actions account-market-actions">
