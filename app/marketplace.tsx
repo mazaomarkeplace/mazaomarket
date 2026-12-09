@@ -117,7 +117,7 @@ type WebsiteAccountType = "individual_trader" | "farmer_producer" | "company";
 function getAccountLicenceLabel(accountType: WebsiteAccountType | null | undefined) {
   return accountType === "company" ? "Business licence" : "Trader licence";
 }
-type WebsiteSellerProfile = {
+type WebsiteAccountProfile = {
   id: string;
   display_name: string;
   account_type: WebsiteAccountType;
@@ -129,6 +129,7 @@ type WebsiteSellerProfile = {
   delivery_district: string | null;
   delivery_address: string | null;
 };
+type BuyerContactDetails = { buyer: string; location: string; email: string; phone: string };
 type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
 type WebsiteDraft = { kind: "seller" | "buyer"; payload: Record<string, string | number>; image_path: string | null; image_url?: string; image_gallery_paths?: string[]; image_gallery_urls?: string[]; updated_at: string };
@@ -163,7 +164,7 @@ function getMarketplaceAccountTypeBadge(accountType: WebsiteAccountType | null |
   return badgeDetails[accountType];
 }
 
-function parseWebsiteSellerProfile(value: unknown): WebsiteSellerProfile | null {
+function parseWebsiteAccountProfile(value: unknown): WebsiteAccountProfile | null {
   if (typeof value !== "object" || value === null) return null;
   const profile = value as Record<string, unknown>;
   const accountType = parseWebsiteAccountType(profile.account_type);
@@ -182,6 +183,17 @@ function parseWebsiteSellerProfile(value: unknown): WebsiteSellerProfile | null 
     delivery_region: optionalText(profile.delivery_region),
     delivery_district: optionalText(profile.delivery_district),
     delivery_address: optionalText(profile.delivery_address),
+  };
+}
+
+function getBuyerContactDetails(profile: WebsiteAccountProfile): BuyerContactDetails {
+  return {
+    buyer: profile.account_type === "company" ? profile.company_name || profile.display_name : profile.display_name,
+    location: [profile.delivery_address, profile.delivery_district, profile.delivery_region, profile.delivery_country]
+      .filter((part): part is string => Boolean(part?.trim()))
+      .join(", "),
+    email: profile.email,
+    phone: profile.phone ?? "",
   };
 }
 
@@ -1321,7 +1333,9 @@ export default function Marketplace() {
   const [notice, setNotice] = useState("");
   const [sellerStockUnit, setSellerStockUnit] = useState<WeightUnit>("kg");
   const [sellerPriceUnit, setSellerPriceUnit] = useState<WeightUnit>("kg");
-  const [sellerAccountProfile, setSellerAccountProfile] = useState<WebsiteSellerProfile | null>(null);
+  const [websiteAccountProfile, setWebsiteAccountProfile] = useState<WebsiteAccountProfile | null>(null);
+  const [buyerContactSource, setBuyerContactSource] = useState<"account" | "manual">("manual");
+  const buyerManualContact = useRef<BuyerContactDetails | null>(null);
   const [sellerImageFileName, setSellerImageFileName] = useState("");
   const [sellerImagePreview, setSellerImagePreview] = useState<string | null>(null);
   const [sellerGalleryPaths, setSellerGalleryPaths] = useState<string[]>([]);
@@ -2760,13 +2774,13 @@ export default function Marketplace() {
     : certificates.broker?.status === "approved" ? certificates.broker
       : certificates.dealer ?? certificates.broker;
   const userLicenceLabel = getAccountLicenceLabel(websiteAccountType);
-  const loadSellerAccountProfile = async () => {
+  const loadWebsiteAccountProfile = async () => {
     const response = await fetchWithWebsiteSession("/api/auth/website-session", { cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? "Could not load your account details.");
-    const profile = parseWebsiteSellerProfile(result.account);
+    const profile = parseWebsiteAccountProfile(result.account);
     if (!profile) throw new Error("Your account details are unavailable. Please sign in again.");
-    setSellerAccountProfile(profile);
+    setWebsiteAccountProfile(profile);
     return profile;
   };
   const openListing = async (type: "sell" | "buy") => {
@@ -2794,8 +2808,22 @@ export default function Marketplace() {
         return;
       }
     }
+    let accountProfile = websiteAccountProfile?.id === userId ? websiteAccountProfile : null;
+    if (type === "buy" && isSupabaseConfigured && role === "user") {
+      try {
+        accountProfile = await loadWebsiteAccountProfile();
+      } catch (error) {
+        accountProfile = null;
+        setWebsiteAccountProfile(null);
+        setNotice(error instanceof Error
+          ? `${error.message} You can still enter your details manually.`
+          : "Your account details could not be loaded. You can still enter your details manually.");
+      }
+    }
     setSellerImageFileName("");
     setSellerImagePreview(null);
+    buyerManualContact.current = null;
+    setBuyerContactSource(type === "buy" && accountProfile && !drafts.buyer ? "account" : "manual");
     if (type === "sell") {
       const draftUnit = drafts.seller?.payload.unit;
       const stockUnit = isWeightUnit(draftUnit) ? draftUnit : "kg";
@@ -4626,6 +4654,10 @@ export default function Marketplace() {
       }
       setSellerGalleryPaths(kind === "seller" ? (currentItem as Seller).image_gallery_paths ?? [] : []);
       setSellerGalleryUrls(kind === "seller" ? (currentItem as Seller).image_gallery ?? [] : []);
+      if (kind === "buyer") {
+        setBuyerContactSource("manual");
+        buyerManualContact.current = null;
+      }
       setEditingSubmission(kind === "seller" ? { kind, item: currentItem as Seller } : { kind, item: currentItem as Buyer });
       setDialog(kind === "seller" ? "sell" : "buy");
     });
@@ -4952,7 +4984,9 @@ export default function Marketplace() {
     setPrivateOffersCount(0);
     setSellingCount(0);
     setBuyingCount(0);
-    setSellerAccountProfile(null);
+    setWebsiteAccountProfile(null);
+    setBuyerContactSource("manual");
+    buyerManualContact.current = null;
     setCertificates({});
     setCertificateFiles({});
     setMarketPhotoDraft(null);
@@ -4972,10 +5006,10 @@ export default function Marketplace() {
       return;
     }
     const existing = editingSubmission?.kind === "seller" ? editingSubmission.item : null;
-    let accountProfile = sellerAccountProfile?.id === userId ? sellerAccountProfile : null;
+    let accountProfile = websiteAccountProfile?.id === userId ? websiteAccountProfile : null;
     if (isSupabaseConfigured && role === "user" && !accountProfile) {
       try {
-        accountProfile = await loadSellerAccountProfile();
+        accountProfile = await loadWebsiteAccountProfile();
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not load your account details.");
         return;
@@ -5292,6 +5326,45 @@ export default function Marketplace() {
   };
   const editingSeller = editingSubmission?.kind === "seller" ? editingSubmission.item : null;
   const editingBuyer = editingSubmission?.kind === "buyer" ? editingSubmission.item : null;
+  const buyerProfile = role === "user" && websiteAccountProfile?.id === userId ? websiteAccountProfile : null;
+  const buyerProfileContact = buyerProfile ? getBuyerContactDetails(buyerProfile) : null;
+  const canUseBuyerAccountDetails = Boolean(isSupabaseConfigured && role === "user" && buyerProfileContact);
+  const buyerContactDefaults = buyerContactSource === "account" && !editingBuyer ? buyerProfileContact : null;
+  const updateBuyerContactFields = (form: HTMLFormElement, details: BuyerContactDetails) => {
+    for (const [name, value] of Object.entries(details)) {
+      const field = form.elements.namedItem(name);
+      if (!(field instanceof HTMLInputElement)) continue;
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  };
+  const changeBuyerContactSource = (form: HTMLFormElement | null, source: "account" | "manual") => {
+    if (!form) return;
+    if (source === "account") {
+      if (!buyerProfileContact) {
+        setNotice("Your account details are unavailable. Enter your contact details manually.");
+        setBuyerContactSource("manual");
+        return;
+      }
+      if (buyerContactSource === "manual") {
+        const getFieldValue = (name: keyof BuyerContactDetails) => {
+          const field = form.elements.namedItem(name);
+          return field instanceof HTMLInputElement ? field.value : "";
+        };
+        buyerManualContact.current = {
+          buyer: getFieldValue("buyer"),
+          location: getFieldValue("location"),
+          email: getFieldValue("email"),
+          phone: getFieldValue("phone"),
+        };
+      }
+      updateBuyerContactFields(form, buyerProfileContact);
+      setBuyerContactSource("account");
+      return;
+    }
+    updateBuyerContactFields(form, buyerManualContact.current ?? { buyer: "", location: "", email: "", phone: "" });
+    setBuyerContactSource("manual");
+  };
   const sellerMeasureUnitOptions: [string, string][] = sellerStockUnit === "kg"
     ? [["kg", "kg"]]
     : [["kg", "kg"], ["tons", "t"]];
@@ -6811,11 +6884,23 @@ export default function Marketplace() {
             <Field label="Offer price" name="offer" type="number" min="0.01" step="any" defaultValue={editingBuyer?.offer ?? ""} required />
             <SelectField key={`buyer-currency-${currencyOptions.map(([value]) => value).join("-")}-${editingBuyer?.currency ?? "new"}`} label="Currency" name="currency" defaultValue={getCurrencyDefault(editingBuyer?.currency)} options={currencyOptions} showPlaceholder={false} />
           </div>
-          <Field label="Buyer name" name="buyer" defaultValue={editingBuyer?.buyer ?? ""} required />
-          <Field label="Location" name="location" placeholder="City, region" defaultValue={editingBuyer?.location ?? ""} required />
+          {canUseBuyerAccountDetails && <fieldset className="buyer-contact-options">
+            <legend>Contact details</legend>
+            <label className="buyer-contact-choice">
+              <input type="radio" name="buyer-contact-source" value="account" checked={buyerContactSource === "account"} onChange={(event) => changeBuyerContactSource(event.currentTarget.form, "account")} />
+              <span><strong>Use my account details</strong><small>Prefill the form with your saved account information.</small></span>
+            </label>
+            <label className="buyer-contact-choice">
+              <input type="radio" name="buyer-contact-source" value="manual" checked={buyerContactSource === "manual"} onChange={(event) => changeBuyerContactSource(event.currentTarget.form, "manual")} />
+              <span><strong>Enter different details</strong><small>Provide another name, location, email, or phone number.</small></span>
+            </label>
+          </fieldset>}
+          {canUseBuyerAccountDetails && buyerContactSource === "account" && <p className="form-footnote">Review these details and fill in any missing information before posting.</p>}
+          <Field label="Buyer name" name="buyer" defaultValue={editingBuyer?.buyer ?? buyerContactDefaults?.buyer ?? ""} required />
+          <Field label="Location" name="location" placeholder="City, region" defaultValue={editingBuyer?.location ?? buyerContactDefaults?.location ?? ""} required />
           <div className="field-row">
-            <Field label="Email address" name="email" type="email" defaultValue={editingBuyer?.email ?? ""} required />
-            <Field label="Phone number" name="phone" type="tel" defaultValue={editingBuyer?.phone ?? ""} required />
+            <Field label="Email address" name="email" type="email" defaultValue={editingBuyer?.email ?? buyerContactDefaults?.email ?? ""} required />
+            <Field label="Phone number" name="phone" type="tel" defaultValue={editingBuyer?.phone ?? buyerContactDefaults?.phone ?? ""} required />
           </div>
           <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("buyer-submit")}>{busyActions.has("buyer-submit") ? (autoPublishSubmissions ? "Posting…" : editingBuyer ? "Updating request…" : "Submitting request…") : autoPublishSubmissions ? "Post on Market" : editingBuyer ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
           {editingBuyer && <button className="button button-outline form-submit" type="button" disabled={busyActions.has("buyer-submit")} onClick={() => { setEditingSubmission(null); setDialog("submissions"); }}>Cancel</button>}
