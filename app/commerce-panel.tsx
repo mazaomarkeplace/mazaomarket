@@ -2,7 +2,7 @@
 
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, X } from "lucide-react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import PrivateOfferForm from "./private-offer-form";
@@ -1227,12 +1227,24 @@ export default function CommercePanel({ onNotice, onCounters }: {
                   }
                   void changeCartQuantity(item, next);
                 };
-                return <article className="commerce-cart-item-entry" key={item.id}>
+                return <details className="commerce-cart-item-entry" key={item.id}>
+                  <summary className="commerce-cart-item-toggle">
+                    <span className="commerce-cart-item-toggle-info">
+                      <strong>{item.listing?.produce_name ?? "Listing no longer available"}</strong>
+                      <small>{item.listing
+                        ? `${quantity} ${formatWeightUnit(item.listing.unit)} · ${amount(quantity * Number(item.listing.price), item.listing.currency)}`
+                        : "Unavailable"}</small>
+                    </span>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </summary>
                   <div className="commerce-cart-item-card">
                     {item.listing ? <>
                       <div className="commerce-cart-product-details">
-                        <div className="commerce-cart-product-image">
-                          {photos[0] ? <Image src={photos[0]} alt={item.listing.produce_name} width={96} height={96} unoptimized /> : <span>No photo</span>}
+                        <div className="commerce-cart-product-photo-column">
+                          <div className="commerce-cart-product-image">
+                            {photos[0] ? <Image src={photos[0]} alt={item.listing.produce_name} width={96} height={96} unoptimized /> : <span>No photo</span>}
+                          </div>
+                          {photos.length > 0 && <button className="commerce-cart-view-photos" type="button" onClick={() => setCartPhotoGallery({ images: photos, produce: listingProduceName, index: 0 })}>View photos</button>}
                         </div>
                         <div className="commerce-cart-product-information">
                           <h4>{item.listing.produce_name}</h4>
@@ -1244,20 +1256,20 @@ export default function CommercePanel({ onNotice, onCounters }: {
                             <div className="commerce-cart-product-row-price"><dt>Price:</dt><dd>{amount(item.listing.price, item.listing.currency)} / {formatWeightUnit(item.listing.unit)}</dd></div>
                             <div className="commerce-cart-product-row-location"><dt>Location:</dt><dd>{[item.listing.street, item.listing.district, item.listing.region, item.listing.country].filter(Boolean).join(", ") || "Location not provided"}</dd></div>
                           </dl>
-                          <div className="commerce-cart-product-actions">
-                            <span className={`commerce-cart-item-status${marketListed ? " is-available" : ""}`}>{itemStatus}</span>
-                            {photos.length > 0 && <button className="commerce-cart-view-photos" type="button" onClick={() => setCartPhotoGallery({ images: photos, produce: listingProduceName, index: 0 })}>View photos</button>}
-                            {stale && availableWeight > 0 && item.listing.marketplace_state === "available" &&
-                              <button className="button button-outline commerce-cart-refresh" type="button" disabled={busy !== ""}
-                                onClick={() => void changeCartQuantity(item, refreshedQuantity, true)}>Refresh stock</button>}
-                            <button className="button button-outline commerce-cart-remove" type="button" aria-label={`Remove ${item.listing.produce_name} from cart`} disabled={busy !== ""} onClick={() => void perform(`remove-${item.id}`, "remove_from_cart", { cartItemId: item.id })}>Remove</button>
-                          </div>
+                        </div>
+                        <div className="commerce-cart-product-actions">
+                          <span className={`commerce-cart-item-status${marketListed ? " is-available" : ""}`}>{itemStatus}</span>
+                          {stale && availableWeight > 0 && item.listing.marketplace_state === "available" &&
+                            <button className="button button-outline commerce-cart-refresh" type="button" disabled={busy !== ""}
+                              onClick={() => void changeCartQuantity(item, refreshedQuantity, true)}>Refresh stock</button>}
+                          <span className="commerce-cart-product-action-spacer" />
+                          <button className="button button-outline commerce-cart-remove" type="button" aria-label={`Remove ${item.listing.produce_name} from cart`} disabled={busy !== ""} onClick={() => void perform(`remove-${item.id}`, "remove_from_cart", { cartItemId: item.id })}>Remove</button>
                         </div>
                       </div>
                       <aside className="commerce-cart-order-preview" aria-label={`Your order for ${item.listing.produce_name}`}>
                         <h4>You are ordering</h4>
                         <p className="commerce-cart-order-quantity">{quantity} {formatWeightUnit(item.listing.unit)}</p>
-                        <p className="commerce-cart-order-total">Total price <strong>{amount(quantity * Number(item.listing.price), item.listing.currency)}</strong></p>
+                        <p className="commerce-cart-order-total">For the total price of <strong>{amount(quantity * Number(item.listing.price), item.listing.currency)}</strong></p>
                         <div className="commerce-cart-quantity-control">
                           <span>Change quantity</span>
                           <div className="commerce-cart-quantity" aria-label={`Quantity of ${item.listing.produce_name}`}>
@@ -1274,20 +1286,23 @@ export default function CommercePanel({ onNotice, onCounters }: {
                       </aside>
                     </> : <>
                       <div className="commerce-cart-product-details">
-                        <div className="commerce-cart-product-image"><span>No photo</span></div>
+                        <div className="commerce-cart-product-photo-column">
+                          <div className="commerce-cart-product-image"><span>No photo</span></div>
+                        </div>
                         <div className="commerce-cart-product-information">
                           <h4>Listing no longer available</h4>
                           <p className="commerce-note">This item can no longer be ordered.</p>
-                          <div className="commerce-cart-product-actions">
-                            <span className="commerce-cart-item-status">Unavailable</span>
-                            <button className="button button-outline commerce-cart-remove" type="button" aria-label="Remove unavailable item from cart" disabled={busy !== ""} onClick={() => void perform(`remove-${item.id}`, "remove_from_cart", { cartItemId: item.id })}>Remove</button>
-                          </div>
+                        </div>
+                        <div className="commerce-cart-product-actions">
+                          <span className="commerce-cart-item-status">Unavailable</span>
+                          <span className="commerce-cart-product-action-spacer" />
+                          <button className="button button-outline commerce-cart-remove" type="button" aria-label="Remove unavailable item from cart" disabled={busy !== ""} onClick={() => void perform(`remove-${item.id}`, "remove_from_cart", { cartItemId: item.id })}>Remove</button>
                         </div>
                       </div>
                       <aside className="commerce-cart-order-preview"><h4>You are ordering</h4><p>Unavailable</p></aside>
                     </>}
                   </div>
-                </article>;
+                </details>;
               })}
               {!filteredCartItems.length && <p className="commerce-note">No cart items match your search and status filter.</p>}
             </div>
