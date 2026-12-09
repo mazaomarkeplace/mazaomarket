@@ -564,11 +564,12 @@ const formatMarketOpening = (value: string) => {
   const timeOfDay = hour < 5 ? "at night" : hour < 12 ? "in the morning" : hour < 17 ? "in the afternoon" : hour < 21 ? "in the evening" : "at night";
   return `${date} at ${time} ${timeOfDay}`;
 };
+const sellerBasePrice = (listing: Pick<Seller, "seller_price" | "price">) =>
+  listing.seller_price ?? listing.price;
 const sellerPlatformFeeAmount = (listing: Pick<Seller, "seller_price" | "platform_fee_amount" | "price">) =>
-  listing.platform_fee_amount ?? String(Number(listing.price) - Number(listing.seller_price ?? listing.price));
+  listing.platform_fee_amount ?? String(Number(listing.price) - Number(sellerBasePrice(listing)));
 const sellerPriceDetails = (listing: Pick<Seller, "seller_price" | "platform_fee_amount" | "price" | "currency">) => {
-  const sellerPrice = listing.seller_price ?? listing.price;
-  return `Seller receives ${money(sellerPrice, listing.currency)} · Mazaomarket fee ${money(sellerPlatformFeeAmount(listing), listing.currency)}`;
+  return `Seller receives ${money(sellerBasePrice(listing), listing.currency)} · Mazaomarket fee ${money(sellerPlatformFeeAmount(listing), listing.currency)}`;
 };
 const isAdminRole = (role: "user" | "admin" | "staff" | null): boolean => role === "admin";
 
@@ -6989,7 +6990,8 @@ export default function Marketplace() {
                 </div>}
               </div>
               <div className="account-market-summary">
-                <p data-no-translate><strong>Price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>
+                <p data-no-translate><strong>Your price:</strong> {money(sellerBasePrice(item), item.currency)} per {formatWeightUnit(item.unit)}</p>
+                <p data-no-translate><strong>Market price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>
                 {item.platform_fee_rate ? <p data-no-translate><strong>Market fee:</strong> {money(sellerPlatformFeeAmount(item), item.currency)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%)</p> : null}
                 <p data-no-translate><strong>Location:</strong> {item.location}</p>
               </div>
