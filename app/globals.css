@@ -1351,6 +1351,8 @@ h1, h2, h3, p { margin-top: 0; }
 .user-buying-request-details-grid > .user-buying-request-location { border-bottom: 0; }
 .buyer-request-edit-form { gap: 8px; padding: 10px; border: 1px solid #e3e8e0; background: #fbfcfa; }
 .buyer-request-edit-form .field-row { margin: 0; }
+.buyer-request-edit-form .account-market-actions { gap: 8px 0; }
+.buyer-request-edit-form .account-market-actions .account-market-action + .account-market-action { margin-left: 24px; }
 .user-buying-request-details .account-market-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; margin-top: 6px; padding-top: 8px; border-top: 1px solid #e8ece6; }
 .user-buying-request-details .account-market-actions .account-market-action { min-height: 28px; font-size: 11px; }
 .user-account-record-details.account-market-item.has-no-image { grid-template-columns: minmax(0, 1fr); }
@@ -1368,6 +1370,7 @@ h1, h2, h3, p { margin-top: 0; }
   .account-market-summary { gap: 4px 10px; }
   .user-buying-request-details-grid > div { grid-template-columns: 98px minmax(0, 1fr); gap: 8px; }
   .user-buying-request-details .account-market-actions { column-gap: 24px; }
+  .buyer-request-edit-form .account-market-actions { column-gap: 0; }
 }
 .user-account-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: #69766a; font-size: 10px; }
 .user-account-pagination > div { display: flex; align-items: center; gap: 9px; }
