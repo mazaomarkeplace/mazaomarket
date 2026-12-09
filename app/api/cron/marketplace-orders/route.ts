@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { sendGmailEmail } from "@/lib/gmail";
+import { sendPendingSellerAvailabilityEmails } from "@/lib/marketplace-availability-email";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getPublicAppUrl } from "@/lib/public-app-url";
 
@@ -27,6 +28,9 @@ export async function GET(request: Request) {
     if (privateOfferProcessError) throw privateOfferProcessError;
     let sentCount = 0;
     let emailFailures = 0;
+    const availabilityNotifications = await sendPendingSellerAvailabilityEmails();
+    sentCount += availabilityNotifications.sentCount;
+    emailFailures += availabilityNotifications.emailFailures;
 
     const offerClaimCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const { data: pendingPrivateOffers, error: pendingPrivateOffersError } = await admin.from("marketplace_private_offers")

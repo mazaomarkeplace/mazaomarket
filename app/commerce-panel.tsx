@@ -2,7 +2,7 @@
 
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Paperclip, X } from "lucide-react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import PrivateOfferForm from "./private-offer-form";
@@ -268,6 +268,7 @@ type OrderItem = {
     delivery_address?: string;
   };
 };
+
 type BuyerOrder = {
   id: string;
   control_number: string;
@@ -276,6 +277,9 @@ type BuyerOrder = {
   payment_reference: string | null;
   payment_note: string | null;
   payment_rejection_reason: string | null;
+  payment_stock_conflict: boolean;
+  payment_stock_conflict_resolution: string | null;
+  payment_stock_conflict_note: string | null;
   total_amount: string | number;
   currency: Currency;
   seller_response_deadline: string;
@@ -372,8 +376,10 @@ function statusLabel(status: string) {
 const buyerShippedStatusLabel = "Your order has shipped. Confirm receipt. For a delivery issue, report it.";
 const buyerDeliveredStatusLabel = "Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.";
 const buyerReceiptConfirmedStatusLabel = "You confirmed receipt.";
-
 function buyerOrderStatusLabel(order: BuyerOrder) {
+  if (order.payment_stock_conflict_resolution === "refund_due") return "Refund due after stock conflict";
+  if (order.payment_stock_conflict_resolution === "payment_not_received") return "Stock conflict resolved";
+  if (order.payment_stock_conflict && order.payment_status === "payment_submitted") return "Stock conflict · admin review";
   if (order.items.some((item) => item.status === "disputed")) return "disputed";
   if (order.items.some((item) => item.status === "refund_due")) return "refund due";
   if (order.items.some((item) => item.status === "payout_due")) return "Seller payout pending";
@@ -431,6 +437,8 @@ function isBuyerOrderHistory(order: BuyerOrder) {
 }
 
 function buyerOrderHistoryLabel(order: BuyerOrder) {
+  if (order.payment_stock_conflict_resolution === "refund_due") return "Refund due after stock conflict";
+  if (order.payment_stock_conflict_resolution === "payment_not_received") return "Stock conflict resolved";
   if (order.payment_rejection_reason) return "Payment rejected";
   if (order.payment_status === "cancelled" &&
     order.items.some((item) => item.seller_response_timed_out)) {
@@ -453,6 +461,7 @@ function orderItemStatusLabel(item: OrderItem) {
 }
 
 function sellerOrderItemStatusLabel(item: OrderItem) {
+  if (item.status === "awaiting_seller") return "Awaiting you to confirm availability";
   if (item.status === "awaiting_payment") return "Awaiting buyer payment";
   if (item.status === "payment_submitted") return "Buyer submitted payment for admin verification";
   if (item.status === "paid") return "Buyer payment verified. Include this item in its order shipment.";
@@ -469,6 +478,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
   onCounters: (counts: CommerceCounters) => void;
 }) {
   const [data, setData] = useState<CommerceData | null>(null);
+  const [freshnessNow, setFreshnessNow] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [activeTab, setActiveTab] = useState<CommercePanelTab>("cart");
@@ -480,7 +490,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const [sellerHistoryHasMore, setSellerHistoryHasMore] = useState(false);
   const [historyLoading, setHistoryLoading] = useState<"buyer" | "seller" | "">("");
   const [buyerOrderSearch, setBuyerOrderSearch] = useState("");
-  const [freshnessNow, setFreshnessNow] = useState(0);
   const [sellerOrderSearch, setSellerOrderSearch] = useState("");
   const [buyerStatusFilter, setBuyerStatusFilter] = useState("all");
   const [sellerStatusFilter, setSellerStatusFilter] = useState("all");
@@ -651,6 +660,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const perform = async (key: string, action: string, values: Record<string, unknown>) => {
     setBusy(key);
     let checkoutCreatedOrder = false;
+    let sellerAvailabilitySaved = false;
     try {
       const response = await fetchWithWebsiteSession("/api/commerce", {
         method: "POST",
@@ -659,6 +669,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "The request could not be completed.");
+      if (action === "seller_availability") sellerAvailabilitySaved = true;
       if (action === "checkout") {
         const orderId = result.order?.id;
         if (typeof orderId !== "string" || !orderId) {
@@ -675,6 +686,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
       if (result.warning) onNotice(result.warning);
       if (action === "set_cart_quantity" && values.refresh === true) {
         onNotice("Cart item refreshed. Check the current stock and price before checkout.");
+      }
+      if (action === "seller_availability") {
+        onNotice(result.finalized
+          ? result.paymentStatus === "awaiting_payment"
+            ? "Seller responses are complete. The buyer can now pay for available items."
+            : "No items were available, so the order was cancelled."
+          : values.available === true
+            ? "Availability confirmed. The buyer can pay after the other sellers respond."
+            : "Marked unavailable. The buyer will be updated when sellers finish responding.");
       }
       if (action === "set_cart_quantity") {
         const cartItemId = typeof values.cartItemId === "string" ? values.cartItemId : "";
@@ -738,7 +758,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
       const message = error instanceof Error ? error.message : "The request could not be completed.";
       onNotice(checkoutCreatedOrder
         ? `Your order was created, but its latest details could not be loaded: ${message}`
-        : message);
+        : sellerAvailabilitySaved
+          ? `Your availability response was saved, but the latest order details could not be loaded: ${message}`
+          : message);
       return null;
     } finally {
       setBusy("");
@@ -831,7 +853,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     const result = await perform("checkout", "checkout", {
       buyerName, buyerPhone, country, region, district, address,
     });
-    if (result?.order?.control_number) {
+    if (result?.order?.id && result.order.control_number) {
       const deadline = result.order.payment_deadline
         ? new Date(result.order.payment_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
         : "the deadline shown in My orders";
@@ -855,7 +877,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
       setPaymentNotes((current) => ({ ...current, [orderId]: "" }));
       setPaymentProofFiles((current) => ({ ...current, [orderId]: "" }));
       await refresh();
-      onNotice("Payment reference and proof submitted for admin verification.");
+      onNotice(result.stockConflict
+        ? "Your payment proof was received, but the stock changed before it could be reserved. An administrator will review it. Do not send another payment."
+        : "Payment reference and proof submitted for admin verification.");
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "Could not submit payment proof.");
     } finally {
@@ -889,8 +913,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const allSellerItems = [...data.sellerItems, ...sellerOlderItems];
   const activeBuyerOrders = allBuyerOrders.filter((order) => !isBuyerOrderHistory(order));
   const buyerOrderHistory = allBuyerOrders.filter(isBuyerOrderHistory);
-  const activeSellerItems = allSellerItems.filter((item) => !completedOrderItemStatuses.has(item.status));
-  const sellerItemHistory = allSellerItems.filter((item) => completedOrderItemStatuses.has(item.status));
+  const activeSellerOrderIds = new Set(allSellerItems
+    .filter((item) => !completedOrderItemStatuses.has(item.status))
+    .map((item) => item.order?.id ?? item.id));
+  const activeSellerItems = allSellerItems.filter((item) =>
+    activeSellerOrderIds.has(item.order?.id ?? item.id)
+  );
+  const sellerItemHistory = allSellerItems.filter((item) =>
+    !activeSellerOrderIds.has(item.order?.id ?? item.id)
+  );
   const buyerSearchTerm = buyerOrderSearch.trim().toLocaleLowerCase();
   const sellerSearchTerm = sellerOrderSearch.trim().toLocaleLowerCase();
   const matchesBuyerSearch = (order: BuyerOrder) => !buyerSearchTerm ||
@@ -903,10 +934,22 @@ export default function CommercePanel({ onNotice, onCounters }: {
     || (sellerStatusFilter === "awaiting_payment"
       ? ["awaiting_payment", "payment_submitted"].includes(item.status)
       : item.status === sellerStatusFilter);
+  const groupSellerItemsByOrder = (items: OrderItem[]) => {
+    const groups = new Map<string, OrderItem[]>();
+    for (const item of items) {
+      const key = item.order?.id ?? item.id;
+      groups.set(key, [...(groups.get(key) ?? []), item]);
+    }
+    return [...groups.values()];
+  };
   const filteredActiveBuyerOrders = activeBuyerOrders.filter((order) => matchesBuyerSearch(order) && matchesBuyerStatus(order));
   const filteredBuyerHistory = buyerOrderHistory.filter((order) => matchesBuyerSearch(order) && matchesBuyerStatus(order));
-  const filteredActiveSellerItems = activeSellerItems.filter((item) => matchesSellerSearch(item) && matchesSellerStatus(item));
-  const filteredSellerHistory = sellerItemHistory.filter((item) => matchesSellerSearch(item) && matchesSellerStatus(item));
+  const filteredActiveSellerOrderGroups = groupSellerItemsByOrder(activeSellerItems)
+    .map((group) => group.filter((item) => matchesSellerSearch(item) && matchesSellerStatus(item)))
+    .filter((group) => group.length > 0);
+  const filteredSellerHistoryOrderGroups = groupSellerItemsByOrder(sellerItemHistory)
+    .map((group) => group.filter((item) => matchesSellerSearch(item) && matchesSellerStatus(item)))
+    .filter((group) => group.length > 0);
   const pendingShipmentGroupsByOrder = new Map<string, OrderItem[]>();
   for (const item of allSellerItems) {
     if (item.status !== "paid" || item.shipping_carrier?.trim() || item.tracking_number?.trim() || !item.order?.id) continue;
@@ -993,16 +1036,16 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const acceptOfferBusy = acceptOfferKey !== "" && busy === acceptOfferKey;
   const buyerActivePageCount = Math.max(1, Math.ceil(filteredActiveBuyerOrders.length / orderPageSize));
   const buyerHistoryPageCount = Math.max(1, Math.ceil(filteredBuyerHistory.length / orderPageSize));
-  const sellerActivePageCount = Math.max(1, Math.ceil(filteredActiveSellerItems.length / orderPageSize));
-  const sellerHistoryPageCount = Math.max(1, Math.ceil(filteredSellerHistory.length / orderPageSize));
+  const sellerActivePageCount = Math.max(1, Math.ceil(filteredActiveSellerOrderGroups.length / orderPageSize));
+  const sellerHistoryPageCount = Math.max(1, Math.ceil(filteredSellerHistoryOrderGroups.length / orderPageSize));
   const currentBuyerActivePage = Math.min(buyerActivePage, buyerActivePageCount);
   const currentBuyerHistoryPage = Math.min(buyerHistoryPage, buyerHistoryPageCount);
   const currentSellerActivePage = Math.min(sellerActivePage, sellerActivePageCount);
   const currentSellerHistoryPage = Math.min(sellerHistoryPage, sellerHistoryPageCount);
   const visibleActiveBuyerOrders = filteredActiveBuyerOrders.slice((currentBuyerActivePage - 1) * orderPageSize, currentBuyerActivePage * orderPageSize);
   const visibleBuyerHistory = filteredBuyerHistory.slice((currentBuyerHistoryPage - 1) * orderPageSize, currentBuyerHistoryPage * orderPageSize);
-  const visibleActiveSellerItems = filteredActiveSellerItems.slice((currentSellerActivePage - 1) * orderPageSize, currentSellerActivePage * orderPageSize);
-  const visibleSellerHistory = filteredSellerHistory.slice((currentSellerHistoryPage - 1) * orderPageSize, currentSellerHistoryPage * orderPageSize);
+  const visibleActiveSellerOrderGroups = filteredActiveSellerOrderGroups.slice((currentSellerActivePage - 1) * orderPageSize, currentSellerActivePage * orderPageSize);
+  const visibleSellerHistoryOrderGroups = filteredSellerHistoryOrderGroups.slice((currentSellerHistoryPage - 1) * orderPageSize, currentSellerHistoryPage * orderPageSize);
   const completedSellerPayoutGroups = new Map<string, OrderItem[]>();
   for (const item of allSellerItems) {
     if (item.status !== "payout_paid" || !item.payout_group_key) continue;
@@ -1043,6 +1086,13 @@ export default function CommercePanel({ onNotice, onCounters }: {
     {order.payment_deadline && order.payment_status === "awaiting_payment" &&
       <p><strong>Pay by {new Date(order.payment_deadline).toLocaleString()}</strong></p>}
     {order.payment_rejection_reason && <p className="commerce-warning">Payment was rejected: {order.payment_rejection_reason}. The reserved stock has been restored; add the product to your cart again if you want to retry.</p>}
+    {order.payment_stock_conflict && <p className="commerce-warning">
+      {order.payment_stock_conflict_resolution === "refund_due"
+        ? `The payment was confirmed, but the product was no longer available. A refund is due. ${order.payment_stock_conflict_note ?? ""}`
+        : order.payment_stock_conflict_resolution === "payment_not_received"
+          ? `The administrator confirmed no payment was received and closed this order. ${order.payment_stock_conflict_note ?? ""}`
+          : "The product was no longer available when your proof was submitted. An administrator is checking the payment and will contact you. Do not pay again."}
+    </p>}
     {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
       if (window.confirm(`Remove order ${order.control_number} from your buying history? It will remain in Mazaomarket records.`)) {
         void perform(`hide-buyer-history-${order.id}`, "hide_order_history", { side: "buyer", entryId: order.id });
@@ -1057,7 +1107,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           <div className="commerce-payment-method-list">
             {data.paymentMethods.map((method, index) => <details className="commerce-payment-method" key={`${method.method}-${index}`}>
               <summary>{method.method}</summary>
-              <span>Account number / payment number: {method.accountNumber}</span>
+              <span className="commerce-payment-account-number">Account number / payment number: <strong>{method.accountNumber}</strong></span>
             </details>)}
           </div>
           {data.paymentInstructions && <div className="commerce-payment-general-instructions">
@@ -1067,10 +1117,17 @@ export default function CommercePanel({ onNotice, onCounters }: {
         : <p>Payment methods are not configured. Contact Mazaomarket support before sending money.</p>}
       <label className="field-label">Payment transaction reference<input className="text-input" name="reference" required minLength={3} maxLength={120} value={paymentReferences[order.id] ?? ""} onChange={(event) => setPaymentReferences((current) => ({ ...current, [order.id]: event.target.value }))} /></label>
       <label className="field-label">Optional note<input className="text-input" name="note" maxLength={500} value={paymentNotes[order.id] ?? ""} onChange={(event) => setPaymentNotes((current) => ({ ...current, [order.id]: event.target.value }))} /></label>
-      <label className="field-label">Payment receipt (PDF, JPEG, PNG · max 10 MB)<input className="text-input" name="proof" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required onChange={(event) => {
-        const fileName = event.currentTarget.files?.[0]?.name ?? "";
-        setPaymentProofFiles((current) => ({ ...current, [order.id]: fileName }));
-      }} /><small>{paymentProofFiles[order.id] || "Choose a receipt image or PDF"}</small></label>
+      <div className="field-label commerce-payment-receipt">
+        <span id={`payment-receipt-label-${order.id}`}>Payment receipt (PDF, JPEG, PNG · max 10 MB)</span>
+        <div className="commerce-payment-receipt-picker">
+          <input id={`payment-proof-${order.id}`} className="commerce-payment-proof-input" aria-labelledby={`payment-receipt-label-${order.id}`} name="proof" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required onChange={(event) => {
+            const fileName = event.currentTarget.files?.[0]?.name ?? "";
+            setPaymentProofFiles((current) => ({ ...current, [order.id]: fileName }));
+          }} />
+          <label className="commerce-payment-attach" htmlFor={`payment-proof-${order.id}`} aria-label="Attach payment receipt" title="Attach payment receipt"><Paperclip size={17} aria-hidden="true" /></label>
+          <small>{paymentProofFiles[order.id] || "Attach a receipt"}</small>
+        </div>
+      </div>
       <input type="hidden" name="orderId" value={order.id} />
       <button className="button button-dark" type="submit" disabled={busy === `payment-${order.id}` || !data.paymentMethods.length}>{busy === `payment-${order.id}` ? "Submitting…" : !data.paymentMethods.length ? "Payment details unavailable" : "Submit payment proof for verification"}</button>
     </form>}
@@ -1122,7 +1179,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </div>
   </details>;
   };
-  const renderSellerItem = (item: OrderItem, history = false) => {
+  const renderSellerItem = (item: OrderItem, history = false, grouped = false) => {
     const deliveryShownInShipmentGroup = !history &&
       item.status === "paid" &&
       !item.shipping_carrier?.trim() &&
@@ -1131,20 +1188,27 @@ export default function CommercePanel({ onNotice, onCounters }: {
 
     return <details className="commerce-seller-order-item" key={item.id}>
     <summary className="commerce-order-summary">
-      <span><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong><small>Order {item.order?.control_number}</small></span>
+      <span><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>{!grouped && <small><span className="commerce-order-number">Order {item.order?.control_number}</span></small>}</span>
       <span className="commerce-order-summary-status">{history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</span>
       <strong className="commerce-order-summary-total">{amount(item.seller_amount, item.currency)}</strong>
       <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
     </summary>
-    <div className="commerce-order-details">
+    <div className={`commerce-order-details${history ? " commerce-order-details-history" : ""}`}>
     {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
       if (window.confirm(`Remove this item from your selling history? It will remain in Mazaomarket records.`)) {
         void perform(`hide-seller-history-${item.id}`, "hide_order_history", { side: "seller", entryId: item.id });
       }
     }}>{busy === `hide-seller-history-${item.id}` ? "Removing…" : "Delete from history"}</button>}
-    <div className="commerce-order-item">
+    {item.status === "awaiting_seller" && <div className="commerce-item-actions commerce-seller-availability-actions">
+      <div className="commerce-seller-availability-buttons">
+        <button className="button button-dark" type="button" disabled={busy === `available-${item.id}` || busy === `unavailable-${item.id}`} onClick={() => void perform(`available-${item.id}`, "seller_availability", { itemId: item.id, available: true })}>{busy === `available-${item.id}` ? "Confirming availability…" : "Available"}</button>
+        <button className="button button-outline" type="button" disabled={busy === `available-${item.id}` || busy === `unavailable-${item.id}`} onClick={() => void perform(`unavailable-${item.id}`, "seller_availability", { itemId: item.id, available: false })}>{busy === `unavailable-${item.id}` ? "Updating availability…" : "Unavailable"}</button>
+      </div>
+      <small>Respond by {new Date(item.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time.</small>
+    </div>}
+    <div className={`commerce-order-item${history ? " commerce-order-item-history" : ""}`}>
     <div><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
-      <small>Order {item.order?.control_number} · {history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</small>
+      <small>{!grouped && <><span className="commerce-order-number">Order {item.order?.control_number}</span> · </>}{history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</small>
       <small>You receive {amount(item.seller_amount, item.currency)} before any separately managed payout</small>
       {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout using your selected primary payout method. This status will update once payment is sent, and the receipt will appear here.</small>}
       {item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
@@ -1164,7 +1228,34 @@ export default function CommercePanel({ onNotice, onCounters }: {
     {item.status === "disputed" && <p className="commerce-warning">Buyer dispute: {item.dispute_reason ?? "Awaiting admin review."}</p>}
     </div>
     </div>
-  </details>;
+    </details>;
+  };
+  const renderSellerOrderGroup = (items: OrderItem[], history = false) => {
+    const firstItem = items[0];
+    if (!firstItem) return null;
+    const statusLabels = new Set(items.map((item) =>
+      history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status)
+        ? "completed"
+        : sellerOrderItemStatusLabel(item),
+    ));
+    const groupStatus = statusLabels.size === 1 ? [...statusLabels][0] : "Multiple item statuses";
+    const sellerTotal = items.reduce((total, item) => total + Number(item.seller_amount), 0);
+    const groupKey = firstItem.order?.id ?? firstItem.id;
+    return <details className="commerce-order commerce-seller-order-group" key={`${history ? "history-" : ""}${groupKey}`}>
+      <summary className="commerce-order-summary">
+        <span><strong>Order {firstItem.order?.control_number}</strong><small>{items.length} {items.length === 1 ? "product" : "products"}</small></span>
+        <span className="commerce-order-summary-status">{groupStatus}</span>
+        <strong className="commerce-order-summary-total">{amount(sellerTotal, firstItem.currency)}</strong>
+        <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div className="commerce-order-details commerce-seller-order-group-details">
+        {items.map((item) => renderSellerItem(
+          item,
+          history || completedOrderItemStatuses.has(item.status),
+          true,
+        ))}
+      </div>
+    </details>;
   };
 
     const cartPhotoGalleryOverlay = cartPhotoGallery && typeof document !== "undefined"
@@ -1386,6 +1477,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
             {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount} cart {staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.</p>}
             {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
+              <p className="commerce-note">Buy now submits all {data.cartItems.length} cart items in one order. The listings are temporarily reserved while sellers confirm availability, which may take up to 6 hours. Items marked unavailable are excluded from payment; items without a seller response by the deadline are cancelled and released back to the market. Once sellers have responded, you can pay for the confirmed items within the 2-hour payment window.</p>
               <label className="field-label">Your name<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>
               <label className="field-label">Phone number<input className="text-input" required maxLength={40} value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} /></label>
               <div className="field-row">
@@ -1436,13 +1528,13 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </section>}
     {activeTab === "selling" && <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
-        <div><h3>Selling orders</h3><p>Track buyer payment, dispatch, and payout progress.</p></div>
+        <div><h3>Selling orders</h3><p>Confirm product availability, dispatch paid orders, and track payouts.</p></div>
         <span className="commerce-section-count">{data.sellerOpenOrdersCount} active</span>
       </div>
       <div className="commerce-order-tools">
         <label className="commerce-order-search">Search selling orders<input className="text-input" type="search" value={sellerOrderSearch} placeholder="Order number or product" onChange={(event) => { setSellerOrderSearch(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }} /></label>
         <label className="commerce-order-filter">Status<select className="text-input" value={sellerStatusFilter} onChange={(event) => { setSellerStatusFilter(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }}>
-        <option value="all">All statuses</option><option value="awaiting_payment">Awaiting buyer to pay</option><option value="payment_submitted">Buyer submitted payment for verification</option><option value="paid">Buyer payment verified. Deliver the order and submit carrier and tracking number.</option><option value="shipped">You submitted tracking details. Awaiting delivery confirmation.</option><option value="delivered">Order delivered. Awaiting buyer to confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Your payout is due</option><option value="payout_paid">Your payout has been sent, view receipt.</option><option value="refund_due">Refund due</option><option value="refunded">Refunded</option><option value="unavailable">Unavailable</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
+        <option value="all">All statuses</option><option value="awaiting_seller">Awaiting you to confirm availability</option><option value="awaiting_payment">Awaiting buyer to pay</option><option value="payment_submitted">Buyer submitted payment for verification</option><option value="paid">Buyer payment verified. Deliver the order and submit carrier and tracking number.</option><option value="shipped">You submitted tracking details. Awaiting delivery confirmation.</option><option value="delivered">Order delivered. Awaiting buyer to confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Your payout is due</option><option value="payout_paid">Your payout has been sent, view receipt.</option><option value="refund_due">Refund due</option><option value="refunded">Refunded</option><option value="unavailable">Unavailable</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
       <div className="commerce-order-subsection">
@@ -1473,13 +1565,13 @@ export default function CommercePanel({ onNotice, onCounters }: {
           })}
         </div>
       </div>}
-      {filteredActiveSellerItems.length
-        ? <div className="commerce-list">{visibleActiveSellerItems.map((item) => renderSellerItem(item))}</div>
+      {filteredActiveSellerOrderGroups.length
+        ? <div className="commerce-list">{visibleActiveSellerOrderGroups.map((items) => renderSellerOrderGroup(items))}</div>
         : <p className="commerce-note">{activeSellerItems.length ? "No active selling orders match your search and status filter." : data.sellerOpenOrdersCount ? "Some older active orders are outside the recent list. Open Selling order history and load older orders to find them." : "No active selling orders."}</p>}
-      {renderOrderPagination(filteredActiveSellerItems.length, currentSellerActivePage, sellerActivePageCount, "active selling orders", setSellerActivePage)}
+      {renderOrderPagination(filteredActiveSellerOrderGroups.length, currentSellerActivePage, sellerActivePageCount, "active selling orders", setSellerActivePage)}
       </div>
       <details className="commerce-history">
-        <summary>Selling order history · items <span className="commerce-section-count">{data.sellerHistoryItemCount}</span></summary>
+        <summary>Selling order history · completed items <span className="commerce-section-count">{data.sellerHistoryItemCount}</span></summary>
         {data.sellerHistoryItemCount > 0 && <button className="button button-outline commerce-history-clear" type="button" disabled={busy !== ""} onClick={() => {
           if (window.confirm("Hide all entries from your selling order history? This only removes them from your view; transaction records remain available to Mazaomarket.")) {
             void perform("clear-seller-history", "clear_order_history", { side: "seller" });
@@ -1501,10 +1593,10 @@ export default function CommercePanel({ onNotice, onCounters }: {
             </div>;
           })}
         </div>}
-        {filteredSellerHistory.length
-          ? <div className="commerce-list commerce-history-list">{visibleSellerHistory.map((item) => renderSellerItem(item, true))}</div>
+        {filteredSellerHistoryOrderGroups.length
+          ? <div className="commerce-list commerce-history-list">{visibleSellerHistoryOrderGroups.map((items) => renderSellerOrderGroup(items, true))}</div>
           : <p className="commerce-note">{sellerItemHistory.length ? "No history orders match your search and status filter." : "No completed or closed orders yet."}</p>}
-        {renderOrderPagination(filteredSellerHistory.length, currentSellerHistoryPage, sellerHistoryPageCount, "selling history items", setSellerHistoryPage)}
+        {renderOrderPagination(filteredSellerHistoryOrderGroups.length, currentSellerHistoryPage, sellerHistoryPageCount, "selling history orders", setSellerHistoryPage)}
         {sellerHistoryHasMore && <button className="button button-outline commerce-history-more" type="button" disabled={historyLoading !== ""} onClick={() => void loadOlderHistory("seller")}>{historyLoading === "seller" ? "Loading…" : "Load older orders"}</button>}
       </details>
     </section>}

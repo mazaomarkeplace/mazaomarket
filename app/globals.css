@@ -115,6 +115,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .commerce-payment-method > summary::after { content: "+"; color: #667064; font-size: 16px; line-height: 1; }
 .commerce-payment-method[open] > summary::after { content: "−"; }
 .commerce-payment-method > span { display: block; padding: 0 10px 10px; overflow-wrap: anywhere; }
+.commerce-payment-method > .commerce-payment-account-number > strong { color: #354b39; font-size: inherit; font-weight: 650; }
+.commerce-payment-receipt-picker { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.commerce-payment-proof-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.commerce-payment-attach { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #d5dfd1; border-radius: 4px; background: #fff; color: #395c46; cursor: pointer; }
+.commerce-payment-attach:hover { background: #f3f7f0; }
+.commerce-payment-proof-input:focus-visible + .commerce-payment-attach { outline: 2px solid #58805e; outline-offset: 3px; }
+.commerce-payment-receipt-picker > small { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; color: #748071; font-size: 10px; font-weight: 400; }
 .commerce-payment-general-instructions { padding-top: 6px; }
 .commerce-payment-general-instructions > strong { color: #354b39; }
 .commerce-payment-general-instructions > p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -912,14 +919,21 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-disclosure-chevron { color: #738071; font-size: 16px; transition: transform 160ms ease; }
 .commerce-order[open] > .commerce-order-summary .commerce-disclosure-chevron, .commerce-seller-order-item[open] > .commerce-order-summary .commerce-disclosure-chevron, .commerce-private-thread[open] > .commerce-order-summary .commerce-disclosure-chevron, .commerce-item[open] > .commerce-item-summary .commerce-disclosure-chevron { transform: rotate(180deg); }
 .commerce-order-details { display: grid; gap: 8px; padding: 0 12px 12px; border-top: 1px solid #e2e8df; }
+.commerce-order-details-history { gap: 4px; }
 .commerce-order-details > p { margin: 0; padding-top: 9px; color: #667366; font-size: 10px; }
 .commerce-order-item { grid-template-columns: minmax(0, 1fr); gap: 9px; border-bottom: 0; }
+.commerce-order-details-history > .commerce-order-item-history { gap: 4px; padding: 4px 0; }
+.commerce-order-details-history .commerce-order-item > div:first-child { gap: 2px; }
+.commerce-seller-order-group-details { gap: 6px; }
+.commerce-seller-order-group-details > .commerce-seller-order-item { border-color: #e8ede5; background: #fff; }
+.commerce-seller-order-group-details > .commerce-seller-order-item > .commerce-order-summary { min-height: 48px; }
 .commerce-order-items { display: grid; gap: 2px; }
 .commerce-order-items > .commerce-order-item { gap: 0; padding: 0; }
 .commerce-order-items > .commerce-order-item > div:first-child { gap: 2px; }
 .commerce-payment-form { margin-top: 4px; }
 .commerce-payment-form p { margin: 0; color: #68766a; font-size: 10px; line-height: 1.55; white-space: pre-wrap; }
 .commerce-item-actions, .commerce-delivery-details { display: grid; justify-items: start; gap: 8px; }
+.commerce-seller-availability-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .commerce-delivery-details { padding: 10px; background: #f1f4ee; color: #556657; font-size: 10px; line-height: 1.55; }
 .commerce-delivery-details strong { color: #304b39; }
 .commerce-delivery-details span { overflow-wrap: anywhere; }

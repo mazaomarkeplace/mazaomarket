@@ -389,6 +389,15 @@ for (const sourcePath of sourcePaths) {
   "Submitting\u2026",
   "Payment details unavailable",
   "Submit payment proof for verification",
+  "Available",
+  "Unavailable",
+  "Confirming availability…",
+  "Updating availability…",
+  "Respond by {{value1}} Tanzania time.",
+  "Availability confirmed. The buyer can pay after the other sellers respond.",
+  "Marked unavailable. The buyer will be updated when sellers finish responding.",
+  "Attach a receipt",
+  "Multiple item statuses",
 ].forEach(addPhrase);
 
 const output = `export const publicTranslationPhrases = ${JSON.stringify([...phrases].sort(), null, 2)} as const;\n`;

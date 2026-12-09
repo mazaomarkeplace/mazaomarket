@@ -9,7 +9,7 @@ type AvailabilityItem = {
   order_id: string;
   seller_id: string | null;
   seller_email: string;
-  mineral_name: string;
+  produce_name: string;
   weight: number | string;
   unit: string;
   total_price: number | string;
@@ -42,7 +42,7 @@ export async function sendPendingSellerAvailabilityEmails(orderId?: string) {
   const signInUrl = getSellerSignInUrl();
 
   let itemsQuery = admin.from("marketplace_order_items")
-    .select("id, order_id, seller_id, seller_email, mineral_name, weight, unit, total_price, currency, order:marketplace_orders!inner(control_number, seller_response_deadline)")
+    .select("id, order_id, seller_id, seller_email, produce_name, weight, unit, total_price, currency, order:marketplace_orders!inner(control_number, seller_response_deadline)")
     .eq("status", "awaiting_seller")
     .is("availability_email_sent_at", null)
     .or(`availability_email_claimed_at.is.null,availability_email_claimed_at.lt.${reclaimBefore}`)
@@ -86,10 +86,10 @@ export async function sendPendingSellerAvailabilityEmails(orderId?: string) {
       ? new Date(order.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
       : "the deadline shown in My orders";
     const orderItemsText = claimedSellerItems.map((item) =>
-      `- ${item.mineral_name}: ${item.weight} ${item.unit} - ${item.currency} ${Number(item.total_price).toLocaleString("en-US")}`,
+      `- ${item.produce_name}: ${item.weight} ${item.unit} - ${item.currency} ${Number(item.total_price).toLocaleString("en-US")}`,
     ).join("\n");
     const orderItemsHtml = claimedSellerItems.map((item) =>
-      `<li>${escapeHtml(item.mineral_name)}: ${escapeHtml(String(item.weight))} ${escapeHtml(item.unit)} - ${escapeHtml(item.currency)} ${Number(item.total_price).toLocaleString("en-US")}</li>`,
+      `<li>${escapeHtml(item.produce_name)}: ${escapeHtml(String(item.weight))} ${escapeHtml(item.unit)} - ${escapeHtml(item.currency)} ${Number(item.total_price).toLocaleString("en-US")}</li>`,
     ).join("");
     const itemIds = claimedSellerItems.map((item) => item.id);
 
@@ -97,8 +97,8 @@ export async function sendPendingSellerAvailabilityEmails(orderId?: string) {
       await sendGmailEmail({
         to: firstItem.seller_email,
         subject: `Please confirm availability for order ${order?.control_number ?? ""}`,
-        text: `Please sign in to confirm the availability of the following product${claimedSellerItems.length === 1 ? "" : "s"} by ${responseDeadline} Tanzania time.\n\nOrder: ${order?.control_number ?? "New order"}\n${orderItemsText}\n\nSign in to Mazaomarket: ${signInUrl}\n\nAfter signing in, your Orders dashboard will open to the seller requests.`,
-        html: `<p>Please sign in to confirm the availability of the following product${claimedSellerItems.length === 1 ? "" : "s"} by ${escapeHtml(responseDeadline)} Tanzania time.</p><p><strong>Order:</strong> ${escapeHtml(order?.control_number ?? "New order")}</p><ul>${orderItemsHtml}</ul><p><a href="${escapeHtml(signInUrl)}">Sign in to Mazaomarket and open your Orders dashboard</a></p>`,
+        text: `Please sign in to confirm the availability of the following product${claimedSellerItems.length === 1 ? "" : "s"} by ${responseDeadline} Tanzania time.\n\nOrder: ${order?.control_number ?? "New order"}\n${orderItemsText}\n\nSign in to Mazaomarket: ${signInUrl}\n\nAfter signing in, open Orders and Cart, then select Selling to respond.`,
+        html: `<p>Please sign in to confirm the availability of the following product${claimedSellerItems.length === 1 ? "" : "s"} by ${escapeHtml(responseDeadline)} Tanzania time.</p><p><strong>Order:</strong> ${escapeHtml(order?.control_number ?? "New order")}</p><ul>${orderItemsHtml}</ul><p><a href="${escapeHtml(signInUrl)}">Sign in to Mazaomarket</a>, then open <strong>Orders and Cart</strong> and select <strong>Selling</strong> to respond.</p>`,
       });
 
       const { error: sentUpdateError } = await admin.from("marketplace_order_items")
