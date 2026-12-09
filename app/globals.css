@@ -978,11 +978,10 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-cart-checkout { display: grid; min-width: 0; gap: 10px; padding: 13px; border: 1px solid #dfe5dc; background: #f7f8f4; }
 .commerce-cart-checkout-heading { display: grid; gap: 4px; }
 .commerce-cart-checkout-heading h4 { margin: 0; color: #304b39; font-size: 14px; }
-.commerce-cart-checkout-heading p { margin: 0; color: #788277; font-size: 10px; line-height: 1.5; }
 .commerce-cart-order-summary { display: grid; max-height: 150px; gap: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid #e2e8df; background: #fff; }
 .commerce-cart-order-summary li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 9px; color: #667366; font-size: 10px; }
 .commerce-cart-order-summary li + li { border-top: 1px solid #edf0ea; }
-.commerce-cart-order-summary li span { min-width: 0; overflow-wrap: anywhere; }
+.commerce-cart-order-summary li span { min-width: 0; overflow-wrap: anywhere; color: #395c46; font-size: 10px; }
 .commerce-cart-order-summary li strong { flex-shrink: 0; color: #395c46; font-size: 10px; }
 .commerce-cart-checkout > .commerce-total { padding: 0 0 9px; }
 .commerce-cart-unavailable-note { line-height: 1.5; }

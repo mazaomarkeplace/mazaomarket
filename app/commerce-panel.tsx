@@ -1310,7 +1310,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
           <aside className="commerce-cart-checkout" aria-labelledby="commerce-cart-checkout-heading">
             <div className="commerce-cart-checkout-heading">
               <h4 id="commerce-cart-checkout-heading">Delivery and order form</h4>
-              <p>This form submits the selected quantities as one order. Payment proof temporarily reserves that quantity while an administrator verifies payment.</p>
             </div>
             <ul className="commerce-cart-order-summary" aria-label="Items included in this order">
               {data.cartItems.map((item) => <li key={item.id}>
@@ -1322,7 +1321,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
             {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount} cart {staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.</p>}
             {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
-              <p className="commerce-note">The order is created for the quantities shown above. Stock remains available until you submit payment proof; then those quantities are temporarily reserved while an administrator verifies payment. If payment is rejected, the reserved stock returns to the market.</p>
               <label className="field-label">Your name<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>
               <label className="field-label">Phone number<input className="text-input" required maxLength={40} value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} /></label>
               <div className="field-row">
