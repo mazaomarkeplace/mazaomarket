@@ -53,6 +53,7 @@ export const publicTranslationPhrases = [
   "Attempt {{value1}}/3",
   "Attempt {{value1}}/3 · {{value2}} remaining",
   "Awaiting buyer to pay",
+  "Awaiting seller to confirm availability",
   "Awaiting you to pay",
   "BUYER & SELLER ORDERS",
   "BUYER DEMAND",

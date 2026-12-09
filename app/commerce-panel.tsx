@@ -383,7 +383,7 @@ function buyerOrderStatusLabel(order: BuyerOrder) {
   if (order.items.length > 0 && order.items.every((item) => item.status === "payout_paid")) return "Completed. The seller has been paid.";
   if (order.payment_rejection_reason) return "Payment rejected by administrator";
   const status = order.payment_status;
-  if (status === "awaiting_sellers" || status === "awaiting_seller") return "Order awaiting payment";
+  if (status === "awaiting_sellers" || status === "awaiting_seller") return "Awaiting seller to confirm availability";
   if (status === "awaiting_payment") return "Awaiting you to pay";
   if (status === "payment_submitted") return "You submitted payment for verification";
   if (status === "paid") return "Your payment is verified. Awaiting seller to dispatch your order.";
@@ -999,13 +999,14 @@ export default function CommercePanel({ onNotice, onCounters }: {
 
     return <details className="commerce-order" key={order.id}>
     <summary className="commerce-order-summary">
-      <span><strong>Order {order.control_number}</strong><small>{(order.items ?? []).map((item) => item.produce_name).join(", ") || "No items"}</small></span>
+      <span><strong><span className="commerce-order-number">Order {order.control_number}</span></strong></span>
       <span className="commerce-order-summary-status">{history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order)}</span>
       <strong className="commerce-order-summary-total">{amount(order.total_amount, order.currency)}</strong>
       <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
     </summary>
     <div className="commerce-order-details">
-    <p>{amount(order.total_amount, order.currency)}{order.payment_deadline && order.payment_status === "awaiting_payment" ? ` · Pay by ${new Date(order.payment_deadline).toLocaleString()}` : ""}</p>
+    {order.payment_deadline && order.payment_status === "awaiting_payment" &&
+      <p>Pay by {new Date(order.payment_deadline).toLocaleString()}</p>}
     {order.payment_rejection_reason && <p className="commerce-warning">Payment was rejected: {order.payment_rejection_reason}. The reserved stock has been restored; add the product to your cart again if you want to retry.</p>}
     {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
       if (window.confirm(`Remove order ${order.control_number} from your buying history? It will remain in Mazaomarket records.`)) {
@@ -1370,7 +1371,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       <div className="commerce-order-tools">
         <label className="commerce-order-search">Search buying orders<input className="text-input" type="search" value={buyerOrderSearch} placeholder="Order number or product" onChange={(event) => { setBuyerOrderSearch(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }} /></label>
         <label className="commerce-order-filter">Status<select className="text-input" value={buyerStatusFilter} onChange={(event) => { setBuyerStatusFilter(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }}>
-        <option value="all">All statuses</option><option value="awaiting_payment">Awaiting you to pay</option><option value="payment_submitted">You submitted payment for verification</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has shipped. Check the tracking details for updates.</option><option value="delivered">After your order is delivered, confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
+        <option value="all">All statuses</option><option value="awaiting_payment">Awaiting you to pay</option><option value="payment_submitted">You submitted payment for verification</option><option value="awaiting_seller">Awaiting seller to confirm availability</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has shipped. Confirm receipt. For a delivery issue, report it.</option><option value="delivered">Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
       <div className="commerce-order-subsection">

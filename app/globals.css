@@ -903,6 +903,7 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-order-heading span { color: #68786a; font-size: 10px; text-transform: capitalize; }
 .commerce-order-summary { min-height: 62px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 14px; align-items: center; gap: 10px; padding: 10px 12px; list-style: none; cursor: pointer; }
 .commerce-order-summary::-webkit-details-marker { display: none; }
+.commerce-order-number { font-size: 9px; }
 .commerce-order-summary > span:first-child { display: grid; gap: 4px; min-width: 0; }
 .commerce-order-summary > span:first-child strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .commerce-order-summary > span:first-child small { overflow: hidden; color: #788277; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
@@ -996,7 +997,7 @@ h1, h2, h3, p { margin-top: 0; }
   .commerce-cart-order-preview { border-top: 1px solid #dfe5dc; border-left: 0; }
 }
 .commerce-order-search, .commerce-order-filter { display: grid; gap: 5px; margin: 0; color: #526052; font-size: 9px; font-weight: 650; }
-.commerce-order-search .text-input, .commerce-order-filter .text-input { height: 20px; min-height: 20px; padding: 0 7px; font-size: 9px; }
+.commerce-order-search .text-input, .commerce-order-filter .text-input { min-height: 36px; font-size: 10px; }
 .commerce-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #69766a; font-size: 9px; }
 .commerce-pagination > div { display: flex; align-items: center; gap: 8px; }
 .commerce-pagination .button { min-height: 30px; padding: 0 8px; font-size: 9px; }
@@ -2096,6 +2097,7 @@ h1, h2, h3, p { margin-top: 0; }
 }
 .admin-market-hours-editor { padding: 14px; }
 .commerce-order-subsection { padding: 12px; background: #fbfcf9; }
+.commerce-order > .commerce-order-details { margin: 0; padding: 0 12px 12px; border: 0; border-top: 1px solid #e2e8df; border-radius: 0; }
 .admin-shipment-group,
 .admin-payout-group { border-left: 4px solid #718a65; }
 .support-inbox { border: 2px solid var(--panel-outline); }
