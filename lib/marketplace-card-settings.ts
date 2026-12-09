@@ -27,6 +27,8 @@ export const BUYER_CARD_POSITION_ITEMS = [
   { key: "quantityValue", label: "Quantity value" },
   { key: "varietyLabel", label: "Variety label" },
   { key: "varietyValue", label: "Variety value" },
+  { key: "otherDetailsLabel", label: "Other details label" },
+  { key: "otherDetailsValue", label: "Other details value" },
   { key: "gradeLabel", label: "Grade label" },
   { key: "gradeValue", label: "Grade value" },
   { key: "offerLabel", label: "Offer label" },
