@@ -564,10 +564,11 @@ const formatMarketOpening = (value: string) => {
   const timeOfDay = hour < 5 ? "at night" : hour < 12 ? "in the morning" : hour < 17 ? "in the afternoon" : hour < 21 ? "in the evening" : "at night";
   return `${date} at ${time} ${timeOfDay}`;
 };
+const sellerPlatformFeeAmount = (listing: Pick<Seller, "seller_price" | "platform_fee_amount" | "price">) =>
+  listing.platform_fee_amount ?? String(Number(listing.price) - Number(listing.seller_price ?? listing.price));
 const sellerPriceDetails = (listing: Pick<Seller, "seller_price" | "platform_fee_amount" | "price" | "currency">) => {
   const sellerPrice = listing.seller_price ?? listing.price;
-  const platformFee = listing.platform_fee_amount ?? String(Number(listing.price) - Number(sellerPrice));
-  return `Seller receives ${money(sellerPrice, listing.currency)} · Mazaomarket fee ${money(platformFee, listing.currency)}`;
+  return `Seller receives ${money(sellerPrice, listing.currency)} · Mazaomarket fee ${money(sellerPlatformFeeAmount(listing), listing.currency)}`;
 };
 const isAdminRole = (role: "user" | "admin" | "staff" | null): boolean => role === "admin";
 
@@ -6935,23 +6936,20 @@ export default function Marketplace() {
           {busyActions.has("load-my-market-produce") && !myMarketProduce.length && <div className="empty-search account-market-loading" role="status">Loading your selling listings…</div>}
           {visibleMarketProduce.map((item) => <details className="user-account-record user-selling-listing-record" key={`market-produce-${item.id}`}>
             <summary><span className="user-selling-listing-summary"><strong data-no-translate>{item.produce}</strong></span><span className="submission-status status-approved">On market</span><ChevronDown size={16} aria-hidden="true" /></summary>
-            <div className="user-account-record-details account-market-item">
+            <div className={`user-account-record-details account-market-item${item.image ? "" : " has-no-image"}`}>
               {item.image && <button className="account-market-image" type="button" aria-label={`View ${item.produce} photos`} onClick={() => showSellerGallery(item)}><Image src={item.image} alt={`${item.produce} listing`} fill sizes="88px" unoptimized /></button>}
               <div className="account-market-details">
                 <p data-no-translate><strong>Available:</strong> {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)}</p>
                 <p data-no-translate><strong>Min order:</strong> {item.minimum_purchase_weight ?? "1"} {formatWeightUnit(item.unit)}</p>
-                <p data-no-translate><strong>Price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>
                 {item.color && <p data-no-translate><strong>Variety:</strong> {item.color}</p>}
                 {item.comment && <p data-no-translate>{item.comment}</p>}
-                {item.platform_fee_rate ? <p data-no-translate>{sellerPriceDetails(item)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)</p> : null}
-                <p data-no-translate><strong>Location:</strong> {item.location}</p>
                 {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
-                <div className="submission-actions">
-                  <button className="button button-outline" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
-                  <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPostPrice("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
-                  <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-stock-${item.id}`)} onClick={() => void editMarketPostInventory(item)}>{busyActions.has(`market-stock-${item.id}`) ? "Updating stock…" : "Edit stock"}</button>
-                  <button className="button button-outline" type="button" disabled={!item.can_manage || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => marketPhotoDraft?.listingId === item.id ? setMarketPhotoDraft(null) : openMarketPhotoEditor(item)}>{marketPhotoDraft?.listingId === item.id ? "Close photo editor" : "Edit photos"}</button>
-                  <button className="button button-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
+                <div className="submission-actions account-market-actions">
+                  <button className="account-market-action" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
+                  <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPostPrice("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Updating…" : "Edit price"}</button>
+                  <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-stock-${item.id}`)} onClick={() => void editMarketPostInventory(item)}>{busyActions.has(`market-stock-${item.id}`) ? "Updating stock…" : "Edit stock"}</button>
+                  <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => marketPhotoDraft?.listingId === item.id ? setMarketPhotoDraft(null) : openMarketPhotoEditor(item)}>{marketPhotoDraft?.listingId === item.id ? "Close photo editor" : "Edit photos"}</button>
+                  <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
                 </div>
                 {marketPhotoDraft?.listingId === item.id && <div className="account-market-photo-editor">
                   <strong>Primary photo</strong>
@@ -6996,6 +6994,11 @@ export default function Marketplace() {
                     <button className="button button-dark" type="button" disabled={busyActions.has(`market-photo-process-${item.id}`) || busyActions.has(`market-photo-save-${item.id}`)} onClick={() => void saveMarketPhotos(item)}>{busyActions.has(`market-photo-save-${item.id}`) ? "Saving photos…" : "Save photos"}</button>
                   </div>
                 </div>}
+              </div>
+              <div className="account-market-summary">
+                <p data-no-translate><strong>Price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>
+                {item.platform_fee_rate ? <p data-no-translate><strong>Market fee:</strong> {money(sellerPlatformFeeAmount(item), item.currency)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%)</p> : null}
+                <p data-no-translate><strong>Location:</strong> {item.location}</p>
               </div>
             </div>
           </details>)}

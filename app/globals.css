@@ -1280,12 +1280,17 @@ h1, h2, h3, p { margin-top: 0; }
 .account-scroll-list { max-height: 504px; overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .account-scroll-list .submission-title h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-scroll-list .submission-message { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.account-market-item { display: flex; align-items: center; gap: 14px; }
+.account-market-item { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: start; gap: 8px 12px; }
 .account-market-image { position: relative; width: 88px; height: 88px; flex: 0 0 88px; overflow: hidden; border: 1px solid #e1e7dd; background: #f0f3ed; }
+.account-market-item > .account-market-image { grid-column: 1; grid-row: 1; }
 .account-market-item > button.account-market-image { padding: 0; cursor: zoom-in; }
 .account-market-image img { object-fit: cover; }
-.account-market-details { min-width: 0; flex: 1; }
-.account-market-details p { margin: 7px 0 0; color: #747c73; font-size: 10px; }
+.account-market-details { min-width: 0; display: grid; grid-column: 2; grid-row: 1; align-content: start; gap: 5px; }
+.account-market-details p { margin: 0; color: #747c73; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.account-market-summary { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; padding-top: 7px; border-top: 1px solid #e8ece6; }
+.account-market-summary p { margin: 0; color: #667366; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.account-market-item.has-no-image { grid-template-columns: minmax(0, 1fr); }
+.account-market-item.has-no-image .account-market-details { grid-column: 1 / -1; }
 .account-market-photo-editor { display: grid; gap: 9px; margin-top: 12px; padding: 12px; border: 1px solid #e1e7dd; background: #fafbf9; }
 .account-market-photo-primary { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .account-market-photo-upload { position: relative; overflow: hidden; }
@@ -1308,7 +1313,7 @@ h1, h2, h3, p { margin-top: 0; }
 .user-account-record > summary { min-height: 58px; display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 10px; list-style: none; cursor: pointer; }
 .user-account-record > summary::-webkit-details-marker { display: none; }
 .user-account-record > summary > span:first-child { display: grid; gap: 4px; min-width: 0; }
-.user-selling-listing-record > summary { grid-template-columns: minmax(0, 1fr) auto 16px; }
+.user-selling-listing-record > summary { min-height: 48px; grid-template-columns: minmax(0, 1fr) auto 16px; gap: 8px; }
 .user-selling-listing-summary { justify-items: start; }
 .user-selling-listing-summary small > strong,
 .user-buying-request-property-label,
@@ -1328,7 +1333,21 @@ h1, h2, h3, p { margin-top: 0; }
 .user-account-record-details > p { margin: 0; color: #667366; font-size: 10px; line-height: 1.55; }
 .user-account-record-details .submission-message { margin: 0; }
 .user-account-record-details .submission-actions { margin-top: 2px; }
-.user-account-record-details.account-market-item { align-items: flex-start; }
+.user-account-record-details.account-market-item { gap: 8px 12px; padding: 0 0 10px; }
+.user-account-record-details.account-market-item.has-no-image { grid-template-columns: minmax(0, 1fr); }
+.user-account-record-details.account-market-item .account-market-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 2px; }
+.account-market-actions .account-market-action { min-height: 22px; padding: 1px 0; border: 0; background: transparent; color: #355443; font: inherit; font-size: 9px; font-weight: 650; line-height: 1.4; text-align: left; cursor: pointer; }
+.account-market-actions .account-market-action:hover:not(:disabled) { color: #203b2a; text-decoration: underline; text-underline-offset: 2px; }
+.account-market-actions .account-market-action:focus-visible { outline: 2px solid #66836a; outline-offset: 3px; }
+.account-market-actions .account-market-action:disabled { color: #9aa297; cursor: not-allowed; }
+.account-market-actions .account-market-action.is-danger { color: #9c3b34; }
+.account-market-actions .account-market-action.is-danger:disabled { color: #b6a09d; }
+@media (max-width: 480px) {
+  .user-account-record-details.account-market-item { grid-template-columns: 72px minmax(0, 1fr); column-gap: 10px; }
+  .user-account-record-details.account-market-item.has-no-image { grid-template-columns: minmax(0, 1fr); }
+  .account-market-image { width: 72px; height: 72px; flex-basis: 72px; }
+  .account-market-summary { gap: 4px 10px; }
+}
 .user-account-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: #69766a; font-size: 10px; }
 .user-account-pagination > div { display: flex; align-items: center; gap: 9px; }
 .user-account-pagination .button { min-height: 31px; padding: 0 8px; font-size: 9px; }
