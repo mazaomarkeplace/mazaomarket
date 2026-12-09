@@ -1948,7 +1948,7 @@ export default function Marketplace() {
     let active = true;
     const refreshTranslations = async () => {
       try {
-        const response = await fetch("/api/translations", { cache: "no-store" });
+        const response = await fetch("/api/translations");
         const result = await readApiObject(response, "Language translations");
         if (!response.ok) throw new Error(getApiError(result, "Could not load language translations."));
         if (!Array.isArray(result.translations)) throw new Error("Language translations returned an invalid response.");
@@ -1959,7 +1959,7 @@ export default function Marketplace() {
     };
     const refreshSiteContent = async () => {
       try {
-        const response = await fetch("/api/site-content", { cache: "no-store" });
+        const response = await fetch("/api/site-content");
         const result = await readApiObject(response, "Homepage and language settings");
         if (!response.ok) throw new Error(getApiError(result, "Could not load homepage and language settings."));
         const nextWelcomeHeroSettings = parsePublicWelcomeHeroSettings(result.welcomeHeroSettings);
@@ -2039,7 +2039,7 @@ export default function Marketplace() {
     let loaded = false;
     const refreshCurrencySettings = async () => {
       try {
-        const response = await fetch("/api/currency-settings", { cache: "no-store" });
+        const response = await fetch("/api/currency-settings");
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not load marketplace currency settings.");
         if (typeof result.usdEnabled !== "boolean") throw new Error("Marketplace currency settings are invalid.");
@@ -2075,7 +2075,7 @@ export default function Marketplace() {
     let initialLoadComplete = false;
     const refreshListingFeeSettings = async () => {
       try {
-        const response = await fetch("/api/listing-fee-settings", { cache: "no-store" });
+        const response = await fetch("/api/listing-fee-settings");
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not load produce listing fee settings.");
         if (typeof result.feePercent !== "number" || !Number.isFinite(result.feePercent) ||
@@ -2112,7 +2112,7 @@ export default function Marketplace() {
     let active = true;
     const refreshAutoPublishSetting = async () => {
       try {
-        const response = await fetch("/api/marketplace-posting-settings", { cache: "no-store" });
+        const response = await fetch("/api/marketplace-posting-settings");
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not load automatic posting settings.");
         if (typeof result.autoPublishSubmissions !== "boolean") {
@@ -2888,16 +2888,16 @@ export default function Marketplace() {
       await openAccountMarket("my-wanted-produce", true);
     }
   });
-  const refreshListingsFromRealtime = useEffectEvent(async (refreshAccountData = false) => {
+  const refreshListingsFromRealtime = useEffectEvent(async (refreshAccountData = false, refreshPublicListings = true) => {
     if (document.visibilityState !== "visible") return;
-    if (produceStatsView) {
+    if (refreshPublicListings && produceStatsView) {
       setProduceStatsLoading(true);
       setProduceStatsError("");
       setProduceStatsRefreshVersion((version) => version + 1);
     }
     try {
       await Promise.all([
-        refreshRemoteListings(role === "user", true),
+        ...(refreshPublicListings ? [refreshRemoteListings(role === "user", true)] : []),
         ...(refreshAccountData ? [refreshOpenAccountMarket(), refreshAccountListingCounts()] : []),
       ]);
     } catch (error) {
@@ -2911,29 +2911,36 @@ export default function Marketplace() {
     let refreshInFlight = false;
     let refreshPending = false;
     let refreshAccountDataPending = false;
+    let refreshPublicListingsPending = false;
     const refreshQueuedChanges = async () => {
       refreshTimer = undefined;
       if (refreshInFlight) return;
       const refreshAccountData = refreshAccountDataPending;
+      const refreshPublicListings = refreshPublicListingsPending;
       refreshPending = false;
       refreshAccountDataPending = false;
+      refreshPublicListingsPending = false;
       refreshInFlight = true;
       try {
-        await refreshListingsFromRealtime(refreshAccountData);
+        await refreshListingsFromRealtime(refreshAccountData, refreshPublicListings);
       } finally {
         refreshInFlight = false;
         if (refreshPending && document.visibilityState === "visible") {
           const includeAccountData = refreshAccountDataPending;
+          const includePublicListings = refreshPublicListingsPending;
           refreshPending = false;
           refreshAccountDataPending = false;
-          scheduleRefresh(includeAccountData);
+          refreshPublicListingsPending = false;
+          scheduleRefresh(includeAccountData, includePublicListings);
         }
       }
     };
-    const scheduleRefresh = (refreshAccountData = false) => {
+    const scheduleRefresh = (refreshAccountData = false, refreshPublicListings = true) => {
       if (document.visibilityState !== "visible") return;
+      if (!refreshAccountData && !refreshPublicListings) return;
       refreshPending = true;
       refreshAccountDataPending ||= refreshAccountData;
+      refreshPublicListingsPending ||= refreshPublicListings;
       if (refreshTimer !== undefined || refreshInFlight) return;
       refreshTimer = window.setTimeout(() => void refreshQueuedChanges(), 1_000);
     };
@@ -2942,8 +2949,16 @@ export default function Marketplace() {
       return ("website_user_id" in row && row.website_user_id === userId) ||
         ("user_id" in row && row.user_id === userId);
     };
+    const isPublicMarketplaceRow = (row: unknown) => {
+      if (typeof row !== "object" || row === null) return false;
+      return "status" in row && row.status === "approved" &&
+        "is_active" in row && row.is_active === true;
+    };
     const scheduleMarketplaceChange = (payload: { new: unknown; old: unknown }) => {
-      scheduleRefresh(rowBelongsToCurrentAccount(payload.new) || rowBelongsToCurrentAccount(payload.old));
+      const refreshAccountData = rowBelongsToCurrentAccount(payload.new) || rowBelongsToCurrentAccount(payload.old);
+      const refreshPublicListings = role === "admin" || role === "staff" ||
+        isPublicMarketplaceRow(payload.new) || isPublicMarketplaceRow(payload.old);
+      scheduleRefresh(refreshAccountData, refreshPublicListings);
     };
     const channel = supabase
       .channel("marketplace-live-updates")

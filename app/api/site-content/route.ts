@@ -4,6 +4,8 @@ import { parseMarketplaceCardAppearanceSettings } from "@/lib/marketplace-card-s
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { addWelcomeHeroImageUrls, parseWelcomeHeroSettings, WELCOME_HERO_BUCKET } from "@/lib/welcome-hero";
 
+export const revalidate = 30;
+
 export async function GET() {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15_000);
@@ -33,14 +35,14 @@ export async function GET() {
       headlines: headlines ?? [],
       welcomeHeroHidden: settings.welcome_hero_hidden,
       welcomeHeroSettings: addWelcomeHeroImageUrls(welcomeHeroSettings, (path) => heroStorage.getPublicUrl(path).data.publicUrl),
-    }, { headers: { "Cache-Control": "no-store" } });
+    }, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=30" } });
   } catch (error) {
     console.error("Could not load homepage and language settings.", error);
     return NextResponse.json({
       error: controller.signal.aborted
         ? "Homepage settings are taking too long to load. Please try again."
         : "Could not load homepage and language settings.",
-    }, { status: 503 });
+    }, { status: 503, headers: { "Cache-Control": "no-store" } });
   } finally {
     clearTimeout(timeoutId);
   }

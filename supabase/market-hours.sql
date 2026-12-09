@@ -69,22 +69,50 @@ grant execute on function private.is_market_open() to anon, authenticated;
 
 drop policy if exists "Anyone can read active listings" on public.listings;
 drop policy if exists "Public can read approved listings" on public.listings;
-create policy "Public can read approved listings" on public.listings for select to anon, authenticated
+drop policy if exists "Owners can read their listings" on public.listings;
+drop policy if exists "Admins can read all listings" on public.listings;
+drop policy if exists "Authenticated users can read listings" on public.listings;
+create policy "Public can read approved listings" on public.listings for select to anon
 using (
   (select private.is_market_open())
   and status = 'approved'
   and is_active = true
   and (select private.is_website_account_active(website_user_id))
 );
+create policy "Authenticated users can read listings" on public.listings for select to authenticated
+using (
+  (select auth.uid()) = user_id
+  or (select private.is_admin())
+  or (
+    (select private.is_market_open())
+    and status = 'approved'
+    and is_active = true
+    and (select private.is_website_account_active(website_user_id))
+  )
+);
 
 drop policy if exists "Anyone can read active buy requests" on public.buy_requests;
 drop policy if exists "Public can read approved buy requests" on public.buy_requests;
-create policy "Public can read approved buy requests" on public.buy_requests for select to anon, authenticated
+drop policy if exists "Owners can read their buy requests" on public.buy_requests;
+drop policy if exists "Admins can read all buy requests" on public.buy_requests;
+drop policy if exists "Authenticated users can read buy requests" on public.buy_requests;
+create policy "Public can read approved buy requests" on public.buy_requests for select to anon
 using (
   (select private.is_market_open())
   and status = 'approved'
   and is_active = true
   and (select private.is_website_account_active(website_user_id))
+);
+create policy "Authenticated users can read buy requests" on public.buy_requests for select to authenticated
+using (
+  (select auth.uid()) = user_id
+  or (select private.is_admin())
+  or (
+    (select private.is_market_open())
+    and status = 'approved'
+    and is_active = true
+    and (select private.is_website_account_active(website_user_id))
+  )
 );
 
 drop view if exists public.marketplace_listings cascade;

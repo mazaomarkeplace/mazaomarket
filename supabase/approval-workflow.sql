@@ -377,15 +377,18 @@ drop policy if exists "Anyone can read active listings" on public.listings;
 drop policy if exists "Public can read approved listings" on public.listings;
 drop policy if exists "Owners can read their listings" on public.listings;
 drop policy if exists "Admins can read all listings" on public.listings;
+drop policy if exists "Authenticated users can read listings" on public.listings;
 drop policy if exists "Owners can submit listings" on public.listings;
 drop policy if exists "Owners can edit returned listings" on public.listings;
 drop policy if exists "Owners can delete returned listings" on public.listings;
-create policy "Public can read approved listings" on public.listings for select to anon, authenticated
+create policy "Public can read approved listings" on public.listings for select to anon
 using (status = 'approved' and is_active = true and (select private.is_website_account_active(website_user_id)));
-create policy "Owners can read their listings" on public.listings for select to authenticated
-using ((select auth.uid()) = user_id);
-create policy "Admins can read all listings" on public.listings for select to authenticated
-using ((select private.is_admin()));
+create policy "Authenticated users can read listings" on public.listings for select to authenticated
+using (
+  (select auth.uid()) = user_id
+  or (select private.is_admin())
+  or (status = 'approved' and is_active = true and (select private.is_website_account_active(website_user_id)))
+);
 create policy "Owners can submit listings" on public.listings for insert to authenticated
 with check ((select auth.uid()) = user_id and status = 'pending' and review_message is null and reviewed_by is null and reviewed_at is null);
 create policy "Owners can edit returned listings" on public.listings for update to authenticated
@@ -399,15 +402,18 @@ drop policy if exists "Anyone can read active buy requests" on public.buy_reques
 drop policy if exists "Public can read approved buy requests" on public.buy_requests;
 drop policy if exists "Owners can read their buy requests" on public.buy_requests;
 drop policy if exists "Admins can read all buy requests" on public.buy_requests;
+drop policy if exists "Authenticated users can read buy requests" on public.buy_requests;
 drop policy if exists "Owners can submit buy requests" on public.buy_requests;
 drop policy if exists "Owners can edit returned buy requests" on public.buy_requests;
 drop policy if exists "Owners can delete returned buy requests" on public.buy_requests;
-create policy "Public can read approved buy requests" on public.buy_requests for select to anon, authenticated
+create policy "Public can read approved buy requests" on public.buy_requests for select to anon
 using (status = 'approved' and is_active = true and (select private.is_website_account_active(website_user_id)));
-create policy "Owners can read their buy requests" on public.buy_requests for select to authenticated
-using ((select auth.uid()) = user_id);
-create policy "Admins can read all buy requests" on public.buy_requests for select to authenticated
-using ((select private.is_admin()));
+create policy "Authenticated users can read buy requests" on public.buy_requests for select to authenticated
+using (
+  (select auth.uid()) = user_id
+  or (select private.is_admin())
+  or (status = 'approved' and is_active = true and (select private.is_website_account_active(website_user_id)))
+);
 create policy "Owners can submit buy requests" on public.buy_requests for insert to authenticated
 with check ((select auth.uid()) = user_id and status = 'pending' and review_message is null and reviewed_by is null and reviewed_at is null);
 create policy "Owners can edit returned buy requests" on public.buy_requests for update to authenticated

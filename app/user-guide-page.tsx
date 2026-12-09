@@ -25,7 +25,7 @@ export default function UserGuidePage() {
 
   const loadGuide = useCallback(async () => {
     try {
-      const response = await fetch("/api/user-guide", { cache: "no-store" });
+      const response = await fetch("/api/user-guide");
       const result: unknown = await response.json();
       if (!response.ok) {
         const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
@@ -41,11 +41,16 @@ export default function UserGuidePage() {
   }, []);
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => void loadGuide(), 0);
-    const interval = window.setInterval(() => void loadGuide(), 30_000);
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") void loadGuide();
+    };
+    const initialLoad = window.setTimeout(refreshIfVisible, 0);
+    const interval = window.setInterval(refreshIfVisible, 5 * 60_000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
     return () => {
       window.clearTimeout(initialLoad);
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
     };
   }, [loadGuide]);
 

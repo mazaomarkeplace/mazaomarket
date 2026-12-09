@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/admin-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
+export const revalidate = 30;
+
 export async function GET() {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15_000);
@@ -16,7 +18,7 @@ export async function GET() {
     if (error) throw error;
     return NextResponse.json(
       { autoPublishSubmissions: data.auto_publish_submissions },
-      { headers: { "Cache-Control": "no-store" } },
+      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=30" } },
     );
   } catch (error) {
     if (!controller.signal.aborted) console.error("Could not load automatic marketplace posting setting.", error);

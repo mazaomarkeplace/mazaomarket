@@ -108,6 +108,10 @@ create unique index marketplace_order_items_one_active_reservation_idx
   );
 create index if not exists marketplace_cart_items_buyer_created_idx
   on public.marketplace_cart_items (buyer_id, created_at);
+create index if not exists marketplace_cart_items_listing_id_idx
+  on public.marketplace_cart_items (listing_id);
+create index if not exists marketplace_order_items_order_id_idx
+  on public.marketplace_order_items (order_id);
 create index if not exists marketplace_orders_buyer_created_idx
   on public.marketplace_orders (buyer_id, created_at desc);
 create index if not exists marketplace_order_items_seller_status_idx
