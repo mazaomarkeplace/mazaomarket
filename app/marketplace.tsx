@@ -544,13 +544,29 @@ const money = (value: string | number, currency: Currency) => {
   return `${currency === "TZS" ? "TSh" : "$"} ${formattedValue}`;
 };
 function getBuyerOfferPerUnit(request: Pick<Buyer, "weight" | "unit" | "offer" | "currency">) {
-  const quantity = Number(request.weight.replace(/,/g, "").trim());
+  const weight = request.weight.trim();
+  const range = weight.match(/^(.+?)\s*(?:-|[–—]|\bto\b)\s*(.+)$/i);
+  const parseQuantity = (value: string) => {
+    const normalized = value.replace(/,/g, "").trim();
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
+    const quantity = Number(normalized);
+    return Number.isFinite(quantity) && quantity > 0 ? quantity : null;
+  };
+  const quantities = range
+    ? [parseQuantity(range[1]), parseQuantity(range[2])]
+    : [parseQuantity(weight)];
+  const validQuantities = quantities.filter((quantity): quantity is number => quantity !== null);
   const offer = Number(request.offer.replace(/,/g, "").trim());
-  if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(offer) || offer <= 0) return null;
+  if (validQuantities.length !== quantities.length || !Number.isFinite(offer) || offer <= 0) return null;
   const fractionDigits = request.currency === "TZS" ? 0 : 2;
-  const unitOffer = (offer / quantity).toFixed(fractionDigits);
-  if (Number(unitOffer) <= 0) return null;
-  return `${money(unitOffer, request.currency)} / ${formatWeightUnit(request.unit)}`;
+  const rates = validQuantities.map((quantity) => Number((offer / quantity).toFixed(fractionDigits)));
+  const lowRate = Math.min(...rates);
+  const highRate = Math.max(...rates);
+  if (lowRate <= 0) return null;
+  const rate = lowRate === highRate
+    ? money(lowRate, request.currency)
+    : `${money(lowRate, request.currency)}–${money(highRate, request.currency).replace(/^(?:TSh|\$) /, "")}`;
+  return `${rate} / ${formatWeightUnit(request.unit)}`;
 }
 const formatTanzaniaDateTime = (value: string | null | undefined) =>
   value ? new Date(value).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "—";

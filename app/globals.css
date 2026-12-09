@@ -2099,6 +2099,7 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-preview-stage.is-phone { width: 390px; min-height: 230px; margin-inline: auto; padding: 12px 13px; box-sizing: border-box; }
 .admin-marketplace-card-preview-rail { width: 100%; min-height: 0; padding-bottom: 0; overflow: hidden; }
 .admin-marketplace-card-preview-stage.is-phone .admin-marketplace-card-preview-rail { grid-auto-columns: clamp(168px, 58.5%, 240px); }
+.admin-marketplace-card-preview-stage.is-desktop .admin-marketplace-card-preview-rail > .buyer-card { width: 240px; }
 .admin-marketplace-card-preview-photo { background: linear-gradient(135deg, #6d8b7b, #b9cbb6 48%, #315847); }
 .admin-marketplace-card-preview-stage.is-desktop .marketplace-card-positioned { translate: var(--marketplace-card-position-desktop, 0 0); }
 .admin-marketplace-card-preview-stage.is-phone .marketplace-card-positioned { translate: var(--marketplace-card-position-phone, 0 0); }
