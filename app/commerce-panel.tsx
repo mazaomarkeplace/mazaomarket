@@ -1131,7 +1131,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
     <nav className="commerce-tabs" aria-label="Orders and cart sections">
       {([
         ["cart", "Cart", data.cartItems.length],
+        ["buying", "Buying", data.buyerOpenOrdersCount],
         ["offers", "Offers", data.privateOffersCount],
+        ["selling", "Selling", data.sellerOpenOrdersCount],
       ] as const).map(([tab, label, count]) => <button
         className={`commerce-tab${activeTab === tab ? " is-active" : ""}`}
         type="button"
@@ -1149,9 +1151,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </div>}
       {data.privateOffers.threads.length ? <div className="commerce-private-board">
         <details className="commerce-private-role-group" open>
-        ["buying", "Buying", data.buyerOpenOrdersCount],
           <summary className="commerce-private-group-heading"><span><strong>Your offers as a buyer</strong><small>{visibleBuyerPrivateThreads.length} offer{visibleBuyerPrivateThreads.length === 1 ? "" : "s"}</small></span><span className="commerce-private-group-count">{visibleBuyerPrivateThreads.length}</span><span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span></summary>
-        ["selling", "Selling", data.sellerOpenOrdersCount],
           <div className="commerce-private-card-list">
             {visibleBuyerPrivateThreads.map((thread) => { const latest = thread.offers[thread.offers.length - 1]; return <button type="button" className="commerce-private-card" key={thread.id} onClick={() => setSelectedPrivateThreadId(thread.id)}>
               {latest?.signed_image_url ? <Image className="commerce-private-card-image" src={latest.signed_image_url} alt={`${latest.produce_name} private offer`} width={90} height={90} unoptimized /> : <span className="commerce-private-card-image-placeholder" aria-hidden="true">M</span>}
