@@ -78,6 +78,8 @@ type CertificateSubmission = { id: string; kind: CertificateKind; status: Certif
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string; account_type?: WebsiteAccountType } };
 type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: string; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+const marketPostActionKey = (kind: "seller" | "buyer", id: number, action: "save" | "delete") =>
+  `market-post-${kind}-${action}-${id}`;
 type ProduceCount = { name: string; count: number };
 type ProduceDistribution = { total: number; produce: ProduceCount[] };
 type MarketplaceProduceStats = { buyerRequests: ProduceDistribution; sellerListings: ProduceDistribution };
@@ -4412,7 +4414,7 @@ export default function Marketplace() {
       return;
     }
 
-    await withProgress(`market-post-buyer-${item.id}`, async () => {
+    await withProgress(marketPostActionKey("buyer", item.id, "save"), async () => {
       try {
         const response = await fetchWithWebsiteSession("/api/website-submissions", {
           method: "PATCH",
@@ -4612,7 +4614,7 @@ export default function Marketplace() {
       return;
     }
 
-    await withProgress(`market-post-seller-${listing.id}`, async () => {
+    await withProgress(marketPostActionKey("seller", listing.id, "save"), async () => {
       try {
         const response = await fetchWithWebsiteSession("/api/website-submissions", {
           method: "PATCH",
@@ -6852,10 +6854,10 @@ export default function Marketplace() {
             <Field label="Street address" name="street" defaultValue={editingMarketPost.street ?? ""} maxLength={300} required />
           </div>
           {renderMarketListingPhotoEditor(editingMarketPost)}
-          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has(`market-post-seller-${editingMarketPost.id}`) || busyActions.has(`market-photo-process-${editingMarketPost.id}`)}>
-            {busyActions.has(`market-post-seller-${editingMarketPost.id}`) ? "Saving listing…" : busyActions.has(`market-photo-process-${editingMarketPost.id}`) ? "Processing photos…" : "Save all changes"}
+          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has(marketPostActionKey("seller", editingMarketPost.id, "save")) || busyActions.has(marketPostActionKey("seller", editingMarketPost.id, "delete")) || busyActions.has(`market-photo-process-${editingMarketPost.id}`)}>
+            {busyActions.has(marketPostActionKey("seller", editingMarketPost.id, "save")) ? "Saving listing…" : busyActions.has(`market-photo-process-${editingMarketPost.id}`) ? "Processing photos…" : "Save all changes"}
           </button>
-          <button className="button button-outline form-submit" type="button" disabled={busyActions.has(`market-post-seller-${editingMarketPost.id}`)} onClick={() => { setEditingMarketPost(null); setMarketPhotoDraft(null); setDialog(null); }}>Cancel</button>
+          <button className="button button-outline form-submit" type="button" disabled={busyActions.has(marketPostActionKey("seller", editingMarketPost.id, "save")) || busyActions.has(marketPostActionKey("seller", editingMarketPost.id, "delete"))} onClick={() => { setEditingMarketPost(null); setMarketPhotoDraft(null); setDialog(null); }}>Cancel</button>
         </form>
       </>}
       {dialog === "create" && <>
@@ -7204,8 +7206,8 @@ export default function Marketplace() {
               </div>
               <div className="submission-actions account-market-actions">
                 <button className="account-market-action" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
-                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void editMarketPost("seller", item)}>{busyActions.has(`market-post-seller-${item.id}`) ? "Saving…" : "Edit listing"}</button>
-                <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-seller-${item.id}`)} onClick={() => void withProgress(`market-post-seller-${item.id}`, () => deleteSubmission("seller", item))}>{busyActions.has(`market-post-seller-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
+                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(marketPostActionKey("seller", item.id, "save")) || busyActions.has(marketPostActionKey("seller", item.id, "delete"))} onClick={() => void editMarketPost("seller", item)}>Edit listing</button>
+                <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(marketPostActionKey("seller", item.id, "save")) || busyActions.has(marketPostActionKey("seller", item.id, "delete"))} onClick={() => void withProgress(marketPostActionKey("seller", item.id, "delete"), () => deleteSubmission("seller", item))}>{busyActions.has(marketPostActionKey("seller", item.id, "delete")) ? "Deleting…" : "Delete permanently"}</button>
               </div>
             </div>
           </details>)}
@@ -7250,13 +7252,13 @@ export default function Marketplace() {
                 </div>
                 <Field label="Location" name="location" defaultValue={item.location} maxLength={200} required />
                 <div className="submission-actions account-market-actions">
-                  <button className="account-market-action" type="submit" disabled={busyActions.has(`market-post-buyer-${item.id}`)}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Saving…" : "Save changes"}</button>
-                  <button className="account-market-action" type="button" disabled={busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => setEditingBuyerRequestId(null)}>Cancel</button>
+                  <button className="account-market-action" type="submit" disabled={busyActions.has(marketPostActionKey("buyer", item.id, "save")) || busyActions.has(marketPostActionKey("buyer", item.id, "delete"))}>{busyActions.has(marketPostActionKey("buyer", item.id, "save")) ? "Saving…" : "Save changes"}</button>
+                  <button className="account-market-action" type="button" disabled={busyActions.has(marketPostActionKey("buyer", item.id, "save")) || busyActions.has(marketPostActionKey("buyer", item.id, "delete"))} onClick={() => setEditingBuyerRequestId(null)}>Cancel</button>
                 </div>
               </form>}
               <div className="submission-actions account-market-actions">
-                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => editingBuyerRequestId === item.id ? setEditingBuyerRequestId(null) : void editMarketPost("buyer", item)}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Saving…" : editingBuyerRequestId === item.id ? "Close editor" : "Edit request"}</button>
-                <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(`market-post-buyer-${item.id}`)} onClick={() => void withProgress(`market-post-buyer-${item.id}`, () => deleteSubmission("buyer", item))}>{busyActions.has(`market-post-buyer-${item.id}`) ? "Deleting…" : "Delete permanently"}</button>
+                <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(marketPostActionKey("buyer", item.id, "save")) || busyActions.has(marketPostActionKey("buyer", item.id, "delete"))} onClick={() => editingBuyerRequestId === item.id ? setEditingBuyerRequestId(null) : void editMarketPost("buyer", item)}>{editingBuyerRequestId === item.id ? "Close editor" : "Edit request"}</button>
+                <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(marketPostActionKey("buyer", item.id, "save")) || busyActions.has(marketPostActionKey("buyer", item.id, "delete"))} onClick={() => void withProgress(marketPostActionKey("buyer", item.id, "delete"), () => deleteSubmission("buyer", item))}>{busyActions.has(marketPostActionKey("buyer", item.id, "delete")) ? "Deleting…" : "Delete permanently"}</button>
               </div>
             </div>
           </details>)}
