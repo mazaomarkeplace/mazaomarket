@@ -1544,7 +1544,7 @@ h1, h2, h3, p { margin-top: 0; }
   .section-head h2 { gap: 7px; font-size: 21px; }
   .count-badge { min-width: 19px; height: 18px; font-size: 8px; }
   .section-controls { width: 100%; gap: 5px; }
-  .section-post { position: static; min-height: 30px; margin: 0 auto 0 0; padding: 0 8px; font-size: 9px; }
+  .section-post { position: static; min-height: 34px; margin: 0 auto 0 0; padding: 0 10px; font-size: 10px; font-weight: 700; }
   .round-control { width: 29px; height: 29px; }
   .round-control svg { width: 14px; }
   .seller-rail, .buyer-rail { align-content: start; gap: 10px; }
@@ -1910,7 +1910,7 @@ h1, h2, h3, p { margin-top: 0; }
   .section-index { padding-top: 2px; font-size: 11px; }
   .section-kicker { margin-bottom: 2px; font-size: 7px; }
   .section-controls { width: auto; flex: 0 0 auto; gap: 3px; }
-  .section-post { min-height: 25px; margin: 0; padding: 0 5px; font-size: 7px; }
+  .section-post { min-height: 34px; margin: 0; padding: 0 9px; font-size: 10px; font-weight: 700; }
   .round-control { width: 23px; height: 23px; }
   .seller-rail, .buyer-rail, .empty-search { min-height: 0; flex: 0 0 auto; }
   .seller-rail, .buyer-rail { grid-template-rows: repeat(4, max-content); grid-auto-columns: clamp(168px, 58.5%, 240px); align-content: start; overflow-y: visible; }
