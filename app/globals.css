@@ -1090,6 +1090,7 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-commerce-item > div:first-child { display: grid; gap: 5px; }
 .admin-commerce-item small { color: #69766a; font-size: 10px; }
 .admin-payout-bank-details { display: grid; gap: 4px; padding: 9px 10px; border: 1px solid #dfe5dc; background: #f7f9f4; color: #526052; font-size: 10px; overflow-wrap: anywhere; }
+.admin-payout-bank-details-due { background: #fff; }
 .admin-payout-bank-details > strong { color: #304b39; font-size: 11px; }
 .admin-payout-bank-details > small { color: #788277; font-size: 9px; }
 .admin-payout-receipt-link { display: inline-flex; align-items: center; color: #315f47; }
