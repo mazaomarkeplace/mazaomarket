@@ -1228,7 +1228,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       const disputeFormOpen = Boolean(openDisputeForms[shipmentGroupKey]);
       return <div className="commerce-delivery-details" key={shipmentGroupKey}>
         <strong>Shipment · {items.length} {items.length === 1 ? "item" : "items"}</strong>
-        <span>Carrier: {items[0].shipping_carrier} · Tracking number: {items[0].tracking_number}</span>
+        <span>Carrier: <strong>{items[0].shipping_carrier}</strong> · Tracking number: <strong>{items[0].tracking_number}</strong></span>
         <ul>{items.map((item) => <li key={item.id}>{history
           ? <>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)} — {item.status === "shipped" && item.buyer_received_at ? <span>You confirmed receipt.</span> : orderItemStatusLabel(item)}</>
           : <><strong>{item.produce_name}</strong> · <strong>{item.weight} {formatWeightUnit(item.unit)}</strong></>}</li>)}</ul>
@@ -1309,7 +1309,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           <strong>Deliver to</strong>
           <span>{item.order.buyer_name} · {item.order.buyer_phone}</span>
           <span>{item.order.delivery_address}, {item.order.delivery_district}, {item.order.delivery_region}, {item.order.delivery_country}</span>
-          {item.shipping_carrier && <span>Carrier: {item.shipping_carrier} · Tracking: {item.tracking_number}</span>}
+          {item.shipping_carrier && <span>Carrier: <strong>{item.shipping_carrier}</strong> · Tracking: <strong>{item.tracking_number}</strong></span>}
         </div>}
         {item.status === "disputed" && <p className="commerce-warning">Buyer dispute: {item.dispute_reason ?? "Awaiting admin review."}</p>}
       </div>

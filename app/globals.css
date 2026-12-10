@@ -2312,7 +2312,15 @@ h1, h2, h3, p { margin-top: 0; }
   width: min(220px, 100%);
 }
 .commerce-order-tools-compact .commerce-order-filter-compact .text-input { min-height: 36px; }
-.commerce-seller-order-group-active > .commerce-order-summary > span:first-child > .commerce-seller-order-number { font-size: 12px; }
+.commerce-order-section > .commerce-order-subsection { padding: 0; border: 0; background: transparent; }
+.commerce-buyer-active-order,
+.commerce-seller-order-group-active { border: 0; }
+.commerce-buyer-active-order > .commerce-order-summary .commerce-order-number,
+.commerce-seller-order-group-active > .commerce-order-summary .commerce-seller-order-number { font-size: 10px; }
+.commerce-buyer-active-order > .commerce-order-summary > span:first-child small,
+.commerce-seller-order-group-active > .commerce-order-summary > span:first-child small,
+.commerce-buyer-active-order > .commerce-order-summary .commerce-order-summary-status,
+.commerce-seller-order-group-active > .commerce-order-summary .commerce-order-summary-status { font-size: 10px; }
 .commerce-dispute-form > .field-label { width: 100%; }
 .commerce-delivery-action-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .commerce-delivery-issue-textarea {
