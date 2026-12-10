@@ -346,6 +346,7 @@ type CommerceData = {
   sellerItemsHasMore: boolean;
   sellerOpenOrdersCount: number;
   buyerOpenOrdersCount: number;
+  buyerAwaitingPaymentItemCount: number;
   buyerHistoryCount: number;
   sellerHistoryItemCount: number;
   privateOffersCount: number;
@@ -356,7 +357,7 @@ type CommerceData = {
   privateOffers: { threads: PrivateOfferThread[]; feeRate: number | null; usdEnabled: boolean };
 };
 
-type CommerceCounters = Pick<CommerceData, "sellerOpenOrdersCount" | "buyerOpenOrdersCount" | "privateOffersCount" | "sellingCount" | "buyingCount"> & {
+type CommerceCounters = Pick<CommerceData, "sellerOpenOrdersCount" | "buyerOpenOrdersCount" | "buyerAwaitingPaymentItemCount" | "privateOffersCount" | "sellingCount" | "buyingCount"> & {
   cartListingIds: number[];
 };
 type CommercePanelTab = "offers" | "cart" | "buying" | "selling";
@@ -931,8 +932,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const activeBuyerOrders = allBuyerOrders.filter((order) => !isBuyerOrderHistory(order));
   const cartAwaitingPaymentOrders = activeBuyerOrders.filter((order) => order.payment_status === "awaiting_payment");
   const buyingActiveBuyerOrders = activeBuyerOrders.filter((order) => order.payment_status !== "awaiting_payment");
-  const buyerBuyingOrderCount = Math.max(0, data.buyerOpenOrdersCount - cartAwaitingPaymentOrders.length);
-  const cartProductCount = data.cartItems.length + cartAwaitingPaymentOrders.reduce((count, order) => count + order.items.length, 0);
+  const buyerBuyingOrderCount = data.buyerOpenOrdersCount;
+  const cartProductCount = data.cartItems.length + data.buyerAwaitingPaymentItemCount;
   const buyerOrderHistory = allBuyerOrders.filter(isBuyerOrderHistory);
   const activeSellerOrderIds = new Set(allSellerItems
     .filter((item) => !completedOrderItemStatuses.has(item.status))
@@ -1093,14 +1094,13 @@ export default function CommercePanel({ onNotice, onCounters }: {
         {listing
           ? <dl className="commerce-cart-product-rows">
             {listing.color && <div><dt>Variety:</dt><dd>{listing.color}</dd></div>}
-            <div><dt>Available:</dt><dd>{listing.available_weight} {formatWeightUnit(listing.unit)}</dd></div>
-              <div><dt>Min order:</dt><dd>{Math.min(Number(listing.minimum_purchase_weight), Number(listing.available_weight))} {formatWeightUnit(listing.unit)}</dd></div>
             {listing.comment && <div className="commerce-cart-product-row-grade"><dt>Grade:</dt><dd>{listing.comment}</dd></div>}
-            <div className="commerce-cart-product-row-price"><dt>Price:</dt><dd>{amount(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</dd></div>
-            <div className="commerce-cart-product-row-location"><dt>Location:</dt><dd>{[listing.street, listing.district, listing.region, listing.country].filter(Boolean).join(", ") || "Location not provided"}</dd></div>
+            <div className="commerce-cart-product-row-price"><dt>Price/unit:</dt><dd>{amount(Number(item.total_price) / quantity, item.currency)} / {formatWeightUnit(item.unit)}</dd></div>
+            <div><dt>Weight:</dt><dd>{quantity} {formatWeightUnit(item.unit)}</dd></div>
+            <div><dt>Price:</dt><dd>{amount(item.total_price, item.currency)}</dd></div>
           </dl>
           : <p className="commerce-note">Listing details are no longer available.</p>}
-        {photos.length > 0 && <button className="commerce-cart-view-photos" type="button" onClick={() => setCartPhotoGallery({ images: photos, produce: item.produce_name, index: 0 })}>View more photos</button>}
+        {photos.length > 0 && <button className="commerce-cart-view-photos" type="button" onClick={() => setCartPhotoGallery({ images: photos, produce: item.produce_name, index: 0 })}>View photos</button>}
       </div>
       <div className="commerce-cart-pending-item-summary">
         <span>{orderItemStatusLabel(item)}</span>
@@ -1124,14 +1124,14 @@ export default function CommercePanel({ onNotice, onCounters }: {
       onSubmit={(event) => void submitPaymentProof(event, order.id)}>
       {data.paymentMethods.length
         ? <div className="commerce-payment-methods">
-          <strong>Choose a payment method to view its details</strong>
+          <strong>Choose a payment method</strong>
           <div className="commerce-payment-method-list">
             {data.paymentMethods.map((method, index) => <details className="commerce-payment-method" key={`${method.method}-${index}`}>
               <summary>{method.method}</summary>
               <span className="commerce-payment-account-number">Account number / payment number: <strong>{method.accountNumber}</strong></span>
             </details>)}
           </div>
-          {data.paymentInstructions && <div className="commerce-payment-general-instructions">
+          {!paymentFormAfterItems && data.paymentInstructions && <div className="commerce-payment-general-instructions">
             <strong>General instructions</strong><p>{data.paymentInstructions}</p>
           </div>}
         </div>
@@ -1162,7 +1162,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     <summary className="commerce-order-summary">
       <span><strong><span className="commerce-order-number">Order {order.control_number}</span></strong></span>
       <span className="commerce-order-summary-status">{history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order)}</span>
-      <strong className="commerce-order-summary-total">{amount(order.total_amount, order.currency)}</strong>
+      <strong className="commerce-order-summary-total">{paymentFormAfterItems ? "Total price: " : ""}{amount(order.total_amount, order.currency)}</strong>
       {paymentFormAfterItems
         ? <span className="commerce-cart-item-disclosure" aria-hidden="true" />
         : <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>}

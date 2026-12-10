@@ -246,10 +246,13 @@ export async function GET(request: Request) {
 
       const completedItemStatuses = new Set(completedHistoryItemStatuses);
       const buyerOpenOrderIds = new Set((buyerOrderStates ?? []).filter((order) => {
-        if (["expired", "cancelled"].includes(order.payment_status)) return false;
+        if (["expired", "cancelled", "awaiting_payment"].includes(order.payment_status)) return false;
         const items = Array.isArray(order.items) ? order.items : [];
         return order.payment_status !== "paid" || items.length === 0 || items.some((item) => !completedItemStatuses.has(item.status));
       }).map((order) => order.id));
+      const buyerAwaitingPaymentItemCount = (buyerOrderStates ?? []).reduce((count, order) =>
+        order.payment_status === "awaiting_payment" && Array.isArray(order.items) ? count + order.items.length : count,
+      0);
       const sellerOpenOrderIds = new Set((sellerOrderStates ?? [])
         .filter((item) => !completedItemStatuses.has(item.status))
         .map((item) => item.order_id));
@@ -282,6 +285,7 @@ export async function GET(request: Request) {
         cartListingIds: (cart ?? []).map((item) => item.listing_id),
         sellerOpenOrdersCount: sellerOpenOrderIds.size,
         buyerOpenOrdersCount: buyerOpenOrderIds.size,
+        buyerAwaitingPaymentItemCount,
         privateOffersCount: (privateOfferThreads ?? []).filter((thread) =>
           thread.state !== "ordered" &&
           !completedPrivateThreadIds.has(thread.id) &&
@@ -378,10 +382,13 @@ export async function GET(request: Request) {
     const completedItemStatuses = new Set(completedHistoryItemStatuses);
     const closedPaymentStatuses = new Set(["expired", "cancelled"]);
     const buyerOpenOrderIds = new Set((buyerOrderStates ?? []).filter((order) => {
-      if (closedPaymentStatuses.has(order.payment_status)) return false;
+      if (closedPaymentStatuses.has(order.payment_status) || order.payment_status === "awaiting_payment") return false;
       const items = Array.isArray(order.items) ? order.items : [];
       return order.payment_status !== "paid" || items.length === 0 || items.some((item) => !completedItemStatuses.has(item.status));
     }).map((order) => order.id));
+    const buyerAwaitingPaymentItemCount = (buyerOrderStates ?? []).reduce((count, order) =>
+      order.payment_status === "awaiting_payment" && Array.isArray(order.items) ? count + order.items.length : count,
+    0);
     const sellerOpenOrderIds = new Set((sellerOrderStates ?? [])
       .filter((item) => !completedItemStatuses.has(item.status))
       .map((item) => item.order_id));
@@ -515,6 +522,7 @@ export async function GET(request: Request) {
         sellerItemsHasMore: (sellerItems ?? []).length === 100,
         sellerOpenOrdersCount: sellerOpenOrderIds.size,
         buyerOpenOrdersCount: buyerOpenOrderIds.size,
+        buyerAwaitingPaymentItemCount,
         buyerHistoryCount,
         sellerHistoryItemCount,
       privateOffersCount: (privateOfferThreads ?? []).filter((thread) =>

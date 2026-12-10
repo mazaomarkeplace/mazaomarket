@@ -1319,12 +1319,14 @@ export default function Marketplace() {
   const [cartListingAccountId, setCartListingAccountId] = useState("");
   const [sellerOpenOrdersCount, setSellerOpenOrdersCount] = useState(0);
   const [buyerOpenOrdersCount, setBuyerOpenOrdersCount] = useState(0);
+  const [buyerAwaitingPaymentItemCount, setBuyerAwaitingPaymentItemCount] = useState(0);
   const [privateOffersCount, setPrivateOffersCount] = useState(0);
   const [sellingCount, setSellingCount] = useState(0);
   const [buyingCount, setBuyingCount] = useState(0);
-  const updateAccountMenuCounts = useCallback((counts: { sellerOpenOrdersCount: number; buyerOpenOrdersCount: number; privateOffersCount: number; sellingCount: number; buyingCount: number; cartListingIds: number[] }) => {
+  const updateAccountMenuCounts = useCallback((counts: { sellerOpenOrdersCount: number; buyerOpenOrdersCount: number; buyerAwaitingPaymentItemCount: number; privateOffersCount: number; sellingCount: number; buyingCount: number; cartListingIds: number[] }) => {
     setSellerOpenOrdersCount(counts.sellerOpenOrdersCount);
     setBuyerOpenOrdersCount(counts.buyerOpenOrdersCount);
+    setBuyerAwaitingPaymentItemCount(counts.buyerAwaitingPaymentItemCount);
     setPrivateOffersCount(counts.privateOffersCount);
     setSellingCount(counts.sellingCount);
     setBuyingCount(counts.buyingCount);
@@ -1722,6 +1724,7 @@ export default function Marketplace() {
         if (active) {
           setSellerOpenOrdersCount(Number(result.sellerOpenOrdersCount) || 0);
           setBuyerOpenOrdersCount(Number(result.buyerOpenOrdersCount) || 0);
+          setBuyerAwaitingPaymentItemCount(Number(result.buyerAwaitingPaymentItemCount) || 0);
           setPrivateOffersCount(Number(result.privateOffersCount) || 0);
           setSellingCount(Number(result.sellingCount) || 0);
           setBuyingCount(Number(result.buyingCount) || 0);
@@ -6594,7 +6597,7 @@ export default function Marketplace() {
                     <small><strong>{privateOffersCount}</strong> offers</small>
                     <small><strong>{buyerOpenOrdersCount}</strong> buying active</small>
                     <small><strong>{sellerOpenOrdersCount}</strong> selling active</small>
-                    <small><strong>{cartListingAccountId === userId ? cartListingIds.size : 0}</strong> cart</small>
+                    <small><strong>{cartListingAccountId === userId ? cartListingIds.size + buyerAwaitingPaymentItemCount : 0}</strong> cart</small>
                   </span>
                 </button>
                 <button type="button" onClick={() => openDialog("my-profile")}>
