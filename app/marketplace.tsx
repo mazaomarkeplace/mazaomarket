@@ -26,7 +26,7 @@ import { getSupabaseBrowserClient, isSupabaseConfigured, SUPABASE_PASSWORD_RECOV
 import { clearWebsiteSessionToken, fetchWithWebsiteSession, getWebsiteSessionToken, setWebsiteSessionToken } from "@/lib/client-website-session";
 import { applyVisibleTranslations, type Language, type TranslationPair } from "@/lib/translations";
 import { calculateListingPrice } from "@/lib/listing-pricing";
-import { convertWeight, convertWeightUnitPrice, formatWeightUnit, isWeightUnit, type WeightUnit } from "@/lib/weight-units";
+import { convertWeight, convertWeightUnitPrice, formatWeightUnit, isWeightUnit, normalizeWeight, type WeightUnit } from "@/lib/weight-units";
 import { MARKET_TIME_ZONE, type MarketHoursSchedule } from "@/lib/market-hours";
 import { isTanzaniaNinFormat } from "@/lib/tanzania-nin";
 import { normalizeWebsiteAccountUsername } from "@/lib/website-account-username";
@@ -76,7 +76,7 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
 }
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string; account_type?: WebsiteAccountType } };
-type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; minimum_purchase_unit?: Unit; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: string; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 const marketPostActionKey = (kind: "seller" | "buyer", id: number, action: "save" | "delete") =>
   `market-post-${kind}-${action}-${id}`;
@@ -85,7 +85,7 @@ type ProduceDistribution = { total: number; produce: ProduceCount[] };
 type MarketplaceProduceStats = { buyerRequests: ProduceDistribution; sellerListings: ProduceDistribution };
 type ProduceStatsView = "buyerRequests" | "sellerListings";
 type ProduceChartSegment = ProduceCount & { share: number; color: string };
-type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "weight" | "available_weight" | "minimum_purchase_weight" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
+type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "weight" | "available_weight" | "minimum_purchase_weight" | "minimum_purchase_unit" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
   country?: string;
   region?: string;
   district?: string;
@@ -848,6 +848,7 @@ async function loadMarketplaceListings(
       id: Number(row.id), user_id: row.website_user_id ?? row.user_id, account_type: parseWebsiteAccountType(row.account_type), is_own: ownedSellerListingIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
       available_weight: row.available_weight == null ? String(row.weight) : String(row.available_weight),
       minimum_purchase_weight: row.minimum_purchase_weight == null ? undefined : String(row.minimum_purchase_weight),
+      minimum_purchase_unit: isWeightUnit(row.minimum_purchase_unit) ? row.minimum_purchase_unit : row.unit as Unit,
       color: typeof row.color === "string" ? row.color : "",
       comment: typeof row.comment === "string" ? row.comment : "",
       unit: row.unit as Unit, price: String(row.price), currency: row.currency as Currency,
@@ -2740,6 +2741,7 @@ export default function Marketplace() {
             setMyMarketProduce(marketSellerRows.map((item: {
               id: number; produce_name: string; weight: string | number; unit: Unit;
               available_weight: string | number; minimum_purchase_weight: string | number;
+              minimum_purchase_unit?: Unit;
               color?: string | null; comment?: string | null;
               price: string | number;
               seller_price?: string | number | null; platform_fee_rate?: number | null; platform_fee_amount?: string | number | null;
@@ -2750,7 +2752,7 @@ export default function Marketplace() {
             }) => ({
               id: Number(item.id), produce: item.produce_name, color: item.color ?? "", comment: item.comment ?? "",
               weight: String(item.weight), available_weight: String(item.available_weight),
-              minimum_purchase_weight: String(item.minimum_purchase_weight), unit: item.unit,
+              minimum_purchase_weight: String(item.minimum_purchase_weight), minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit, unit: item.unit,
               seller_price: item.seller_price == null ? undefined : String(item.seller_price),
               platform_fee_rate: item.platform_fee_rate == null ? undefined : Number(item.platform_fee_rate),
               platform_fee_amount: item.platform_fee_amount == null ? undefined : String(item.platform_fee_amount),
@@ -2770,7 +2772,8 @@ export default function Marketplace() {
           if (panel === "selling") {
             setMyMarketProduce(sellers.filter((item) => item.user_id === userId && item.status === "approved").map((item) => ({
               id: item.id, produce: item.produce, color: item.color, comment: item.comment, weight: item.weight,
-              available_weight: item.available_weight, minimum_purchase_weight: item.minimum_purchase_weight, unit: item.unit,
+              available_weight: item.available_weight, minimum_purchase_weight: item.minimum_purchase_weight,
+              minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit, unit: item.unit,
               seller_price: item.seller_price,
               platform_fee_rate: item.platform_fee_rate, platform_fee_amount: item.platform_fee_amount, price: item.price,
               currency: item.currency, location: item.location, image: item.image, can_manage: true,
@@ -4389,6 +4392,12 @@ export default function Marketplace() {
     const produce = String(form.get("produce") ?? "").trim();
     const weight = String(form.get("weight") ?? "").trim();
     const unit = form.get("unit");
+    const numericWeight = Number(weight);
+    const normalizedWeight = Number.isFinite(numericWeight) && numericWeight > 0 && isWeightUnit(unit)
+      ? normalizeWeight(numericWeight, unit)
+      : null;
+    const savedWeight = normalizedWeight ? String(normalizedWeight.value) : weight;
+    const savedUnit = normalizedWeight?.unit ?? (isWeightUnit(unit) ? unit : "kg");
     const color = String(form.get("color") ?? "").trim();
     const shape = String(form.get("shape") ?? "").trim();
     const quality = String(form.get("quality") ?? "").trim() || "Not specified";
@@ -4408,10 +4417,10 @@ export default function Marketplace() {
     }
     if (!isSupabaseConfigured) {
       setMyWantedProduce((current) => current.map((request) => request.id === item.id
-        ? { ...request, produce, weight, unit, color, shape, quality, offer: String(offer), currency, location }
+        ? { ...request, produce, weight: savedWeight, unit: savedUnit, color, shape, quality, offer: String(offer), currency, location }
         : request));
       setBuyers((current) => current.map((request) => request.id === item.id
-        ? { ...request, produce, weight, unit, color, shape, quality, offer: String(offer), currency, location }
+        ? { ...request, produce, weight: savedWeight, unit: savedUnit, color, shape, quality, offer: String(offer), currency, location }
         : request));
       setEditingBuyerRequestId(null);
       setNotice("Buyer request updated.");
@@ -4432,8 +4441,8 @@ export default function Marketplace() {
             id: item.id,
             action: "update_details",
             produce_name: produce,
-            weight,
-            unit,
+            weight: savedWeight,
+            unit: savedUnit,
             color,
             shape,
             quality,
@@ -4533,9 +4542,10 @@ export default function Marketplace() {
     }
     const form = new FormData(event.currentTarget);
     const produce = String(form.get("produce_name") ?? "").trim();
-    const totalWeight = Number(form.get("weight"));
-    const minimumPurchaseWeight = Number(form.get("minimum_purchase_weight"));
+    const totalWeightInput = Number(form.get("weight"));
+    const minimumPurchaseInput = Number(form.get("minimum_purchase_weight"));
     const unit = form.get("unit");
+    const minimumPurchaseUnit = form.get("minimum_purchase_unit");
     const price = Number(form.get("price"));
     const priceUnit = form.get("price_unit");
     const currencyValue = form.get("currency");
@@ -4546,8 +4556,8 @@ export default function Marketplace() {
     const region = String(form.get("region") ?? "").trim();
     const district = String(form.get("district") ?? "").trim();
     const street = String(form.get("street") ?? "").trim();
-    if (!isWeightUnit(unit) || !isWeightUnit(priceUnit)) {
-      setNotice("Select valid units for the listing and price.");
+    if (!isWeightUnit(unit) || !isWeightUnit(minimumPurchaseUnit) || !isWeightUnit(priceUnit)) {
+      setNotice("Select valid units for the listing, minimum purchase, and price.");
       return;
     }
     if (!currency) {
@@ -4561,10 +4571,13 @@ export default function Marketplace() {
         return;
       }
     }
-    const normalizedPrice = convertWeightUnitPrice(price, priceUnit, unit);
-    if (!produce || produce.length > 120 || !Number.isFinite(totalWeight) || totalWeight <= 0 ||
-      totalWeight > 999999999999.99 || !Number.isFinite(minimumPurchaseWeight) ||
-      minimumPurchaseWeight <= 0 || minimumPurchaseWeight > totalWeight ||
+    const normalizedStock = normalizeWeight(totalWeightInput, unit);
+    const normalizedMinimumPurchase = normalizeWeight(minimumPurchaseInput, minimumPurchaseUnit);
+    const minimumPurchaseInStockUnit = convertWeight(normalizedMinimumPurchase.value, normalizedMinimumPurchase.unit, normalizedStock.unit);
+    const normalizedPrice = convertWeightUnitPrice(price, priceUnit, normalizedStock.unit);
+    if (!produce || produce.length > 120 || !Number.isFinite(normalizedStock.value) || normalizedStock.value <= 0 ||
+      normalizedStock.value > 999999999999.99 || !Number.isFinite(normalizedMinimumPurchase.value) ||
+      normalizedMinimumPurchase.value <= 0 || minimumPurchaseInStockUnit > normalizedStock.value ||
       !Number.isFinite(normalizedPrice) || normalizedPrice <= 0 || normalizedPrice > 999999999999.99 ||
       color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) ||
       !country || country.length > 100 || !region || region.length > 100 ||
@@ -4591,10 +4604,11 @@ export default function Marketplace() {
         produce,
         color,
         comment,
-        weight: String(totalWeight),
-        available_weight: String(totalWeight),
-        minimum_purchase_weight: String(minimumPurchaseWeight),
-        unit,
+        weight: String(normalizedStock.value),
+        available_weight: String(normalizedStock.value),
+        minimum_purchase_weight: String(normalizedMinimumPurchase.value),
+        minimum_purchase_unit: normalizedMinimumPurchase.unit,
+        unit: normalizedStock.unit,
         seller_price: String(roundedPrice),
         platform_fee_amount: String(platformFeeAmount),
         price: String(marketPrice),
@@ -4632,9 +4646,10 @@ export default function Marketplace() {
             id: listing.id,
             action: "update_listing",
             produce_name: produce,
-            weight: totalWeight,
-            minimum_purchase_weight: minimumPurchaseWeight,
-            unit,
+            weight: normalizedStock.value,
+            minimum_purchase_weight: normalizedMinimumPurchase.value,
+            minimum_purchase_unit: normalizedMinimumPurchase.unit,
+            unit: normalizedStock.unit,
             color,
             comment,
             price: normalizedPrice,
@@ -5177,18 +5192,20 @@ export default function Marketplace() {
       setNotice("Select valid units for the minimum purchase and price.");
       return;
     }
-    const stockWeight = Number(form.get("weight"));
+    const stockWeightInput = Number(form.get("weight"));
     const minimumPurchaseInput = Number(form.get("minimum_purchase_weight"));
-    const minimumPurchaseWeight = convertWeight(minimumPurchaseInput, minimumPurchaseUnit, unitValue);
-    if (!Number.isFinite(stockWeight) || stockWeight <= 0 ||
+    const normalizedStock = normalizeWeight(stockWeightInput, unitValue);
+    const normalizedMinimumPurchase = normalizeWeight(minimumPurchaseInput, minimumPurchaseUnit);
+    const minimumPurchaseInStockUnit = convertWeight(normalizedMinimumPurchase.value, normalizedMinimumPurchase.unit, normalizedStock.unit);
+    if (!Number.isFinite(normalizedStock.value) || normalizedStock.value <= 0 ||
       !Number.isFinite(minimumPurchaseInput) || minimumPurchaseInput <= 0 ||
-      !Number.isFinite(minimumPurchaseWeight) || minimumPurchaseWeight <= 0 ||
-      minimumPurchaseWeight > stockWeight) {
+      !Number.isFinite(normalizedMinimumPurchase.value) || normalizedMinimumPurchase.value <= 0 ||
+      minimumPurchaseInStockUnit > normalizedStock.value) {
       setNotice("Enter a minimum purchase greater than zero and no larger than the available stock.");
       return;
     }
     const priceInput = Number(form.get("price"));
-    const sellerPrice = convertWeightUnitPrice(priceInput, priceUnit, unitValue);
+    const sellerPrice = convertWeightUnitPrice(priceInput, priceUnit, normalizedStock.unit);
     const currency = form.get("currency") as Currency;
     if (!Number.isFinite(priceInput) || priceInput <= 0 || !Number.isFinite(sellerPrice) || sellerPrice <= 0 ||
       !["TZS", "USD"].includes(currency) || (currency === "USD" && (!currencySettingsLoaded || !usdEnabled))) {
@@ -5242,8 +5259,8 @@ export default function Marketplace() {
     const phone = accountProfile?.phone ?? existing?.phone ?? "";
     const listing: Seller = {
       id: existing?.id ?? Date.now(), produce: String(form.get("produce")), color: String(form.get("color") ?? "").trim(),
-      comment: String(form.get("comment") ?? "").trim(), weight: String(stockWeight), available_weight: String(stockWeight),
-      minimum_purchase_weight: String(minimumPurchaseWeight), unit: unitValue,
+      comment: String(form.get("comment") ?? "").trim(), weight: String(normalizedStock.value), available_weight: String(normalizedStock.value),
+      minimum_purchase_weight: String(normalizedMinimumPurchase.value), minimum_purchase_unit: normalizedMinimumPurchase.unit, unit: normalizedStock.unit,
       seller_price: String(pricing.sellerPrice), platform_fee_rate: pricing.platformFeeRate,
       platform_fee_amount: String(pricing.platformFeeAmount), price: String(pricing.marketPrice),
       currency, seller: sellerName,
@@ -5265,6 +5282,7 @@ export default function Marketplace() {
         produce_name: listing.produce, color: listing.color, comment: listing.comment,
         weight: listing.weight, available_weight: listing.weight,
         minimum_purchase_weight: listing.minimum_purchase_weight,
+        minimum_purchase_unit: listing.minimum_purchase_unit,
         unit: listing.unit, price: listing.seller_price,
         currency: listing.currency,
         image_gallery_paths: retainedGalleryPaths,
@@ -5315,6 +5333,7 @@ export default function Marketplace() {
         listing_type: "single",
         weight: listing.weight, available_weight: listing.weight,
         minimum_purchase_weight: listing.minimum_purchase_weight,
+        minimum_purchase_unit: listing.minimum_purchase_unit,
         unit: listing.unit, smallest_package_weight: null,
         largest_package_weight: null, package_weight_unit: null,
         seller_price: listing.seller_price, platform_fee_rate: listing.platform_fee_rate,
@@ -5394,8 +5413,15 @@ export default function Marketplace() {
       setNotice(currency === "USD" ? "USD is disabled. Select TSh to submit this request." : "Select a valid currency before submitting this request.");
       return;
     }
+    const weightInput = String(form.get("weight") ?? "").trim();
+    const numericWeight = Number(weightInput);
+    const normalizedWeight = Number.isFinite(numericWeight) && numericWeight > 0
+      ? normalizeWeight(numericWeight, unitValue)
+      : null;
     const listing: Buyer = {
-      id: existing?.id ?? Date.now(), produce: String(form.get("produce")), weight: String(form.get("weight")), unit: unitValue,
+      id: existing?.id ?? Date.now(), produce: String(form.get("produce")),
+      weight: normalizedWeight ? String(normalizedWeight.value) : weightInput,
+      unit: normalizedWeight?.unit ?? unitValue,
       color: String(form.get("color") ?? "").trim(), shape: String(form.get("shape") ?? "").trim(),
       quality: String(form.get("quality") ?? "").trim() || "Not specified",
       offer: String(form.get("offer")), currency, buyer: String(form.get("buyer")),
@@ -5519,6 +5545,7 @@ export default function Marketplace() {
   const sellerMeasureUnitOptions: [string, string][] = sellerStockUnit === "kg"
     ? [["kg", "kg"]]
     : [["kg", "kg"], ["tons", "t"]];
+  const sellerMinimumUnitOptions: [string, string][] = [["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]];
   const sellerImagePreviewUrl = sellerImagePreview ?? editingSeller?.image ?? websiteDrafts.seller?.image_url ?? "";
   const sellerHasPrimaryPhoto = Boolean(
     sellerImagePreviewUrl || editingSeller?.image_path || websiteDrafts.seller?.image_path,
@@ -6716,9 +6743,10 @@ export default function Marketplace() {
           const isOwnListing = role === "user" && (listing.is_own || listing.user_id === userId);
           const availableWeight = Number(listing.available_weight ?? listing.weight);
           const displayedWeight = availableWeight > 0 ? availableWeight : Number(listing.weight);
+          const minimumPurchaseUnit = listing.minimum_purchase_unit ?? listing.unit;
           const minimumPurchaseWeight = Math.min(
             Number(listing.minimum_purchase_weight ?? 1),
-            displayedWeight,
+            convertWeight(displayedWeight, listing.unit, minimumPurchaseUnit),
           );
           const reservationLabel = "Reserved for a buyer · payment verification";
           const isInCart = role === "user" && cartListingAccountId === userId && cartListingIds.has(listing.id);
@@ -6758,7 +6786,7 @@ export default function Marketplace() {
                 </div>
                 <div className="seller-stock-item">
                   <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderLabel")}>Min order</span>
-                  <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.unit)}</strong>
+                  <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.minimum_purchase_unit ?? listing.unit)}</strong>
                 </div>
               </div>
               <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</div>{listing.comment && <span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "grade")} title={`Grade: ${listing.comment}`} data-no-translate>{listing.comment}</span>}</div>
@@ -6837,7 +6865,7 @@ export default function Marketplace() {
             <SelectField label="Unit" name="unit" defaultValue={editingMarketListingUnit} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]}
               onChange={(value, form) => {
                 if (!isWeightUnit(value) || value === editingMarketListingUnit) return;
-                for (const fieldName of ["weight", "minimum_purchase_weight"]) {
+                for (const fieldName of ["weight"]) {
                   const field = form?.elements.namedItem(fieldName);
                   if (!(field instanceof HTMLInputElement) || !field.value.trim()) continue;
                   const quantity = Number(field.value);
@@ -6848,7 +6876,10 @@ export default function Marketplace() {
                 setEditingMarketListingUnit(value);
               }} />
           </div>
-          <Field label={`Minimum purchase (${formatWeightUnit(editingMarketListingUnit)})`} name="minimum_purchase_weight" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.minimum_purchase_weight ?? "1"} required />
+          <div className="field-row field-row-weight">
+            <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.minimum_purchase_weight ?? "1"} required />
+            <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingMarketPost.minimum_purchase_unit ?? editingMarketPost.unit} options={sellerMinimumUnitOptions} />
+          </div>
           <div className="field-row">
             <Field label="Variety (optional)" name="color" defaultValue={editingMarketPost.color ?? ""} maxLength={60} />
             <Field label="Other details (optional)" name="comment" defaultValue={editingMarketPost.comment ?? ""} maxLength={100} />
@@ -6996,15 +7027,6 @@ export default function Marketplace() {
                     stockInput.value = String(convertWeight(quantity, sellerStockUnit, value));
                   }
                 }
-                const minimumInput = form?.elements.namedItem("minimum_purchase_weight");
-                const minimumUnitInput = form?.elements.namedItem("minimum_purchase_unit");
-                if (minimumInput instanceof HTMLInputElement && minimumUnitInput instanceof HTMLSelectElement &&
-                  isWeightUnit(minimumUnitInput.value) && minimumInput.value.trim()) {
-                  const quantity = Number(minimumInput.value);
-                  if (Number.isFinite(quantity) && quantity > 0) {
-                    minimumInput.value = String(convertWeight(quantity, minimumUnitInput.value, value));
-                  }
-                }
                 const priceInput = form?.elements.namedItem("price");
                 const priceUnitInput = form?.elements.namedItem("price_unit");
                 if (priceInput instanceof HTMLInputElement && priceUnitInput instanceof HTMLSelectElement &&
@@ -7021,7 +7043,7 @@ export default function Marketplace() {
           <div className="field-row seller-measurement-row">
             <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.000001" step="any"
               defaultValue={editingSeller?.minimum_purchase_weight ?? (editingSeller ? String(Math.min(Number(editingSeller.weight), 1)) : "")} required />
-            <SelectField key={`minimum-unit-${sellerStockUnit}`} label="Unit" name="minimum_purchase_unit" defaultValue={sellerStockUnit} options={sellerMeasureUnitOptions} />
+            <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingSeller?.minimum_purchase_unit ?? editingSeller?.unit ?? sellerStockUnit} options={sellerMinimumUnitOptions} />
           </div>
           {editingSeller && !isWeightUnit(editingSeller.unit) && <p className="form-footnote">This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
           <div className="field-row seller-pricing-row">
@@ -7220,7 +7242,7 @@ export default function Marketplace() {
               {item.image && <button className="account-market-image" type="button" aria-label={`View ${item.produce} photos`} onClick={() => showSellerGallery(item)}><Image src={item.image} alt={`${item.produce} listing`} fill sizes="88px" unoptimized /></button>}
               <div className="account-market-details">
                 <p data-no-translate><strong>Available:</strong> {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)}</p>
-                <p data-no-translate><strong>Min order:</strong> {item.minimum_purchase_weight ?? "1"} {formatWeightUnit(item.unit)}</p>
+                <p data-no-translate><strong>Min order:</strong> {item.minimum_purchase_weight ?? "1"} {formatWeightUnit(item.minimum_purchase_unit ?? item.unit)}</p>
                 {item.color && <p data-no-translate><strong>Variety:</strong> {item.color}</p>}
                 {item.comment && <p data-no-translate>{item.comment}</p>}
                 {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}

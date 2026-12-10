@@ -1,8 +1,25 @@
 begin;
 
+create or replace function private.convert_marketplace_weight(
+  p_weight numeric,
+  p_from_unit text,
+  p_to_unit text
+)
+returns numeric
+language sql
+immutable
+strict
+set search_path = ''
+as $convert_marketplace_weight$
+  select p_weight
+    * case p_from_unit when 'kg' then 1 when 'tons' then 1000 else null end
+    / case p_to_unit when 'kg' then 1 when 'tons' then 1000 else null end;
+$convert_marketplace_weight$;
+
 alter table public.listings
   add column if not exists available_weight numeric,
-  add column if not exists minimum_purchase_weight numeric;
+  add column if not exists minimum_purchase_weight numeric,
+  add column if not exists minimum_purchase_unit text;
 
 create table if not exists private.marketplace_partial_stock_backfill (
   id boolean primary key default true check (id),
@@ -32,19 +49,32 @@ update public.listings
 set minimum_purchase_weight = least(weight, 1)
 where minimum_purchase_weight is null;
 
+update public.listings
+set minimum_purchase_unit = unit
+where minimum_purchase_unit is null;
+
 alter table public.listings
   alter column available_weight set not null,
-  alter column minimum_purchase_weight set not null;
+  alter column minimum_purchase_weight set not null,
+  alter column minimum_purchase_unit set not null;
 
 alter table public.listings
   drop constraint if exists listings_available_weight_check,
-  drop constraint if exists listings_minimum_purchase_weight_check;
+  drop constraint if exists listings_minimum_purchase_weight_check,
+  drop constraint if exists listings_minimum_purchase_unit_check;
 
 alter table public.listings
   add constraint listings_available_weight_check
     check (available_weight >= 0 and available_weight <= weight),
   add constraint listings_minimum_purchase_weight_check
-    check (minimum_purchase_weight > 0 and minimum_purchase_weight <= weight);
+    check (
+      minimum_purchase_weight > 0
+      and minimum_purchase_weight
+        * case minimum_purchase_unit when 'kg' then 1 when 'tons' then 1000 else null end
+        <= weight * case unit when 'kg' then 1 when 'tons' then 1000 else null end
+    ),
+  add constraint listings_minimum_purchase_unit_check
+    check (minimum_purchase_unit in ('kg', 'tons'));
 
 alter table public.marketplace_cart_items
   add column if not exists quantity numeric,
@@ -62,7 +92,14 @@ create index if not exists marketplace_cart_items_updated_at_idx
   on public.marketplace_cart_items (updated_at);
 
 update public.marketplace_cart_items as cart
-set quantity = least(listing.available_weight, listing.minimum_purchase_weight)
+set quantity = least(
+  listing.available_weight,
+  private.convert_marketplace_weight(
+    listing.minimum_purchase_weight,
+    listing.minimum_purchase_unit,
+    listing.unit
+  )
+)
 from public.listings as listing
 where listing.id = cart.listing_id
   and cart.quantity is null;
@@ -173,7 +210,10 @@ begin
         or not private.is_website_account_active(listing.website_user_id)
         or item.weight > listing.available_weight
         or (
-          item.weight < least(coalesce(item.minimum_purchase_weight, listing.minimum_purchase_weight), listing.available_weight)
+          item.weight < least(coalesce(
+            item.minimum_purchase_weight,
+            private.convert_marketplace_weight(listing.minimum_purchase_weight, listing.minimum_purchase_unit, listing.unit)
+          ), listing.available_weight)
           and item.weight <> listing.available_weight
         )
       )
@@ -348,6 +388,7 @@ begin
   if tg_op = 'INSERT' then
     new.available_weight := coalesce(new.available_weight, new.weight);
     new.minimum_purchase_weight := coalesce(new.minimum_purchase_weight, least(new.weight, 1));
+    new.minimum_purchase_unit := coalesce(new.minimum_purchase_unit, new.unit);
   end if;
   return new;
 end;
@@ -383,10 +424,15 @@ begin
       using errcode = '22023';
   end if;
 
+  minimum_quantity := private.convert_marketplace_weight(
+    selected_listing.minimum_purchase_weight,
+    selected_listing.minimum_purchase_unit,
+    selected_listing.unit
+  );
   if new.quantity is null then
-    new.quantity := least(selected_listing.available_weight, selected_listing.minimum_purchase_weight);
+    new.quantity := least(selected_listing.available_weight, minimum_quantity);
   end if;
-  minimum_quantity := least(selected_listing.minimum_purchase_weight, selected_listing.available_weight);
+  minimum_quantity := least(minimum_quantity, selected_listing.available_weight);
   if new.quantity > selected_listing.available_weight
     or (new.quantity < minimum_quantity and new.quantity <> selected_listing.available_weight) then
     raise exception 'Choose at least the minimum purchase quantity and no more than the available stock.'
@@ -441,7 +487,14 @@ begin
     raise exception 'This listing is not currently available.' using errcode = '22023';
   end if;
 
-  minimum_quantity := least(selected_listing.minimum_purchase_weight, selected_listing.available_weight);
+  minimum_quantity := least(
+    private.convert_marketplace_weight(
+      selected_listing.minimum_purchase_weight,
+      selected_listing.minimum_purchase_unit,
+      selected_listing.unit
+    ),
+    selected_listing.available_weight
+  );
   if p_quantity > selected_listing.available_weight
     or (p_quantity < minimum_quantity and p_quantity <> selected_listing.available_weight) then
     raise exception 'Choose at least the minimum purchase quantity and no more than the available stock.' using errcode = '22023';
@@ -539,7 +592,14 @@ begin
         or listing.website_user_id is null
         or not private.is_website_account_active(listing.website_user_id)
         or cart.quantity > listing.available_weight
-        or (cart.quantity < least(listing.minimum_purchase_weight, listing.available_weight)
+        or (cart.quantity < least(
+          private.convert_marketplace_weight(
+            listing.minimum_purchase_weight,
+            listing.minimum_purchase_unit,
+            listing.unit
+          ),
+          listing.available_weight
+        )
           and cart.quantity <> listing.available_weight))
   ) then
     raise exception 'A cart item no longer has the selected quantity available. Update your cart and try again.' using errcode = '22023';
@@ -577,7 +637,9 @@ begin
     status, inventory_state
   )
   select new_order.id, listing.id, listing.website_user_id, account.email, listing.produce_name,
-    listing.listing_type, cart.quantity, listing.minimum_purchase_weight, listing.unit, listing.image_path,
+    listing.listing_type, cart.quantity,
+    private.convert_marketplace_weight(listing.minimum_purchase_weight, listing.minimum_purchase_unit, listing.unit),
+    listing.unit, listing.image_path,
     listing.currency,
     round(cart.quantity * listing.price, currency_digits),
     round(cart.quantity * listing.seller_price, currency_digits),
@@ -1296,7 +1358,8 @@ select listing.id, listing.produce_name, listing.weight, listing.unit, listing.p
   listing.image_gallery_paths,
   listing.available_weight,
   listing.minimum_purchase_weight,
-  account.account_type
+  account.account_type,
+  listing.minimum_purchase_unit
 from public.listings as listing
 left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()
@@ -1346,7 +1409,8 @@ select
   ) as verified_seller,
   listing.available_weight,
   listing.minimum_purchase_weight,
-  account.account_type
+  account.account_type,
+  listing.minimum_purchase_unit
 from public.listings as listing
 left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()
@@ -1412,14 +1476,16 @@ begin
   update public.listings
   set weight = p_total_weight,
       available_weight = p_total_weight,
-      minimum_purchase_weight = p_minimum_purchase_weight
+      minimum_purchase_weight = p_minimum_purchase_weight,
+      minimum_purchase_unit = selected_listing.unit
   where id = p_listing_id
   returning * into selected_listing;
 
   return jsonb_build_object(
     'weight', selected_listing.weight,
     'available_weight', selected_listing.available_weight,
-    'minimum_purchase_weight', selected_listing.minimum_purchase_weight
+    'minimum_purchase_weight', selected_listing.minimum_purchase_weight,
+    'minimum_purchase_unit', selected_listing.minimum_purchase_unit
   );
 end;
 $update_marketplace_listing_inventory$;
@@ -1427,9 +1493,102 @@ $update_marketplace_listing_inventory$;
 revoke all on function public.update_marketplace_listing_inventory(uuid, bigint, numeric, numeric) from public, anon, authenticated;
 grant execute on function public.update_marketplace_listing_inventory(uuid, bigint, numeric, numeric) to service_role;
 
+create or replace function public.update_marketplace_seller_listing(
+  p_website_user_id uuid,
+  p_listing_id bigint,
+  p_produce_name text,
+  p_weight numeric,
+  p_minimum_purchase_weight numeric,
+  p_minimum_purchase_unit text,
+  p_unit text,
+  p_color text,
+  p_comment text,
+  p_seller_price numeric,
+  p_currency text,
+  p_country text,
+  p_region text,
+  p_district text,
+  p_street text,
+  p_image_path text,
+  p_image_gallery_paths text[]
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $update_marketplace_seller_listing_with_minimum_unit$
+declare
+  minimum_purchase_in_listing_unit numeric;
+  result jsonb;
+begin
+  if p_minimum_purchase_unit is null
+    or p_minimum_purchase_unit not in ('kg', 'tons')
+    or p_unit is null
+    or p_unit not in ('kg', 'tons')
+    or p_weight is null
+    or p_weight <= 0
+    or p_minimum_purchase_weight is null
+    or p_minimum_purchase_weight <= 0 then
+    raise exception 'Enter a valid minimum purchase quantity and unit.' using errcode = '22023';
+  end if;
+
+  minimum_purchase_in_listing_unit := private.convert_marketplace_weight(
+    p_minimum_purchase_weight,
+    p_minimum_purchase_unit,
+    p_unit
+  );
+  if minimum_purchase_in_listing_unit > p_weight then
+    raise exception 'Minimum purchase cannot be greater than available stock.' using errcode = '22023';
+  end if;
+
+  update public.listings
+  set weight = p_weight,
+      available_weight = p_weight,
+      minimum_purchase_weight = minimum_purchase_in_listing_unit,
+      minimum_purchase_unit = p_unit,
+      unit = p_unit
+  where id = p_listing_id
+    and website_user_id = p_website_user_id;
+
+  result := public.update_marketplace_seller_listing(
+    p_website_user_id,
+    p_listing_id,
+    p_produce_name,
+    p_weight,
+    minimum_purchase_in_listing_unit,
+    p_unit,
+    p_color,
+    p_comment,
+    p_seller_price,
+    p_currency,
+    p_country,
+    p_region,
+    p_district,
+    p_street,
+    p_image_path,
+    p_image_gallery_paths
+  );
+
+  update public.listings
+  set minimum_purchase_weight = p_minimum_purchase_weight,
+      minimum_purchase_unit = p_minimum_purchase_unit
+  where id = p_listing_id
+    and website_user_id = p_website_user_id;
+
+  return result;
+end;
+$update_marketplace_seller_listing_with_minimum_unit$;
+
+revoke all on function public.update_marketplace_seller_listing(uuid, bigint, text, numeric, numeric, text, text, text, text, numeric, text, text, text, text, text, text, text[]) from public, anon, authenticated;
+grant execute on function public.update_marketplace_seller_listing(uuid, bigint, text, numeric, numeric, text, text, text, text, numeric, text, text, text, text, text, text, text[]) to service_role;
+
 update public.marketplace_order_items as item
 set inventory_state = 'not_reserved',
-    minimum_purchase_weight = listing.minimum_purchase_weight
+    minimum_purchase_weight = private.convert_marketplace_weight(
+      listing.minimum_purchase_weight,
+      listing.minimum_purchase_unit,
+      listing.unit
+    )
 from public.listings as listing,
      public.marketplace_orders as orders
 where item.listing_id = listing.id

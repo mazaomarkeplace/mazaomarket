@@ -9,6 +9,7 @@ import {
 } from "@/lib/marketplace-order-status-emails";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { marketplacePayoutGroupKey } from "@/lib/marketplace-payouts";
+import { convertWeight, isWeightUnit } from "@/lib/weight-units";
 
 type Body = Record<string, unknown>;
 
@@ -311,9 +312,9 @@ export async function GET(request: Request) {
     ] = await Promise.all([
       admin.from("website_accounts").select("id, display_name, email, phone, delivery_country, delivery_region, delivery_district, delivery_address, is_active").eq("id", accountId).single(),
       admin.from("marketplace_cart_items")
-        .select("id, listing_id, quantity, created_at, updated_at, listing:listings(id, produce_name, color, comment, available_weight, minimum_purchase_weight, unit, price, currency, image_path, image_gallery_paths, country, region, district, street, status, is_active, marketplace_state)")
+        .select("id, listing_id, quantity, created_at, updated_at, listing:listings(id, produce_name, color, comment, available_weight, minimum_purchase_weight, minimum_purchase_unit, unit, price, currency, image_path, image_gallery_paths, country, region, district, street, status, is_active, marketplace_state)")
         .eq("buyer_id", accountId).order("created_at"),
-      admin.from("marketplace_orders").select("*, items:marketplace_order_items(*, listing:listings(id, produce_name, color, comment, available_weight, minimum_purchase_weight, unit, price, currency, image_path, image_gallery_paths, country, region, district, street, status, is_active, marketplace_state))").eq("buyer_id", accountId).is("buyer_history_hidden_at", null).order("created_at", { ascending: false }).limit(50),
+      admin.from("marketplace_orders").select("*, items:marketplace_order_items(*, listing:listings(id, produce_name, color, comment, available_weight, minimum_purchase_weight, minimum_purchase_unit, unit, price, currency, image_path, image_gallery_paths, country, region, district, street, status, is_active, marketplace_state))").eq("buyer_id", accountId).is("buyer_history_hidden_at", null).order("created_at", { ascending: false }).limit(50),
       admin.from("marketplace_order_items").select("*, order:marketplace_orders!inner(id, control_number, payment_status, payment_deadline, currency, created_at, buyer_name, buyer_phone, delivery_country, delivery_region, delivery_district, delivery_address)").eq("seller_id", accountId).is("seller_history_hidden_at", null).order("created_at", { ascending: false }).limit(100),
       admin.from("marketplace_orders").select("id, payment_status, buyer_history_hidden_at, items:marketplace_order_items(status)").eq("buyer_id", accountId),
       admin.from("marketplace_order_items").select("order_id, status, seller_history_hidden_at").eq("seller_id", accountId),
@@ -362,6 +363,7 @@ export async function GET(request: Request) {
           comment: listing.comment,
           available_weight: listing.available_weight,
           minimum_purchase_weight: listing.minimum_purchase_weight,
+          minimum_purchase_unit: listing.minimum_purchase_unit,
           unit: listing.unit,
           price: listing.price,
           currency: listing.currency,
@@ -479,6 +481,7 @@ export async function GET(request: Request) {
             comment: typeof listing.comment === "string" ? listing.comment : null,
             available_weight: Number(listing.available_weight ?? item.weight),
             minimum_purchase_weight: Number(item.minimum_purchase_weight ?? listing.minimum_purchase_weight ?? item.weight),
+            minimum_purchase_unit: typeof item.unit === "string" ? item.unit : String(listing.unit ?? ""),
             unit: typeof item.unit === "string" ? item.unit : String(listing.unit ?? ""),
             price: listing.price as number | string ?? (itemWeight > 0 ? itemPrice / itemWeight : 0),
             currency: typeof item.currency === "string" ? item.currency : "TZS",
@@ -554,7 +557,7 @@ export async function POST(request: Request) {
       const listingId = Number(body.listingId);
       if (!Number.isSafeInteger(listingId) || listingId < 1) return NextResponse.json({ error: "Choose a valid listing." }, { status: 400 });
       const { data: listing, error: listingError } = await admin.from("listings")
-        .select("id, website_user_id, currency, status, is_active, marketplace_state, available_weight, minimum_purchase_weight")
+        .select("id, website_user_id, currency, status, is_active, marketplace_state, available_weight, minimum_purchase_weight, minimum_purchase_unit, unit")
         .eq("id", listingId).maybeSingle();
       if (listingError) throw listingError;
       if (!listing || !listing.is_active || listing.status !== "approved" || listing.marketplace_state !== "available" ||
@@ -577,7 +580,14 @@ export async function POST(request: Request) {
         {
           buyer_id: accountId,
           listing_id: listingId,
-          quantity: Math.min(Number(listing.available_weight), Number(listing.minimum_purchase_weight)),
+          quantity: Math.min(
+            Number(listing.available_weight),
+            convertWeight(
+              Number(listing.minimum_purchase_weight),
+              isWeightUnit(listing.minimum_purchase_unit) ? listing.minimum_purchase_unit : isWeightUnit(listing.unit) ? listing.unit : "kg",
+              isWeightUnit(listing.unit) ? listing.unit : "kg",
+            ),
+          ),
         },
         { onConflict: "buyer_id,listing_id", ignoreDuplicates: true },
       );

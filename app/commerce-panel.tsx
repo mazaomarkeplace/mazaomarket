@@ -9,7 +9,7 @@ import PrivateOfferForm from "./private-offer-form";
 import PayoutMethodDetails from "./payout-method-details";
 import { fetchWithWebsiteSession } from "@/lib/client-website-session";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
-import { formatWeightUnit } from "@/lib/weight-units";
+import { convertWeight, formatWeightUnit, isWeightUnit, type WeightUnit } from "@/lib/weight-units";
 
 function CommerceDialogScrollIndicator() {
   const indicatorRef = useRef<HTMLDivElement>(null);
@@ -205,7 +205,8 @@ type CartListing = {
   comment: string | null;
   available_weight: number;
   minimum_purchase_weight: number;
-  unit: string;
+  unit: WeightUnit;
+  minimum_purchase_unit: WeightUnit;
   price: number | string;
   currency: Currency;
   signed_image_url: string | null;
@@ -911,7 +912,14 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const getCartQuantityBounds = (item: CartItem) => {
     const availableWeight = Math.max(0, Number(item.listing?.available_weight ?? 0));
     const minimumQuantity = item.listing && availableWeight > 0
-      ? Math.min(Number(item.listing.minimum_purchase_weight), availableWeight)
+      ? Math.min(
+        convertWeight(
+          Number(item.listing.minimum_purchase_weight),
+          isWeightUnit(item.listing.minimum_purchase_unit) ? item.listing.minimum_purchase_unit : item.listing.unit,
+          item.listing.unit,
+        ),
+        availableWeight,
+      )
       : Number(item.listing?.minimum_purchase_weight ?? 1);
     return { availableWeight, minimumQuantity };
   };
@@ -990,7 +998,14 @@ export default function CommercePanel({ onNotice, onCounters }: {
     const updatedAt = Date.parse(item.updated_at);
     if (item.stale || !Number.isFinite(updatedAt) || freshnessNow - updatedAt >= 24 * 60 * 60 * 1000) return false;
     if (!listing || !listing.is_active || listing.status !== "approved" || listing.marketplace_state !== "available") return false;
-    const minimumQuantity = Math.min(listing.minimum_purchase_weight, listing.available_weight);
+    const minimumQuantity = Math.min(
+      convertWeight(
+        listing.minimum_purchase_weight,
+        isWeightUnit(listing.minimum_purchase_unit) ? listing.minimum_purchase_unit : listing.unit,
+        listing.unit,
+      ),
+      listing.available_weight,
+    );
     return listing.available_weight > 0 && item.quantity <= listing.available_weight &&
       (item.quantity >= minimumQuantity || item.quantity === listing.available_weight);
   };
@@ -1456,6 +1471,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
                   : item.listing?.marketplace_state === "reserved" ? "Reserved"
                     : item.listing?.marketplace_state === "available" ? "Update quantity" : "Unavailable";
                 const { availableWeight, minimumQuantity } = getCartQuantityBounds(item);
+                const minimumPurchaseUnit = item.listing?.minimum_purchase_unit ?? item.listing?.unit;
+                const minimumPurchaseDisplayWeight = item.listing && minimumPurchaseUnit
+                  ? Math.min(
+                    item.listing.minimum_purchase_weight,
+                    availableWeight > 0
+                      ? convertWeight(availableWeight, item.listing.unit, minimumPurchaseUnit)
+                      : item.listing.minimum_purchase_weight,
+                  )
+                  : minimumQuantity;
                 const quantity = getCartQuantity(item);
                 const quantityDraft = cartQuantityDrafts[item.id];
                 const invalidQuantityDraft = quantityDraft !== undefined && parseCartQuantity(item, quantityDraft) === null;
@@ -1510,7 +1534,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
                           <dl className="commerce-cart-product-rows">
                             {item.listing.color && <div><dt>Variety:</dt><dd>{item.listing.color}</dd></div>}
                             <div><dt>Available:</dt><dd>{item.listing.available_weight} {formatWeightUnit(item.listing.unit)}</dd></div>
-                            <div><dt>Min order:</dt><dd>{minimumQuantity} {formatWeightUnit(item.listing.unit)}</dd></div>
+                            <div><dt>Min order:</dt><dd>{minimumPurchaseDisplayWeight} {formatWeightUnit(minimumPurchaseUnit ?? item.listing.unit)}</dd></div>
                             {item.listing.comment && <div className="commerce-cart-product-row-grade"><dt>Grade:</dt><dd>{item.listing.comment}</dd></div>}
                             <div className="commerce-cart-product-row-price"><dt>Price:</dt><dd>{amount(item.listing.price, item.listing.currency)} / {formatWeightUnit(item.listing.unit)}</dd></div>
                             <div className="commerce-cart-product-row-location"><dt>Location:</dt><dd>{[item.listing.street, item.listing.district, item.listing.region, item.listing.country].filter(Boolean).join(", ") || "Location not provided"}</dd></div>

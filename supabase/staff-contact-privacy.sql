@@ -48,7 +48,8 @@ select
       and certificate.status = 'approved'
   ) as verified_seller,
   listing.available_weight,
-  listing.minimum_purchase_weight
+  listing.minimum_purchase_weight,
+  listing.minimum_purchase_unit
 from public.listings as listing
 where private.is_market_open()
   and listing.status = 'approved'

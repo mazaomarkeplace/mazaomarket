@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getWebsiteAccountId } from "@/lib/website-session";
 import { calculateListingPrice, type ListingCurrency } from "@/lib/listing-pricing";
-import { isWeightUnit } from "@/lib/weight-units";
+import { convertWeight, isWeightUnit, normalizeWeight } from "@/lib/weight-units";
 
 type WebsiteSellerProfile = {
   display_name: string;
@@ -73,7 +73,7 @@ async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>
 async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   if (table === "listings") {
     const { data, error } = await admin.from("listings")
-      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
+      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, minimum_purchase_unit, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
       .eq("website_user_id", accountId)
       .eq("status", "approved")
       .eq("is_active", true)
@@ -114,7 +114,7 @@ async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminC
       return {
         ...row,
         minimum_purchase_weight: Number(row.available_weight) > 0
-          ? Math.min(Number(row.minimum_purchase_weight), Number(row.available_weight))
+          ? Math.min(Number(row.minimum_purchase_weight), convertWeight(Number(row.available_weight), row.unit, row.minimum_purchase_unit ?? row.unit))
           : row.minimum_purchase_weight,
         can_manage: canManage,
         manage_block_reason: manageBlockReason,
@@ -399,9 +399,23 @@ export async function POST(request: Request) {
       (typeof values.comment === "string" && (values.comment.length > 100 || /[\r\n]/.test(values.comment)))) {
       return NextResponse.json({ error: "Color must be 60 characters or fewer and the comment must be one line of up to 100 characters." }, { status: 400 });
     }
-    const weight = positiveNumber(values, "weight");
-    const minimumPurchaseWeight = positiveNumber(values, "minimum_purchase_weight");
-    const unit = text(values, "unit", 10);
+    const weightInput = positiveNumber(values, "weight");
+    const minimumPurchaseWeightInput = positiveNumber(values, "minimum_purchase_weight");
+    const unitInput = text(values, "unit", 10);
+    const minimumPurchaseUnitInput = values.minimum_purchase_unit == null
+      ? unitInput
+      : text(values, "minimum_purchase_unit", 10);
+    const normalizedWeight = weightInput !== null && isWeightUnit(unitInput) ? normalizeWeight(weightInput, unitInput) : null;
+    const normalizedMinimumPurchase = minimumPurchaseWeightInput !== null && isWeightUnit(minimumPurchaseUnitInput)
+      ? normalizeWeight(minimumPurchaseWeightInput, minimumPurchaseUnitInput)
+      : null;
+    const weight = normalizedWeight?.value ?? null;
+    const minimumPurchaseWeight = normalizedMinimumPurchase?.value ?? null;
+    const unit = normalizedWeight?.unit ?? unitInput;
+    const minimumPurchaseUnit = normalizedMinimumPurchase?.unit ?? minimumPurchaseUnitInput;
+    const minimumPurchaseInStockUnit = normalizedMinimumPurchase && normalizedWeight
+      ? convertWeight(normalizedMinimumPurchase.value, normalizedMinimumPurchase.unit, normalizedWeight.unit)
+      : null;
     const sellerPrice = positiveNumber(values, "price");
     const currency = text(values, "currency", 3);
     const sellerName = sellerProfile?.account_type === "company"
@@ -413,8 +427,9 @@ export async function POST(request: Request) {
     const street = sellerProfile?.delivery_address?.trim() ?? "";
     const email = sellerProfile?.email.trim() ?? "";
     const phone = sellerProfile?.phone?.trim() ?? "";
-    if (!produceName || !weight || !minimumPurchaseWeight || minimumPurchaseWeight > weight ||
-      !isWeightUnit(unit) || !sellerPrice || !["TZS", "USD"].includes(currency ?? "") ||
+    if (!produceName || !weight || !minimumPurchaseWeight || minimumPurchaseInStockUnit === null ||
+      minimumPurchaseInStockUnit > weight || !isWeightUnit(unit) || !isWeightUnit(minimumPurchaseUnit) ||
+      !sellerPrice || !["TZS", "USD"].includes(currency ?? "") ||
       !sellerName || sellerName.length > 250 || !country || country.length > 100 ||
       !region || region.length > 100 || !district || district.length > 100 ||
       !street || street.length > 300 || !validEmail(email) || !phone || phone.length > 40) {
@@ -499,7 +514,7 @@ export async function POST(request: Request) {
     }
     rowValues = {
       ...common, produce_name: produceName, color, comment, listing_type: "single", weight,
-      available_weight: weight, minimum_purchase_weight: minimumPurchaseWeight, unit,
+      available_weight: weight, minimum_purchase_weight: minimumPurchaseWeight, minimum_purchase_unit: minimumPurchaseUnit, unit,
       smallest_package_weight: null, largest_package_weight: null,
       package_weight_unit: null, seller_price: pricing.sellerPrice,
       platform_fee_rate: pricing.platformFeeRate, platform_fee_amount: pricing.platformFeeAmount,
@@ -508,8 +523,14 @@ export async function POST(request: Request) {
     };
   } else {
     const produceName = text(values, "produce_name", 120);
-    const weight = text(values, "weight", 80);
-    const unit = text(values, "unit", 10);
+    const weightInput = text(values, "weight", 80);
+    const unitInput = text(values, "unit", 10);
+    const numericWeight = weightInput === null ? Number.NaN : Number(weightInput);
+    const normalizedWeight = Number.isFinite(numericWeight) && numericWeight > 0 && isWeightUnit(unitInput)
+      ? normalizeWeight(numericWeight, unitInput)
+      : null;
+    const weight = normalizedWeight ? String(normalizedWeight.value) : weightInput;
+    const unit = normalizedWeight?.unit ?? unitInput;
     const offer = positiveNumber(values, "offer");
     const currency = text(values, "currency", 3);
     const buyerName = text(values, "buyer_name", 120);
@@ -695,6 +716,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
     produceName: string;
     weight: number;
     minimumPurchaseWeight: number;
+    minimumPurchaseUnit: "kg" | "tons";
     unit: "kg" | "tons";
     color: string;
     comment: string;
@@ -707,9 +729,21 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
   } | null = null;
   if (updateListingDetails) {
     const produceName = text(values, "produce_name", 120);
-    const weight = positiveNumber(values, "weight");
-    const minimumPurchaseWeight = positiveNumber(values, "minimum_purchase_weight");
-    const unit = values.unit;
+    const weightInput = positiveNumber(values, "weight");
+    const minimumPurchaseWeightInput = positiveNumber(values, "minimum_purchase_weight");
+    const unitInput = values.unit;
+    const minimumPurchaseUnitInput = values.minimum_purchase_unit == null ? unitInput : values.minimum_purchase_unit;
+    const normalizedWeight = weightInput !== null && isWeightUnit(unitInput) ? normalizeWeight(weightInput, unitInput) : null;
+    const normalizedMinimumPurchase = minimumPurchaseWeightInput !== null && isWeightUnit(minimumPurchaseUnitInput)
+      ? normalizeWeight(minimumPurchaseWeightInput, minimumPurchaseUnitInput)
+      : null;
+    const weight = normalizedWeight?.value ?? null;
+    const minimumPurchaseWeight = normalizedMinimumPurchase?.value ?? null;
+    const unit = normalizedWeight?.unit ?? unitInput;
+    const minimumPurchaseUnit = normalizedMinimumPurchase?.unit ?? minimumPurchaseUnitInput;
+    const minimumPurchaseInStockUnit = normalizedWeight && normalizedMinimumPurchase
+      ? convertWeight(normalizedMinimumPurchase.value, normalizedMinimumPurchase.unit, normalizedWeight.unit)
+      : null;
     const colorValue = values.color;
     const commentValue = values.comment;
     const price = positiveNumber(values, "price");
@@ -724,7 +758,8 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
     const color = colorValue.trim();
     const comment = commentValue.trim();
     if (!produceName || weight === null || weight > 999999999999.99 ||
-      minimumPurchaseWeight === null || minimumPurchaseWeight > weight || !isWeightUnit(unit) ||
+      minimumPurchaseWeight === null || minimumPurchaseInStockUnit === null || minimumPurchaseInStockUnit > weight ||
+      !isWeightUnit(unit) || !isWeightUnit(minimumPurchaseUnit) ||
       color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) ||
       price === null || price > 999999999999.99 ||
       (currency !== "TZS" && currency !== "USD") ||
@@ -735,6 +770,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
       produceName,
       weight,
       minimumPurchaseWeight,
+      minimumPurchaseUnit,
       unit,
       color,
       comment,
@@ -844,6 +880,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
         p_produce_name: listingDetails.produceName,
         p_weight: listingDetails.weight,
         p_minimum_purchase_weight: listingDetails.minimumPurchaseWeight,
+        p_minimum_purchase_unit: listingDetails.minimumPurchaseUnit,
         p_unit: listingDetails.unit,
         p_color: listingDetails.color || null,
         p_comment: listingDetails.comment || null,
@@ -880,7 +917,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
     if (error.code === "42883" || error.code === "PGRST202") {
       return NextResponse.json({
         error: updateListingDetails
-          ? "Full listing editing is not enabled yet. Apply the seller listing update migration before trying again."
+          ? "Full listing editing is not enabled yet. Apply the updated partial-stock-purchases SQL before trying again."
           : "Photo editing is not enabled yet. Apply the marketplace listing photo update SQL before trying again.",
       }, { status: 503 });
     }
@@ -920,8 +957,14 @@ export async function PATCH(request: Request) {
   if (parsed.values.action === "update_details") {
     if (parsed.kind !== "buyer") return NextResponse.json({ error: "Only a buyer request can have its details updated here." }, { status: 400 });
     const produceName = text(parsed.values, "produce_name", 120);
-    const weight = text(parsed.values, "weight", 80);
-    const unit = parsed.values.unit;
+    const weightInput = text(parsed.values, "weight", 80);
+    const unitInput = parsed.values.unit;
+    const numericWeight = weightInput === null ? Number.NaN : Number(weightInput);
+    const normalizedWeight = Number.isFinite(numericWeight) && numericWeight > 0 && isWeightUnit(unitInput)
+      ? normalizeWeight(numericWeight, unitInput)
+      : null;
+    const weight = normalizedWeight ? String(normalizedWeight.value) : weightInput;
+    const unit = normalizedWeight?.unit ?? unitInput;
     const colorValue = parsed.values.color;
     const shapeValue = parsed.values.shape;
     const qualityValue = parsed.values.quality;

@@ -10,6 +10,16 @@ export function convertWeight(value: number, fromUnit: WeightUnit, toUnit: Weigh
   return value * kilogramsPerUnit[fromUnit] / kilogramsPerUnit[toUnit];
 }
 
+export function normalizeWeight(value: number, unit: WeightUnit) {
+  if (unit === "kg" && value >= 1000) {
+    return { value: convertWeight(value, "kg", "tons"), unit: "tons" as const };
+  }
+  if (unit === "tons" && value < 1) {
+    return { value: convertWeight(value, "tons", "kg"), unit: "kg" as const };
+  }
+  return { value, unit };
+}
+
 export function convertWeightUnitPrice(value: number, fromUnit: WeightUnit, toUnit: WeightUnit) {
   return value * kilogramsPerUnit[toUnit] / kilogramsPerUnit[fromUnit];
 }
