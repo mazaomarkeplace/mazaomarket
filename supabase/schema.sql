@@ -130,6 +130,7 @@ create table if not exists public.listings (
   region text not null,
   district text not null,
   street text not null,
+  other_details text,
   estimated_delivery_days smallint not null default 3 check (estimated_delivery_days in (1, 2, 3)),
   email text not null,
   phone text not null,
@@ -147,6 +148,7 @@ alter table public.listings
   add column if not exists platform_fee_rate numeric not null default 0,
   add column if not exists platform_fee_amount numeric not null default 0,
   add column if not exists image_gallery_paths text[] not null default '{}',
+  add column if not exists other_details text,
   add column if not exists estimated_delivery_days smallint not null default 3;
 alter table public.listings drop constraint if exists listings_estimated_delivery_days_check;
 alter table public.listings add constraint listings_estimated_delivery_days_check

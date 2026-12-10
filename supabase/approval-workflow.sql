@@ -113,6 +113,7 @@ alter table public.listings
   add column if not exists platform_fee_rate numeric not null default 0,
   add column if not exists platform_fee_amount numeric not null default 0,
   add column if not exists status text not null default 'pending',
+  add column if not exists other_details text,
   add column if not exists estimated_delivery_days smallint not null default 3,
   add column if not exists review_message text,
   add column if not exists reviewed_by uuid references public.profiles (id),
@@ -442,7 +443,7 @@ as
 select listing.id, listing.produce_name, listing.weight, listing.unit, listing.price, listing.currency,
   listing.country, listing.region, listing.district, listing.image_path, listing.status, listing.created_at, listing.is_active,
   listing.listing_type, listing.smallest_package_weight, listing.largest_package_weight, listing.package_weight_unit,
-  listing.seller_price, listing.platform_fee_rate, listing.platform_fee_amount
+  listing.seller_price, listing.platform_fee_rate, listing.platform_fee_amount, listing.other_details
 from public.listings as listing
 where listing.status = 'approved' and listing.is_active = true
   and (
@@ -465,7 +466,9 @@ where request.status = 'approved' and request.is_active = true
 
 grant select on public.marketplace_listings, public.marketplace_buy_requests to anon, authenticated;
 
-create or replace view public.market_listing_feed
+drop view if exists public.market_listing_feed;
+
+create view public.market_listing_feed
 with (security_barrier = true)
 as
 select listing.*,

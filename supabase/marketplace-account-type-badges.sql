@@ -1,5 +1,8 @@
 begin;
 
+alter table public.listings
+  add column if not exists other_details text;
+
 create or replace view public.marketplace_listings
 with (security_barrier = true)
 as
@@ -17,7 +20,8 @@ select listing.id, listing.produce_name, listing.weight, listing.unit, listing.p
   listing.minimum_purchase_weight,
   account.account_type,
   listing.minimum_purchase_unit,
-  listing.estimated_delivery_days
+  listing.estimated_delivery_days,
+  listing.other_details
 from public.listings as listing
 left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()
@@ -26,7 +30,9 @@ where private.is_market_open()
   and (listing.available_weight > 0 or listing.marketplace_state = 'reserved')
   and (listing.website_user_id is null or private.is_website_account_active(listing.website_user_id));
 
-create or replace view public.market_listing_feed
+drop view if exists public.market_listing_feed;
+
+create view public.market_listing_feed
 with (security_barrier = true)
 as
 select
@@ -69,7 +75,8 @@ select
   listing.minimum_purchase_weight,
   account.account_type,
   listing.minimum_purchase_unit,
-  listing.estimated_delivery_days
+  listing.estimated_delivery_days,
+  listing.other_details
 from public.listings as listing
 left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()

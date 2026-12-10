@@ -11,7 +11,6 @@ export const SELLER_CARD_POSITION_ITEMS = [
   { key: "minimumOrderLabel", label: "Min order label" },
   { key: "minimumOrderValue", label: "Minimum order quantity" },
   { key: "price", label: "Price" },
-  { key: "grade", label: "Grade" },
   { key: "location", label: "Location" },
   { key: "moreDetails", label: "More details link" },
   { key: "reservation", label: "Reserved notice" },
@@ -116,7 +115,6 @@ export function getMarketplaceCardStyleProperties(settings: MarketplaceCardStyle
   return {
     "--marketplace-card-alignment": alignment,
     "--marketplace-card-text-align": alignment,
-    "--marketplace-card-comment-align": settings.alignment === "spread" ? "right" : alignment,
     "--marketplace-card-justify": justifyContent,
     "--marketplace-card-specs-justify": specsJustifyContent,
     "--marketplace-card-title-color": settings.titleColor ?? undefined,

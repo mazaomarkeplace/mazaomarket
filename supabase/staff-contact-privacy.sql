@@ -1,3 +1,6 @@
+alter table public.listings
+  add column if not exists other_details text;
+
 revoke select on table public.listings, public.buy_requests
   from public, anon, authenticated;
 revoke select (email, phone) on table public.listings
@@ -50,7 +53,8 @@ select
   listing.available_weight,
   listing.minimum_purchase_weight,
   listing.minimum_purchase_unit,
-  listing.estimated_delivery_days
+  listing.estimated_delivery_days,
+  listing.other_details
 from public.listings as listing
 where private.is_market_open()
   and listing.status = 'approved'

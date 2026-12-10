@@ -20,7 +20,8 @@ alter table public.listings
   add column if not exists available_weight numeric,
   add column if not exists minimum_purchase_weight numeric,
   add column if not exists minimum_purchase_unit text,
-  add column if not exists estimated_delivery_days smallint not null default 3;
+  add column if not exists estimated_delivery_days smallint not null default 3,
+  add column if not exists other_details text;
 
 alter table public.listings
   drop constraint if exists listings_estimated_delivery_days_check;
@@ -1367,7 +1368,8 @@ select listing.id, listing.produce_name, listing.weight, listing.unit, listing.p
   listing.minimum_purchase_weight,
   account.account_type,
   listing.minimum_purchase_unit,
-  listing.estimated_delivery_days
+  listing.estimated_delivery_days,
+  listing.other_details
 from public.listings as listing
 left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()
@@ -1419,7 +1421,8 @@ select
   listing.minimum_purchase_weight,
   account.account_type,
   listing.minimum_purchase_unit,
-  listing.estimated_delivery_days
+  listing.estimated_delivery_days,
+  listing.other_details
 from public.listings as listing
 left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()

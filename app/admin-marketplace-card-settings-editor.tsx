@@ -35,7 +35,6 @@ const ELEMENT_DEFAULT_COLORS: Record<CardKind, Partial<Record<MarketplaceCardPos
     minimumOrderLabel: "#758174",
     minimumOrderValue: "#445b49",
     price: "#395c46",
-    grade: "#788277",
     location: "#788277",
     moreDetails: "#536b57",
     reservation: "#415446",
@@ -66,7 +65,7 @@ function getDefaultElementColor(kind: CardKind, key: MarketplaceCardPositionKey,
   if (key === "produceName") return settings.titleColor ?? defaultColor;
   if (kind === "seller" && key === "price") return settings.priceColor ?? defaultColor;
   if (kind === "buyer" && key === "offerValue") return settings.priceColor ?? defaultColor;
-  if ((kind === "seller" && ["variety", "stockLabel", "minimumOrderLabel", "grade", "location"].includes(key)) ||
+  if ((kind === "seller" && ["variety", "stockLabel", "minimumOrderLabel", "location"].includes(key)) ||
     (kind === "buyer" && ["location", "quantityLabel", "quantityValue", "varietyLabel", "varietyValue", "otherDetailsLabel", "otherDetailsValue", "gradeLabel", "gradeValue", "offerLabel", "unitOfferValue"].includes(key))) {
     return settings.detailsColor ?? defaultColor;
   }
@@ -182,7 +181,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
     <div className="admin-marketplace-card-preview-viewport">
       <div className={`admin-marketplace-card-preview-stage is-${previewMode}`}>
         {kind === "seller"
-          ? <div className="seller-rail admin-marketplace-card-preview-rail" style={{ gridTemplateRows: "repeat(1, max-content)" }}>
+          ? <div className="seller-rail admin-marketplace-card-preview-rail" style={{ gridTemplateColumns: "240px", gridTemplateRows: "repeat(1, max-content)" }}>
             <article className="seller-card" style={getMarketplaceCardStyleProperties(settings)}>
               <div className="seller-photo admin-marketplace-card-preview-photo">
                 <Wheat size={38} strokeWidth={1.2} />
@@ -200,7 +199,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
                   <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockLabel")}>Available</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockValue")}>50 kg</strong></div>
                   <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderLabel")}>Min order</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderValue")}>1 kg</strong></div>
                 </div>
-                <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000 / kg</div><span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "grade")}>Grade 1</span></div>
+                <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000 / kg</div></div>
                 <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Morogoro</span><button className="seller-more-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "moreDetails")} type="button" tabIndex={-1}>More details</button></div>
                 <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1} disabled>Temporarily unavailable</button>
               </div>

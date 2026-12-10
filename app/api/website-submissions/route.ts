@@ -80,7 +80,7 @@ async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>
 async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   if (table === "listings") {
     const { data, error } = await admin.from("listings")
-      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, minimum_purchase_unit, estimated_delivery_days, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
+      .select("id, produce_name, color, comment, other_details, weight, available_weight, minimum_purchase_weight, minimum_purchase_unit, estimated_delivery_days, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
       .eq("website_user_id", accountId)
       .eq("status", "approved")
       .eq("is_active", true)
@@ -402,9 +402,13 @@ export async function POST(request: Request) {
     const produceName = text(values, "produce_name", 120);
     const color = text(values, "color", 60);
     const comment = text(values, "comment", 100);
+    const otherDetailsValue = values.other_details;
+    const otherDetails = typeof otherDetailsValue === "string" ? otherDetailsValue.trim() : "";
     if ((typeof values.color === "string" && values.color.length > 60) ||
-      (typeof values.comment === "string" && (values.comment.length > 100 || /[\r\n]/.test(values.comment)))) {
-      return NextResponse.json({ error: "Color must be 60 characters or fewer and the comment must be one line of up to 100 characters." }, { status: 400 });
+      (typeof values.comment === "string" && (values.comment.length > 100 || /[\r\n]/.test(values.comment))) ||
+      (otherDetailsValue !== undefined && typeof otherDetailsValue !== "string") ||
+      otherDetails.length > 500) {
+      return NextResponse.json({ error: "Color must be 60 characters or fewer, Grade must be one line of up to 100 characters, and Other details must be 500 characters or fewer." }, { status: 400 });
     }
     const weightInput = positiveNumber(values, "weight");
     const minimumPurchaseWeightInput = positiveNumber(values, "minimum_purchase_weight");
@@ -523,7 +527,7 @@ export async function POST(request: Request) {
       galleryPaths.push(galleryPath);
     }
     rowValues = {
-      ...common, produce_name: produceName, color, comment, listing_type: "single", weight,
+      ...common, produce_name: produceName, color, comment, other_details: otherDetails || null, listing_type: "single", weight,
       available_weight: weight, minimum_purchase_weight: minimumPurchaseWeight, minimum_purchase_unit: minimumPurchaseUnit, estimated_delivery_days: estimatedDeliveryDaysChoice, unit,
       smallest_package_weight: null, largest_package_weight: null,
       package_weight_unit: null, seller_price: pricing.sellerPrice,
@@ -731,6 +735,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
     unit: "kg" | "tons";
     color: string;
     comment: string;
+    otherDetails: string;
     price: number;
     currency: "TZS" | "USD";
     country: string;
@@ -758,22 +763,25 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
       : null;
     const colorValue = values.color;
     const commentValue = values.comment;
+    const otherDetailsValue = values.other_details;
     const price = positiveNumber(values, "price");
     const currency = values.currency;
     const country = text(values, "country", 100);
     const region = text(values, "region", 100);
     const district = text(values, "district", 100);
     const street = text(values, "street", 300);
-    if (typeof colorValue !== "string" || typeof commentValue !== "string") {
-      return NextResponse.json({ error: "Enter valid produce variety and additional details." }, { status: 400 });
+    if (typeof colorValue !== "string" || typeof commentValue !== "string" ||
+      (otherDetailsValue !== undefined && typeof otherDetailsValue !== "string")) {
+      return NextResponse.json({ error: "Enter valid produce variety, Grade, and Other details." }, { status: 400 });
     }
     const color = colorValue.trim();
     const comment = commentValue.trim();
+    const otherDetails = typeof otherDetailsValue === "string" ? otherDetailsValue.trim() : "";
     if (!produceName || weight === null || weight > 999999999999.99 ||
       minimumPurchaseWeight === null || minimumPurchaseInStockUnit === null || minimumPurchaseInStockUnit > weight ||
       !isWeightUnit(unit) || !isWeightUnit(minimumPurchaseUnit) ||
       (estimatedDeliveryDays !== 1 && estimatedDeliveryDays !== 2 && estimatedDeliveryDays !== 3) ||
-      color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) ||
+      color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) || otherDetails.length > 500 ||
       price === null || price > 999999999999.99 ||
       (currency !== "TZS" && currency !== "USD") ||
       !country || !region || !district || !street) {
@@ -788,6 +796,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
       unit,
       color,
       comment,
+      otherDetails,
       price,
       currency,
       country,
@@ -888,7 +897,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
   let updateResult: Awaited<ReturnType<typeof admin.rpc>>;
   try {
     if (listingDetails) {
-      updateResult = await admin.rpc("update_marketplace_seller_listing_with_delivery", {
+      updateResult = await admin.rpc("update_marketplace_seller_listing_with_details", {
         p_website_user_id: accountId,
         p_listing_id: id,
         p_produce_name: listingDetails.produceName,
@@ -899,6 +908,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
         p_unit: listingDetails.unit,
         p_color: listingDetails.color || null,
         p_comment: listingDetails.comment || null,
+        p_other_details: listingDetails.otherDetails || null,
         p_seller_price: listingDetails.price,
         p_currency: listingDetails.currency,
         p_country: listingDetails.country,
@@ -932,7 +942,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
     if (error.code === "42883" || error.code === "PGRST202") {
       return NextResponse.json({
         error: updateListingDetails
-          ? "Full listing editing is not enabled yet. Apply the updated partial-stock-purchases SQL before trying again."
+          ? "Full listing editing is not enabled yet. Apply the marketplace-listing-other-details SQL before trying again."
           : "Photo editing is not enabled yet. Apply the marketplace listing photo update SQL before trying again.",
       }, { status: 503 });
     }

@@ -77,7 +77,7 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string; account_type?: WebsiteAccountType } };
 type EstimatedDeliveryDays = 1 | 2 | 3;
-type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; minimum_purchase_unit?: Unit; estimated_delivery_days?: EstimatedDeliveryDays; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; other_details?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; minimum_purchase_unit?: Unit; estimated_delivery_days?: EstimatedDeliveryDays; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: string; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 const marketPostActionKey = (kind: "seller" | "buyer", id: number, action: "save" | "delete") =>
   `market-post-${kind}-${action}-${id}`;
@@ -86,7 +86,7 @@ type ProduceDistribution = { total: number; produce: ProduceCount[] };
 type MarketplaceProduceStats = { buyerRequests: ProduceDistribution; sellerListings: ProduceDistribution };
 type ProduceStatsView = "buyerRequests" | "sellerListings";
 type ProduceChartSegment = ProduceCount & { share: number; color: string };
-type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "weight" | "available_weight" | "minimum_purchase_weight" | "minimum_purchase_unit" | "estimated_delivery_days" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
+type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "other_details" | "weight" | "available_weight" | "minimum_purchase_weight" | "minimum_purchase_unit" | "estimated_delivery_days" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
   country?: string;
   region?: string;
   district?: string;
@@ -723,13 +723,13 @@ async function loadMarketplaceListings(
     const attempts = [
       () => {
         let query = supabase.from("market_listing_feed").select("*")
-          .order("created_at", { ascending: false }).order("id", { ascending: false });
+          .order("created_at", { ascending: true }).order("id", { ascending: true });
         if (search) query = query.or(marketplaceSearchFilter(search, ["produce_name", "color", "comment", "country", "region", "district"]));
         return query.range(offset, offset + MARKETPLACE_PAGE_SIZE);
       },
       () => {
         let query = supabase.from("marketplace_listings").select("*")
-          .order("created_at", { ascending: false }).order("id", { ascending: false });
+          .order("created_at", { ascending: true }).order("id", { ascending: true });
         if (search) query = query.or(marketplaceSearchFilter(search, ["produce_name", "country", "region", "district"]));
         return query.range(offset, offset + MARKETPLACE_PAGE_SIZE);
       },
@@ -858,6 +858,7 @@ async function loadMarketplaceListings(
       estimated_delivery_days: parseEstimatedDeliveryDays(row.estimated_delivery_days),
       color: typeof row.color === "string" ? row.color : "",
       comment: typeof row.comment === "string" ? row.comment : "",
+      other_details: typeof row.other_details === "string" ? row.other_details : "",
       unit: row.unit as Unit, price: String(row.price), currency: row.currency as Currency,
       seller_price: row.seller_price == null ? undefined : String(row.seller_price),
       platform_fee_rate: row.platform_fee_rate == null ? undefined : Number(row.platform_fee_rate),
@@ -2623,7 +2624,7 @@ export default function Marketplace() {
     }
 
     const hydrationTimer = window.setTimeout(() => {
-      setSellers(readStoredArray<Seller>(SELLERS_STORAGE_KEY));
+      setSellers(readStoredArray<Seller>(SELLERS_STORAGE_KEY).sort((a, b) => a.id - b.id));
       setBuyers(readStoredArray<Buyer>(BUYERS_STORAGE_KEY));
       try {
         const storedUser = localStorage.getItem(USER_STORAGE_KEY) ?? "";
@@ -2760,11 +2761,11 @@ export default function Marketplace() {
           if (panel === "selling") {
             const marketSellerRows = Array.isArray(result.marketSellers) ? result.marketSellers : [];
             setMyMarketProduce(marketSellerRows.map((item: {
-              id: number; produce_name: string; weight: string | number; unit: Unit;
+                id: number; produce_name: string; weight: string | number; unit: Unit;
               available_weight: string | number; minimum_purchase_weight: string | number;
               minimum_purchase_unit?: Unit;
               estimated_delivery_days?: number;
-              color?: string | null; comment?: string | null;
+              color?: string | null; comment?: string | null; other_details?: string | null;
               price: string | number;
               seller_price?: string | number | null; platform_fee_rate?: number | null; platform_fee_amount?: string | number | null;
               currency: Currency; country: string; region: string; district: string; signed_image_url: string;
@@ -2772,7 +2773,7 @@ export default function Marketplace() {
               street: string;
               can_manage: boolean; manage_block_reason?: string | null;
             }) => ({
-              id: Number(item.id), produce: item.produce_name, color: item.color ?? "", comment: item.comment ?? "",
+              id: Number(item.id), produce: item.produce_name, color: item.color ?? "", comment: item.comment ?? "", other_details: item.other_details ?? "",
               weight: String(item.weight), available_weight: String(item.available_weight),
               minimum_purchase_weight: String(item.minimum_purchase_weight), minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit,
               estimated_delivery_days: parseEstimatedDeliveryDays(item.estimated_delivery_days), unit: item.unit,
@@ -2794,7 +2795,7 @@ export default function Marketplace() {
         } else {
           if (panel === "selling") {
             setMyMarketProduce(sellers.filter((item) => item.user_id === userId && item.status === "approved").map((item) => ({
-              id: item.id, produce: item.produce, color: item.color, comment: item.comment, weight: item.weight,
+              id: item.id, produce: item.produce, color: item.color, comment: item.comment, other_details: item.other_details, weight: item.weight,
               available_weight: item.available_weight, minimum_purchase_weight: item.minimum_purchase_weight,
               minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit,
               estimated_delivery_days: item.estimated_delivery_days ?? 3, unit: item.unit,
@@ -3335,7 +3336,7 @@ export default function Marketplace() {
         field.value = Array.from(field.options).some((option) => option.value === currency) ? currency : "TZS";
         continue;
       }
-      if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = String(value);
+      if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) field.value = String(value);
     }
     if (kind === "seller" && draft.image_path) {
       const imageInput = form.elements.namedItem("image");
@@ -3733,7 +3734,7 @@ export default function Marketplace() {
     const input = seller ? sellerCardsPerColumnInput : buyerCardsPerColumnInput;
     const count = Number(input);
     if (!Number.isSafeInteger(count) || count < 1) {
-      setNotice("Enter a whole number of at least one card per column.");
+      setNotice(`Enter a whole number of at least one card ${seller ? "per row" : "per column"}.`);
       return;
     }
 
@@ -3750,7 +3751,7 @@ export default function Marketplace() {
         const result = await response.json();
         const savedCount = result[`${kind}CardsPerColumn`];
         if (!response.ok || !Number.isSafeInteger(savedCount) || savedCount < 1) {
-          throw new Error(result.error ?? `Could not save the ${kind} cards-per-column setting.`);
+          throw new Error(result.error ?? `Could not save the ${seller ? "seller cards-per-row" : "buyer cards-per-column"} setting.`);
         }
         if (seller) {
           setSellerCardsPerColumn(savedCount);
@@ -3759,9 +3760,9 @@ export default function Marketplace() {
           setBuyerCardsPerColumn(savedCount);
           setBuyerCardsPerColumnInput(String(savedCount));
         }
-        setNotice(`${seller ? "Seller" : "Buyer"} cards per column saved.`);
+        setNotice(`${seller ? "Seller cards per column" : "Buyer cards per column"} saved.`);
       } catch (error) {
-        setNotice(error instanceof Error ? error.message : `Could not save the ${kind} cards-per-column setting.`);
+        setNotice(error instanceof Error ? error.message : `Could not save the ${seller ? "seller cards-per-row" : "buyer cards-per-column"} setting.`);
       }
     });
   };
@@ -4582,6 +4583,7 @@ export default function Marketplace() {
     const currency = currencyValue === "TZS" || currencyValue === "USD" ? currencyValue : null;
     const color = String(form.get("color") ?? "").trim();
     const comment = String(form.get("comment") ?? "").trim();
+    const otherDetails = String(form.get("other_details") ?? "").trim();
     const country = String(form.get("country") ?? "").trim();
     const region = String(form.get("region") ?? "").trim();
     const district = String(form.get("district") ?? "").trim();
@@ -4609,7 +4611,7 @@ export default function Marketplace() {
       normalizedStock.value > 999999999999.99 || !Number.isFinite(normalizedMinimumPurchase.value) ||
       normalizedMinimumPurchase.value <= 0 || minimumPurchaseInStockUnit > normalizedStock.value ||
       !Number.isFinite(normalizedPrice) || normalizedPrice <= 0 || normalizedPrice > 999999999999.99 ||
-      color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) ||
+      color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) || otherDetails.length > 500 ||
       !country || country.length > 100 || !region || region.length > 100 ||
       !district || district.length > 100 || !street || street.length > 300) {
       setNotice("Enter valid product details, stock, price, and complete location details.");
@@ -4634,6 +4636,7 @@ export default function Marketplace() {
         produce,
         color,
         comment,
+        other_details: otherDetails,
         weight: String(normalizedStock.value),
         available_weight: String(normalizedStock.value),
         minimum_purchase_weight: String(normalizedMinimumPurchase.value),
@@ -4684,6 +4687,7 @@ export default function Marketplace() {
             unit: normalizedStock.unit,
             color,
             comment,
+            other_details: otherDetails,
             price: normalizedPrice,
             currency: selectedCurrency,
             country,
@@ -5297,7 +5301,8 @@ export default function Marketplace() {
     const phone = accountProfile?.phone ?? existing?.phone ?? "";
     const listing: Seller = {
       id: existing?.id ?? Date.now(), produce: String(form.get("produce")), color: String(form.get("color") ?? "").trim(),
-      comment: String(form.get("comment") ?? "").trim(), weight: String(normalizedStock.value), available_weight: String(normalizedStock.value),
+      comment: String(form.get("comment") ?? "").trim(), other_details: String(form.get("other_details") ?? "").trim(),
+      weight: String(normalizedStock.value), available_weight: String(normalizedStock.value),
       minimum_purchase_weight: String(normalizedMinimumPurchase.value), minimum_purchase_unit: normalizedMinimumPurchase.unit, unit: normalizedStock.unit,
       estimated_delivery_days: estimatedDeliveryDays,
       seller_price: String(pricing.sellerPrice), platform_fee_rate: pricing.platformFeeRate,
@@ -5318,7 +5323,7 @@ export default function Marketplace() {
       submission.set("imageData", imageData);
       submission.set("imageGalleryData", JSON.stringify(galleryImageData));
       submission.set("values", JSON.stringify({
-        produce_name: listing.produce, color: listing.color, comment: listing.comment,
+        produce_name: listing.produce, color: listing.color, comment: listing.comment, other_details: listing.other_details,
         weight: listing.weight, available_weight: listing.weight,
         minimum_purchase_weight: listing.minimum_purchase_weight,
         minimum_purchase_unit: listing.minimum_purchase_unit,
@@ -5370,6 +5375,7 @@ export default function Marketplace() {
       const imageGalleryPaths = [...retainedGalleryPaths, ...uploadedGalleryPaths];
       const values = {
         user_id: userId, produce_name: listing.produce, color: listing.color || null, comment: listing.comment || null,
+        other_details: listing.other_details || null,
         listing_type: "single",
         weight: listing.weight, available_weight: listing.weight,
         minimum_purchase_weight: listing.minimum_purchase_weight,
@@ -5419,7 +5425,7 @@ export default function Marketplace() {
           : "Listing saved. It will publish automatically once all account requirements are met."
         : existing ? "Listing updated and resubmitted for admin approval." : "Seller listing submitted for admin approval.");
     } else {
-      setSellers((current) => existing ? current.map((item) => item.id === existing.id ? listing : item) : [listing, ...current]);
+      setSellers((current) => existing ? current.map((item) => item.id === existing.id ? listing : item) : [...current, listing]);
       setLastUpdated(new Date());
       setNotice(existing ? "Listing updated in this browser." : "Saved in this browser as pending. Connect Supabase to enable real admin review.");
     }
@@ -6424,8 +6430,8 @@ export default function Marketplace() {
           {siteContentLoaded
             ? <>
               <div className="admin-card-columns-settings">
-                <div className="admin-queue-heading"><div><span>MARKETPLACE LAYOUT</span><h3>Cards per column</h3></div></div>
-                <p className="admin-translation-help">Set seller and buyer panels independently. Each column displays the selected number of cards before continuing into the next column. The minimum is one card.</p>
+                <div className="admin-queue-heading"><div><span>MARKETPLACE LAYOUT</span><h3>Cards per row or column</h3></div></div>
+                <p className="admin-translation-help">Seller listings fill down each column, then continue in the next column to the right. Buyer requests continue down each column. Set each layout independently; the minimum is one card.</p>
                 <div className="admin-card-columns-forms">
                   <form className="admin-card-columns-form" onSubmit={(event) => void saveCardsPerColumn("seller", event)}>
                     <label className="field-label" htmlFor="admin-seller-cards-per-column">Seller cards per column
@@ -6778,7 +6784,7 @@ export default function Marketplace() {
       {!marketHoursLoaded ? <section className="market-closed-notice"><span>MARKET STATUS</span><h2>Checking market hours</h2><p>Listings will appear once the current market schedule is verified.</p></section>
         : marketIsOpen ? <>
       <section className="listing-section seller-section" aria-labelledby="seller-heading"><div className="section-head"><div className="section-title-wrap"><span className="section-index">01</span><div><div className="section-kicker">AGRICULTURAL PRODUCE</div><div className="section-heading-line"><h2 id="seller-heading">On the market <span className="count-badge">{visibleSellers.length}</span></h2><button className="produce-stats-trigger" type="button" aria-haspopup="dialog" onClick={(event) => openProduceStats("sellerListings", event.currentTarget)}>Market graph</button></div></div></div><div className="section-controls"><button className="button button-dark section-post" type="button" disabled={busyActions.has("open-sell")} onClick={() => void openListing("sell")}>{busyActions.has("open-sell") ? "Opening…" : <><Plus size={15} /> Sell produce</>}</button><button className="round-control" type="button" aria-label="Scroll seller listings left" onClick={() => scrollRail(sellerRail.current, -1)}><ArrowLeft size={17} /></button><button className="round-control" type="button" aria-label="Scroll seller listings right" onClick={() => scrollRail(sellerRail.current, 1)}><ArrowRight size={17} /></button></div></div>
-        {query && !visibleSellers.length ? <div className="empty-search">{marketplaceSearchLoading ? "Searching products…" : `No products match “${query}”.`}</div> : <div className="seller-rail" ref={sellerRail} style={{ gridTemplateRows: `repeat(${sellerCardsPerColumn}, max-content)` }}>{visibleSellers.map((listing) => {
+        {query && !visibleSellers.length ? <div className="empty-search">{marketplaceSearchLoading ? "Searching products…" : `No products match “${query}”.`}</div> : <div className="seller-rail" ref={sellerRail} style={{ "--seller-cards-per-column": sellerCardsPerColumn } as CSSProperties}>{visibleSellers.map((listing) => {
           const isReserved = Boolean(listing.reservation_status) || listing.marketplace_state === "reserved";
           const isCheckoutUnavailable = (listing.marketplace_state != null && listing.marketplace_state !== "available") || listing.is_active === false || listing.status !== "approved";
           const isOwnListing = role === "user" && (listing.is_own || listing.user_id === userId);
@@ -6830,7 +6836,7 @@ export default function Marketplace() {
                   <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.minimum_purchase_unit ?? listing.unit)}</strong>
                 </div>
               </div>
-              <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</div>{listing.comment && <span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "grade")} title={`Grade: ${listing.comment}`} data-no-translate>{listing.comment}</span>}</div>
+              <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</div></div>
               <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span>
                 {!isReserved && <button className="seller-more-details marketplace-card-positioned" type="button" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "moreDetails")} onClick={() => {
                   setListingDetailsSeller(listing);
@@ -6899,6 +6905,7 @@ export default function Marketplace() {
             <div><dt>Price per {formatWeightUnit(listingDetailsSeller.unit)}</dt><dd>{money(listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
             <div><dt>Product is located in</dt><dd data-no-translate>{listingDetailsSeller.location}</dd></div>
             <div><dt>Estimated arrival</dt><dd>Within {deliveryDays} calendar {deliveryDays === 1 ? "day" : "days"} after payment is confirmed</dd></div>
+            {listingDetailsSeller.other_details && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsSeller.other_details}</dd></div>}
           </dl>
         </>;
       })()}
@@ -6953,8 +6960,9 @@ export default function Marketplace() {
           <SelectField label="Estimated arrival after payment confirmation (calendar days)" name="estimated_delivery_days" defaultValue={String(editingMarketPost.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
           <div className="field-row">
             <Field label="Variety (optional)" name="color" defaultValue={editingMarketPost.color ?? ""} maxLength={60} />
-            <Field label="Other details (optional)" name="comment" defaultValue={editingMarketPost.comment ?? ""} maxLength={100} />
+            <Field label="Grade (optional)" name="comment" defaultValue={editingMarketPost.comment ?? ""} maxLength={100} />
           </div>
+          <label className="field-label">Other details (optional)<textarea className="text-input seller-other-details-input" name="other_details" rows={3} maxLength={500} placeholder="Add any other useful product information" defaultValue={editingMarketPost.other_details ?? ""} /></label>
           <div className="field-row seller-pricing-row">
             <Field label={`Your price per ${editingMarketPriceUnit === "kg" ? "kg" : "ton"}`} name="price" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.seller_price ?? editingMarketPost.price} required />
             <SelectField label="Price unit" name="price_unit" defaultValue={editingMarketPriceUnit}
@@ -7086,6 +7094,7 @@ export default function Marketplace() {
             <label className="field-label">Variety (optional)<input className="text-input" name="color" maxLength={60} placeholder="e.g. White maize" defaultValue={editingSeller?.color ?? ""} /></label>
             <label className="field-label">Grade (optional)<input className="text-input" name="comment" maxLength={100} placeholder="e.g. Grade 1" defaultValue={editingSeller?.comment ?? ""} /></label>
           </div>
+          <label className="field-label">Other details (optional)<textarea className="text-input seller-other-details-input" name="other_details" rows={3} maxLength={500} placeholder="Add any other useful product information" defaultValue={editingSeller?.other_details ?? ""} /></label>
           <div className="field-row field-row-weight seller-stock-row">
             <Field label="Total available stock" name="weight" type="number" min="0.01" step="any" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller?.weight ?? "" : ""} required />
             <SelectField label="Unit" name="unit" defaultValue={isWeightUnit(editingSeller?.unit) ? editingSeller.unit : sellerStockUnit} options={[["kg", "Kilograms (kg)"], ["tons", "Tons (t)"]]}
