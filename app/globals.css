@@ -1038,6 +1038,11 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-order-status.completed { background: #e2f1e4; color: #315d3b !important; font-weight: 700; }
 .admin-commerce-order-details { display: grid; gap: 8px; padding: 12px 14px; border-top: 1px solid #e2e8df; }
 .admin-commerce-order-details > p { margin: 0; color: #667366; font-size: 10px; }
+.admin-buyer-info { display: grid; justify-items: start; gap: 5px; padding: 9px 10px; background: #f2f5ef; color: #596653; font-size: 10px; }
+.admin-buyer-info > p { margin: 0; overflow-wrap: anywhere; }
+.admin-buyer-info > p:first-child { color: #455644; }
+.admin-buyer-info > p:first-child strong { color: #304b39; }
+.admin-buyer-info .admin-payment-proof-link { margin-top: -1px; }
 .admin-shipment-groups { display: grid; gap: 8px; }
 .admin-shipment-group { display: grid; justify-items: start; gap: 6px; padding: 11px 12px; border: 1px solid #d6e0d1; border-left: 3px solid #718a65; background: #f5f8f2; color: #455644; font-size: 11px; }
 .admin-shipment-group > strong { color: #304b39; font-size: 12px; }

@@ -15,6 +15,7 @@ type Item = {
   id: string;
   inventory_state?: string;
   seller_id: string | null;
+  seller_name?: string | null;
   produce_name: string;
   weight: string | number;
   unit: string;
@@ -388,19 +389,19 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
           <span className={`admin-order-status${orderNeedsAdminAttention(order) ? " needs-action" : orderIsCompleted(order) ? " completed" : ""}`}>{orderQueueLabel(order, filter, reviewNow)}</span>
         </summary>
         <div className="admin-commerce-order-details">
-        <p>{canProcessOrders && `${money(order.total_amount, order.currency)} · `}Created {new Date(order.created_at).toLocaleString()}</p>
+        {canProcessOrders ? <div className="admin-buyer-info">
+          <p><strong>{order.payment_status === "paid" ? "Buyer paid:" : order.payment_status === "payment_submitted" ? "Payment submitted:" : "Order total:"}</strong> {money(order.total_amount, order.currency)} · Created {new Date(order.created_at).toLocaleString()}</p>
+          <p><strong>Buyer:</strong> <strong>{order.buyer_name}</strong>{!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}{!isStaff && order.buyer_phone ? ` · ${order.buyer_phone}` : ""}</p>
+          {order.payment_proof_url && <p className="admin-payment-proof-link"><a className="certificate-file-link" href={order.payment_proof_url} target="_blank" rel="noreferrer">Open submitted payment proof</a></p>}
+          <p>Delivery: {order.delivery_address}, {order.delivery_district}, {order.delivery_region}, {order.delivery_country}</p>
+          {order.payment_reference && <p>Buyer payment reference: <strong>{order.payment_reference}</strong>{order.payment_note ? ` · ${order.payment_note}` : ""}</p>}
+          {order.payment_rejection_reason && <p className="commerce-warning">Previous payment rejection reason: {order.payment_rejection_reason}</p>}
+        </div> : <p>Created {new Date(order.created_at).toLocaleString()}</p>}
         {canProcessOrders && order.payment_status === "payment_submitted" && order.payment_submitted_at &&
           <p className={paymentReviewIsOverdue(order, reviewNow) ? "commerce-warning" : "commerce-note"}>
             Payment proof submitted {new Date(order.payment_submitted_at).toLocaleString()} · 24-hour review target
             {paymentReviewIsOverdue(order, reviewNow) ? " · OVERDUE" : ` · due ${new Date(Date.parse(order.payment_submitted_at) + 24 * 60 * 60 * 1000).toLocaleString()}`}
           </p>}
-        {canProcessOrders && <>
-          <p>Buyer: {order.buyer_name}{!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}{!isStaff && order.buyer_phone ? ` · ${order.buyer_phone}` : ""}</p>
-          <p>Delivery: {order.delivery_address}, {order.delivery_district}, {order.delivery_region}, {order.delivery_country}</p>
-        </>}
-        {canProcessOrders && order.payment_reference && <p>Buyer payment reference: <strong>{order.payment_reference}</strong>{order.payment_note ? ` · ${order.payment_note}` : ""}</p>}
-        {canProcessOrders && order.payment_proof_url && <p><a className="certificate-file-link" href={order.payment_proof_url} target="_blank" rel="noreferrer">Open submitted payment proof</a></p>}
-        {canProcessOrders && order.payment_rejection_reason && <p className="commerce-warning">Previous payment rejection reason: {order.payment_rejection_reason}</p>}
         {canProcessOrders && order.payment_stock_conflict && <p className="commerce-warning">
           {order.payment_stock_conflict_resolution === "refund_due"
             ? `Payment was confirmed; stock was not reserved and a refund is due. ${order.payment_stock_conflict_note ?? ""}`
@@ -487,6 +488,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
               const sellerAmount = items.reduce((total, item) => total + Number(item.seller_amount), 0);
               return <div className="admin-payout-group" key={payoutKey}>
                 <strong>Seller payout · {items.length} {items.length === 1 ? "item" : "items"}</strong>
+                <span>Seller: <strong>{firstItem.seller_name || "Name unavailable"}</strong></span>
                 <span>Order {order.control_number}{firstItem.shipping_carrier && firstItem.tracking_number
                   ? ` · ${firstItem.shipping_carrier} tracking ${firstItem.tracking_number}`
                   : " · No shared shipment tracking"}</span>

@@ -150,6 +150,19 @@ export async function GET(request: Request) {
     console.error("Admin could not load marketplace orders", error);
     return NextResponse.json({ error: "Could not load marketplace orders." }, { status: 503 });
   }
+  const sellerIds = canProcessOrders
+    ? [...new Set<string>((data ?? []).flatMap((order: { items?: { seller_id?: unknown }[] }) =>
+      (order.items ?? []).map((item) => item.seller_id).filter((sellerId): sellerId is string => typeof sellerId === "string"),
+    ))]
+    : [];
+  const { data: sellerAccounts, error: sellerAccountsError } = sellerIds.length
+    ? await admin.from("website_accounts").select("id, display_name").in("id", sellerIds)
+    : { data: [], error: null };
+  if (sellerAccountsError) {
+    console.error("Admin could not load marketplace seller names", sellerAccountsError);
+    return NextResponse.json({ error: "Could not load marketplace seller names." }, { status: 503 });
+  }
+  const sellerNames = new Map((sellerAccounts ?? []).map((account) => [account.id, account.display_name]));
   try {
     const ordersById = new Map((data ?? []).map((order) => [order.id, order]));
     const signedOrders = await Promise.all(orderIds.map(async (id) => {
@@ -184,6 +197,9 @@ export async function GET(request: Request) {
         const payout_group_key = marketplacePayoutGroupKey(item.order_id, item.seller_id, receiptPath ?? null);
         const safeItemWithContact = {
           ...safeItem,
+          ...(canProcessOrders && typeof item.seller_id === "string"
+            ? { seller_name: sellerNames.get(item.seller_id) ?? null }
+            : {}),
           ...(staffAccess ? {} : { seller_email: sellerEmail }),
           ...(!canResolveDisputes ? { dispute_reason: null } : { dispute_reason: disputeReason }),
         };
