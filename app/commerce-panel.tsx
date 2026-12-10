@@ -1087,78 +1087,27 @@ export default function CommercePanel({ onNotice, onCounters }: {
     const photos = listing
       ? [listing.signed_image_url, ...listing.signed_image_gallery_urls].filter((url): url is string => Boolean(url))
       : [];
-    if (!listing) {
-      return <div className="commerce-cart-item-card" key={item.id}>
-        <div className="commerce-cart-product-details">
-          <div className="commerce-cart-product-photo-column"><div className="commerce-cart-product-image"><span>No photo</span></div></div>
-          <div className="commerce-cart-product-information">
-            <h4>{item.produce_name}</h4>
-            <p className="commerce-note">Listing details are no longer available.</p>
-          </div>
-          <div className="commerce-cart-product-actions">
-            <span className="commerce-cart-item-status">Unavailable</span>
-            <span className="commerce-cart-product-action-spacer" />
-            <button className="button button-outline commerce-cart-remove" type="button" disabled>Remove</button>
-          </div>
-        </div>
-        <aside className="commerce-cart-order-preview">
-          <h4>You are ordering</h4>
-          <p className="commerce-cart-order-quantity">{quantity} {formatWeightUnit(item.unit)}</p>
-          <p className="commerce-cart-order-total">For the total price of <strong>{amount(item.total_price, item.currency)}</strong></p>
-        </aside>
-      </div>;
-    }
-
-    const availableWeight = Math.max(0, Number(listing.available_weight));
-    const minimumQuantity = Math.min(Number(listing.minimum_purchase_weight), availableWeight);
-    const quantityValid = availableWeight > 0 && quantity <= availableWeight &&
-      (quantity >= minimumQuantity || quantity === availableWeight);
-    const marketListed = listing.is_active && listing.status === "approved" &&
-      listing.marketplace_state === "available" && quantityValid;
-    const itemStatus = marketListed ? "Listed"
-      : listing.marketplace_state === "reserved" ? "Reserved"
-        : listing.marketplace_state === "available" ? "Update quantity" : "Unavailable";
-
-    return <div className="commerce-cart-item-card" key={item.id}>
-      <div className="commerce-cart-product-details">
-        <div className="commerce-cart-product-photo-column">
-          <div className="commerce-cart-product-image">
-            {photos[0] ? <Image src={photos[0]} alt={item.produce_name} width={96} height={96} unoptimized /> : <span>No photo</span>}
-          </div>
-          {photos.length > 0 && <button className="commerce-cart-view-photos" type="button" onClick={() => setCartPhotoGallery({ images: photos, produce: item.produce_name, index: 0 })}>View photos</button>}
-        </div>
-        <div className="commerce-cart-product-information">
-          <h4>{item.produce_name}</h4>
-          <dl className="commerce-cart-product-rows">
+    return <article className="commerce-cart-pending-item" key={item.id}>
+      <div className="commerce-cart-pending-item-information">
+        <h4>{item.produce_name}</h4>
+        {listing
+          ? <dl className="commerce-cart-product-rows">
             {listing.color && <div><dt>Variety:</dt><dd>{listing.color}</dd></div>}
             <div><dt>Available:</dt><dd>{listing.available_weight} {formatWeightUnit(listing.unit)}</dd></div>
-            <div><dt>Min order:</dt><dd>{minimumQuantity} {formatWeightUnit(listing.unit)}</dd></div>
+              <div><dt>Min order:</dt><dd>{Math.min(Number(listing.minimum_purchase_weight), Number(listing.available_weight))} {formatWeightUnit(listing.unit)}</dd></div>
             {listing.comment && <div className="commerce-cart-product-row-grade"><dt>Grade:</dt><dd>{listing.comment}</dd></div>}
             <div className="commerce-cart-product-row-price"><dt>Price:</dt><dd>{amount(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</dd></div>
             <div className="commerce-cart-product-row-location"><dt>Location:</dt><dd>{[listing.street, listing.district, listing.region, listing.country].filter(Boolean).join(", ") || "Location not provided"}</dd></div>
           </dl>
-        </div>
-        <div className="commerce-cart-product-actions">
-          <span className={`commerce-cart-item-status${marketListed ? " is-available" : ""}`}>{itemStatus}</span>
-          <span className="commerce-cart-product-action-spacer" />
-          <button className="button button-outline commerce-cart-remove" type="button" aria-label={`Remove ${item.produce_name} from cart`} disabled>Remove</button>
-        </div>
+          : <p className="commerce-note">Listing details are no longer available.</p>}
+        {photos.length > 0 && <button className="commerce-cart-view-photos" type="button" onClick={() => setCartPhotoGallery({ images: photos, produce: item.produce_name, index: 0 })}>View more photos</button>}
       </div>
-      <aside className="commerce-cart-order-preview" aria-label={`Your order for ${item.produce_name}`}>
-        <h4>You are ordering</h4>
-        <p className="commerce-cart-order-quantity">{quantity} {formatWeightUnit(listing.unit)}</p>
-        <p className="commerce-cart-order-total">For the total price of <strong>{amount(item.total_price, item.currency)}</strong></p>
-        <div className="commerce-cart-quantity-control">
-          <span>Change quantity</span>
-          <div className="commerce-cart-quantity" aria-label={`Quantity of ${item.produce_name}`}>
-            <button className="button button-outline" type="button" aria-label={`Decrease ${item.produce_name} quantity`} disabled>−</button>
-            <input className="text-input commerce-cart-quantity-input" aria-label={`Set quantity of ${item.produce_name}`} type="number" value={quantity} disabled readOnly />
-            <span>{formatWeightUnit(listing.unit)}</span>
-            <button className="button button-outline" type="button" aria-label={`Increase ${item.produce_name} quantity`} disabled>+</button>
-          </div>
-        </div>
-      </aside>
-    </div>;
+      <div className="commerce-cart-pending-item-summary">
+        <span>{orderItemStatusLabel(item)}</span>
+        <strong>{quantity} {formatWeightUnit(item.unit)}</strong>
+        <strong>{amount(item.total_price, item.currency)}</strong>
+      </div>
+    </article>;
   };
   const renderBuyerOrder = (order: BuyerOrder, history = false, paymentFormAfterItems = false) => {
     const shipmentGroups = new Map<string, OrderItem[]>();
@@ -1236,36 +1185,19 @@ export default function CommercePanel({ onNotice, onCounters }: {
     }}>{busy === `hide-buyer-history-${order.id}` ? "Removing…" : "Delete from history"}</button>}
     {!paymentFormAfterItems && paymentForm}
     {paymentFormAfterItems ? <>
-      <div className="commerce-cart-snapshot-items" aria-label="Items in this order">
+      <div className="commerce-cart-pending-items" aria-label="Items in this order">
         {(order.items ?? []).map(renderPendingCartItem)}
       </div>
-      <section className="commerce-cart-checkout commerce-cart-saved-checkout" aria-label={`Saved delivery details for order ${order.control_number}`}>
-        <div className="commerce-cart-checkout-heading">
-          <h4>Delivery and order form</h4>
-        </div>
-        <ul className="commerce-cart-order-summary" aria-label="Items included in this order">
-          {(order.items ?? []).map((item) => <li key={item.id}>
-            <span>{item.produce_name}</span>
-            <strong>{item.weight} {formatWeightUnit(item.unit)} · {amount(item.total_price, item.currency)}</strong>
-          </li>)}
-        </ul>
-        <p className="commerce-total">Cart total ({(order.items ?? []).length} {(order.items ?? []).length === 1 ? "item" : "items"}) <strong>{amount(order.total_amount, order.currency)}</strong></p>
-        <div className="commerce-checkout commerce-cart-saved-form">
-          <p className="commerce-note">Buy now submits all {(order.items ?? []).length} cart items in one order. The listings are temporarily reserved while sellers confirm availability, which may take up to 6 hours. Items marked unavailable are excluded from payment; items without a seller response by the deadline are cancelled and released back to the market. Once sellers have responded, you can pay for the confirmed items within the 2-hour payment window.</p>
-          <fieldset className="commerce-cart-saved-delivery-fields" disabled>
-            <label className="field-label">Your name (Buyer)<input className="text-input" value={order.buyer_name} readOnly /></label>
-            <label className="field-label">Phone number<input className="text-input" value={order.buyer_phone} readOnly /></label>
-            <div className="field-row">
-              <label className="field-label">Country<input className="text-input" value={order.delivery_country} readOnly /></label>
-              <label className="field-label">Region<input className="text-input" value={order.delivery_region} readOnly /></label>
-            </div>
-            <div className="field-row">
-              <label className="field-label">District<input className="text-input" value={order.delivery_district} readOnly /></label>
-              <label className="field-label">Street / delivery address<input className="text-input" value={order.delivery_address} readOnly /></label>
-            </div>
-          </fieldset>
-          <button className="button button-dark" type="button" disabled>Buy now</button>
-        </div>
+      <section className="commerce-cart-delivery-summary" aria-label={`Delivery details for order ${order.control_number}`}>
+        <h4>Delivery details</h4>
+        <dl>
+          <div><dt>Name:</dt><dd>{order.buyer_name}</dd></div>
+          <div><dt>Phone number:</dt><dd>{order.buyer_phone}</dd></div>
+          <div><dt>Country:</dt><dd>{order.delivery_country}</dd></div>
+          <div><dt>Region:</dt><dd>{order.delivery_region}</dd></div>
+          <div><dt>District:</dt><dd>{order.delivery_district}</dd></div>
+          <div><dt>Street / delivery address:</dt><dd>{order.delivery_address}</dd></div>
+        </dl>
       </section>
       {paymentForm}
     </> : <>
@@ -1469,10 +1401,10 @@ export default function CommercePanel({ onNotice, onCounters }: {
         </details>
       </div> : <p className="commerce-note">No private produce offers yet. You can send offers to buyer requests directly from the market.</p>}
     </section>}
-    {activeTab === "cart" && <section className="commerce-section commerce-order-section">
-      <h3>My cart ({cartProductCount} {cartProductCount === 1 ? "item" : "items"})</h3>
-      {data.cartItems.length || cartAwaitingPaymentOrders.length ? <>
-        {data.cartItems.length > 0 && <div className="commerce-cart-layout">
+    {activeTab === "cart" && <>
+    <section className="commerce-section commerce-order-section">
+      <h3>My cart ({data.cartItems.length})</h3>
+      {data.cartItems.length ? <div className="commerce-cart-layout">
           <div className="commerce-cart-items">
             <div className="commerce-cart-items-heading">
               <h4>Items to order</h4>
@@ -1630,18 +1562,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
               <button className="button button-dark" type="submit" disabled={busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{busy === "checkout" ? "Submitting…" : "Buy now"}</button>
             </form>
           </aside>
-        </div>}
-        {cartAwaitingPaymentOrders.length > 0 && <section className="commerce-cart-pending-orders" aria-labelledby="commerce-cart-pending-orders-heading">
-          <div className="commerce-cart-items-heading">
-            <h4 id="commerce-cart-pending-orders-heading">Awaiting you to pay</h4>
-            <span>{cartAwaitingPaymentOrders.length} {cartAwaitingPaymentOrders.length === 1 ? "order" : "orders"}</span>
-          </div>
-          <div className="commerce-cart-pending-order-list">
-            {cartAwaitingPaymentOrders.map((order) => renderBuyerOrder(order, false, true))}
-          </div>
-        </section>}
-      </> : <p className="commerce-note">Your cart is empty. Add a product from the market to begin.</p>}
+        </div> : <p className="commerce-note">Your cart is empty. Add a product from the market to begin.</p>}
+    </section>
+    {cartAwaitingPaymentOrders.length > 0 && <section className="commerce-section commerce-order-section commerce-cart-pending-orders" aria-labelledby="commerce-cart-pending-orders-heading">
+      <h3 id="commerce-cart-pending-orders-heading">Awaiting you to pay <span className="commerce-section-count">{cartAwaitingPaymentOrders.length}</span></h3>
+      <div className="commerce-cart-pending-order-list">
+        {cartAwaitingPaymentOrders.map((order) => renderBuyerOrder(order, false, true))}
+      </div>
     </section>}
+    </>}
     {activeTab === "buying" && <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
         <div><h3>Buying orders</h3><p>Track payment, delivery, and completed purchases.</p></div>

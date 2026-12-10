@@ -946,18 +946,23 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-collection-tools { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; gap: 10px; }
 .commerce-cart-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr); align-items: start; gap: 12px; }
 .commerce-cart-items { display: grid; min-width: 0; gap: 7px; }
-.commerce-cart-pending-orders { display: grid; gap: 9px; margin-top: 14px; padding: 14px; border: 1px solid #dfe5dc; background: #f7f8f4; }
+.commerce-cart-pending-orders { display: grid; gap: 9px; margin-top: 14px; background: #f7f8f4; }
 .commerce-cart-pending-order-list { display: grid; gap: 7px; }
 .commerce-cart-pending-order { background: #f7f9f4; }
 .commerce-cart-pending-order > .commerce-order-summary { background: #f3f6ef; }
 .commerce-cart-pending-order > .commerce-order-summary:hover { background: #edf2e8; }
-.commerce-cart-snapshot-items { display: grid; gap: 7px; padding-top: 8px; }
-.commerce-cart-saved-checkout { margin-top: 2px; }
-.commerce-cart-saved-delivery-fields { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.commerce-cart-saved-delivery-fields .field-label { margin: 0; }
-.commerce-cart-saved-delivery-fields .text-input:disabled { opacity: 1; background: #fff; color: #445b49; cursor: default; }
-.commerce-cart-saved-delivery-heading { display: grid; gap: 3px; }
-.commerce-cart-saved-delivery-heading small { color: #758174; font-size: 9px; }
+.commerce-cart-pending-items { display: grid; gap: 7px; padding-top: 8px; }
+.commerce-cart-pending-item { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px; border: 1px solid #e2e8df; background: #fff; }
+.commerce-cart-pending-item-information { min-width: 0; display: grid; gap: 6px; }
+.commerce-cart-pending-item-information > h4 { margin: 0; color: #304b39; font-family: var(--font-display), Georgia, serif; font-size: 17px; font-weight: 600; }
+.commerce-cart-pending-item-summary { display: grid; justify-items: end; align-content: start; gap: 5px; color: #405544; font-size: 10px; text-align: right; }
+.commerce-cart-pending-item-summary > span { color: #758174; }
+.commerce-cart-delivery-summary { display: grid; gap: 8px; padding: 10px 12px; background: #f1f4ee; }
+.commerce-cart-delivery-summary > h4 { margin: 0; color: #304b39; font-size: 12px; }
+.commerce-cart-delivery-summary > dl { display: grid; gap: 5px; margin: 0; }
+.commerce-cart-delivery-summary > dl > div { min-width: 0; display: grid; grid-template-columns: minmax(110px, auto) minmax(0, 1fr); gap: 8px; }
+.commerce-cart-delivery-summary dt { color: #758174; font-size: 10px; font-weight: 650; }
+.commerce-cart-delivery-summary dd { min-width: 0; margin: 0; overflow-wrap: anywhere; color: #304b39; font-size: 10px; font-weight: 650; }
 .commerce-cart-items-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .commerce-cart-items-heading h4 { margin: 0; color: #405544; font-size: 12px; }
 .commerce-cart-items-heading > span { color: #788277; font-size: 9px; white-space: nowrap; }
@@ -1030,6 +1035,9 @@ h1, h2, h3, p { margin-top: 0; }
   .commerce-cart-layout { grid-template-columns: minmax(0, 1fr); }
   .commerce-cart-item-card { grid-template-columns: minmax(0, 1fr); }
   .commerce-cart-order-preview { border-top: 1px solid #dfe5dc; border-left: 0; }
+  .commerce-cart-pending-item { grid-template-columns: minmax(0, 1fr); }
+  .commerce-cart-pending-item-summary { grid-template-columns: repeat(3, auto); justify-items: start; justify-content: start; text-align: left; }
+  .commerce-cart-delivery-summary > dl > div { grid-template-columns: minmax(95px, auto) minmax(0, 1fr); }
 }
 .commerce-order-search, .commerce-order-filter { display: grid; gap: 5px; margin: 0; color: #526052; font-size: 9px; font-weight: 650; }
 .commerce-order-search .text-input, .commerce-order-filter .text-input { min-height: 36px; font-size: 10px; }
@@ -1126,7 +1134,6 @@ h1, h2, h3, p { margin-top: 0; }
   .admin-payment-method-row { grid-template-columns: minmax(0, 1fr); }
   .commerce-checkout .field-row { grid-template-columns: 1fr; }
   .commerce-cart-checkout .commerce-checkout .field-row { grid-template-columns: 1fr; }
-  .commerce-cart-saved-delivery-fields .field-row { grid-template-columns: 1fr; }
   .commerce-order-tools { grid-template-columns: 1fr; }
   .commerce-collection-tools { grid-template-columns: 1fr; }
   .commerce-cart-product-details { grid-template-columns: 64px minmax(0, 1fr); gap: 7px; padding: 7px; }
