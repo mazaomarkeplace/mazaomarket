@@ -34,11 +34,11 @@ export default function PayoutMethodDetails({
   return <div className={className}>
     <strong>{heading}</strong>
     {methodLabel && item.payout_provider && item.payout_account_name && item.payout_account_number ? <>
-      <span>Method: {methodLabel}</span>
-      <span>{providerLabel}: {item.payout_provider}</span>
-      <span>{accountNameLabel}: {item.payout_account_name}</span>
-      <span>{accountNumberLabel}: {item.payout_account_number}</span>
-      {item.payout_reference_number && <span>Payment Reference Number: {item.payout_reference_number}</span>}
+      <span>Method: <strong>{methodLabel}</strong></span>
+      <span>{providerLabel}: <strong>{item.payout_provider}</strong></span>
+      <span>{accountNameLabel}: <strong>{item.payout_account_name}</strong></span>
+      <span>{accountNumberLabel}: <strong>{item.payout_account_number}</strong></span>
+      {item.payout_reference_number && <span>Payment Reference Number: <strong>{item.payout_reference_number}</strong></span>}
       {item.payout_method_snapshot_at && <small>Details captured {new Date(item.payout_method_snapshot_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</small>}
     </> : <span className="commerce-warning">{missingMessage}</span>}
   </div>;

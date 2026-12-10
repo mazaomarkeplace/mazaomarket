@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { Paperclip } from "lucide-react";
 
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import { formatWeightUnit } from "@/lib/weight-units";
@@ -531,7 +532,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                 <strong>Total seller payout: {money(sellerAmount, firstItem.currency)}</strong>
                 <PayoutMethodDetails className="admin-payout-bank-details" item={firstItem} heading="Payout method used for this payout" missingMessage="No payout method details were recorded for this payout." />
                 {firstItem.payout_reference && <span>Transaction reference: {firstItem.payout_reference}</span>}
-                {firstItem.payout_receipt_url && <a className="certificate-file-link" href={firstItem.payout_receipt_url} target="_blank" rel="noreferrer">Open seller payout receipt</a>}
+                {firstItem.payout_receipt_url && <a className="admin-payout-receipt-link" href={firstItem.payout_receipt_url} target="_blank" rel="noreferrer" aria-label="Open seller payout receipt" title="Open seller payout receipt"><Paperclip size={16} aria-hidden="true" /></a>}
               </div>;
             })}
           </div>;
@@ -545,7 +546,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
             {(canResolveDisputes || !isStaff) && item.dispute_reason && <p className="commerce-warning">Buyer dispute: {item.dispute_reason}</p>}
             {canProcessOrders && item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
             {canProcessOrders && item.status === "payout_paid" && !item.payout_group_key && <PayoutMethodDetails className="admin-payout-bank-details" item={item} heading="Payout method used" missingMessage="No payout method details were recorded for this payout." />}
-            {canProcessOrders && item.payout_receipt_url && !item.payout_group_key && <small><a className="certificate-file-link" href={item.payout_receipt_url} target="_blank" rel="noreferrer">Open seller payout receipt</a></small>}
+            {canProcessOrders && item.payout_receipt_url && !item.payout_group_key && <a className="admin-payout-receipt-link" href={item.payout_receipt_url} target="_blank" rel="noreferrer" aria-label="Open seller payout receipt" title="Open seller payout receipt"><Paperclip size={16} aria-hidden="true" /></a>}
             {canRecordRefunds && item.refund_reference && <small>Buyer refund reference: {item.refund_reference}</small>}
           </div>
           {["paid", "shipped"].includes(item.status) && (!item.shipping_carrier?.trim() || !item.tracking_number?.trim()) && <small className="commerce-warning">The seller must enter both carrier and tracking number before delivery can be confirmed.</small>}
