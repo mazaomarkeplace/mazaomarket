@@ -2273,6 +2273,49 @@ h1, h2, h3, p { margin-top: 0; }
 
 .marketplace-card-positioned { translate: var(--marketplace-card-position-desktop, 0 0); }
 .seller-name-row, .seller-price-row, .seller-meta { justify-content: var(--marketplace-card-justify, space-between); }
+
+.commerce-order-tools.commerce-seller-order-tools {
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 220px);
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.commerce-seller-order-tools .commerce-order-search-compact {
+  min-width: 0;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid #d8ded5;
+  border-radius: 2px;
+  background: #fff;
+  color: #738071;
+}
+.commerce-seller-order-tools .commerce-order-search-compact:focus-within { border-color: #789c68; }
+.commerce-seller-order-tools .commerce-order-search-compact .text-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.commerce-seller-order-tools .commerce-order-filter-compact {
+  justify-self: end;
+  width: min(220px, 100%);
+}
+.commerce-seller-order-tools .commerce-order-filter-compact .text-input { min-height: 36px; }
+.commerce-seller-order-group-active > .commerce-order-summary > span:first-child > .commerce-seller-order-number { font-size: 12px; }
+
+@media (max-width: 700px) {
+  .commerce-order-tools.commerce-seller-order-tools { grid-template-columns: 1fr; }
+  .commerce-seller-order-tools .commerce-order-filter-compact { justify-self: stretch; width: 100%; }
+}
 .seller-name-color { justify-content: var(--marketplace-card-specs-justify, flex-start); }
 .seller-name-row h3 { color: var(--marketplace-card-element-color, var(--marketplace-card-title-color, inherit)); font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-title-desktop-size, 17px)); text-align: var(--marketplace-card-text-align, left); }
 .seller-color-tag, .seller-comment { color: var(--marketplace-card-element-color, var(--marketplace-card-details-color, #788277)); font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 9px)); }

@@ -2,7 +2,7 @@
 
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Paperclip, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Paperclip, Search, X } from "lucide-react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import PrivateOfferForm from "./private-offer-form";
@@ -1326,9 +1326,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
     const groupStatus = statusLabels.size === 1 ? [...statusLabels][0] : "Multiple item statuses";
     const sellerTotal = items.reduce((total, item) => total + Number(item.seller_amount), 0);
     const groupKey = firstItem.order?.id ?? firstItem.id;
-    return <details className="commerce-order commerce-seller-order-group" key={`${history ? "history-" : ""}${groupKey}`}>
+    return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}`} key={`${history ? "history-" : ""}${groupKey}`}>
       <summary className="commerce-order-summary">
-        <span><strong>Order {firstItem.order?.control_number}</strong><small>{items.length} {items.length === 1 ? "product" : "products"}</small></span>
+        <span><strong className="commerce-seller-order-number">Order {firstItem.order?.control_number}</strong><small>{items.length} {items.length === 1 ? "product" : "products"}</small></span>
         <span className="commerce-order-summary-status">{groupStatus}</span>
         <strong className="commerce-order-summary-total">{amount(sellerTotal, firstItem.currency)}</strong>
         {history
@@ -1627,9 +1627,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
         <div><h3>Selling orders</h3><p>Confirm product availability, dispatch paid orders, and track payouts.</p></div>
         <span className="commerce-section-count">{data.sellerOpenOrdersCount} active</span>
       </div>
-      <div className="commerce-order-tools">
-        <label className="commerce-order-search">Search selling orders<input className="text-input" type="search" value={sellerOrderSearch} placeholder="Order number or product" onChange={(event) => { setSellerOrderSearch(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }} /></label>
-        <label className="commerce-order-filter">Status<select className="text-input" value={sellerStatusFilter} onChange={(event) => { setSellerStatusFilter(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }}>
+      <div className="commerce-order-tools commerce-seller-order-tools">
+        <label className="commerce-order-search commerce-order-search-compact">
+          <Search size={16} aria-hidden="true" />
+          <input className="text-input" aria-label="Search selling orders" type="search" value={sellerOrderSearch} placeholder="Order number or product" onChange={(event) => { setSellerOrderSearch(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }} />
+        </label>
+        <label className="commerce-order-filter commerce-order-filter-compact"><select className="text-input" aria-label="Filter selling orders by status" value={sellerStatusFilter} onChange={(event) => { setSellerStatusFilter(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }}>
         <option value="all">All statuses</option><option value="awaiting_seller">Awaiting you to confirm availability</option><option value="awaiting_payment">Awaiting buyer to pay</option><option value="payment_submitted">Buyer submitted payment for verification</option><option value="paid">Buyer payment verified. Deliver the order and submit carrier and tracking number.</option><option value="shipped">You submitted tracking details. Awaiting delivery confirmation.</option><option value="delivered">Order delivered. Awaiting buyer to confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Your payout is due</option><option value="payout_paid">Your payout has been sent, view receipt.</option><option value="refund_due">Refund due</option><option value="refunded">Refunded</option><option value="unavailable">Unavailable</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
