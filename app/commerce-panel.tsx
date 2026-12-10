@@ -2,7 +2,7 @@
 
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, Paperclip, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Paperclip, X } from "lucide-react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import PrivateOfferForm from "./private-offer-form";
@@ -649,8 +649,11 @@ export default function CommercePanel({ onNotice, onCounters }: {
   }, [data?.orderStatusChannel, onNotice, refresh]);
 
   useEffect(() => {
-    if (activeTab !== "buying" || !buyerOrderToScrollId ||
-      !data?.buyerOrders.some((order) => order.id === buyerOrderToScrollId)) return;
+    if (!buyerOrderToScrollId || !data) return;
+    const targetOrder = data.buyerOrders.find((order) => order.id === buyerOrderToScrollId);
+    if (!targetOrder) return;
+    const isAwaitingPayment = targetOrder.payment_status === "awaiting_payment";
+    if ((activeTab === "cart") !== isAwaitingPayment) return;
     const target = autoOpenBuyerPaymentFormRef.current ?? autoOpenBuyerOrderRef.current;
     if (!target) return;
     target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -681,7 +684,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
         setBuyerActivePage(1);
         setAutoOpenBuyerOrderId(orderId);
         setBuyerOrderToScrollId(orderId);
-        setActiveTab("buying");
+        setActiveTab(result.order.payment_status === "awaiting_payment" ? "cart" : "buying");
       }
       if (result.warning) onNotice(result.warning);
       if (action === "set_cart_quantity" && values.refresh === true) {
@@ -857,7 +860,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
       const deadline = result.order.payment_deadline
         ? new Date(result.order.payment_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
         : "the deadline shown in My orders";
-      onNotice(`Order ${result.order.control_number} is open in Buying. Submit payment by ${deadline} Tanzania time. Stock is reserved when you submit payment proof for verification.`);
+      const location = result.order.payment_status === "awaiting_payment" ? "Cart" : "Buying";
+      onNotice(`Order ${result.order.control_number} is open in ${location}. Submit payment by ${deadline} Tanzania time. Stock is reserved when you submit payment proof for verification.`);
     }
   };
 
@@ -876,6 +880,11 @@ export default function CommercePanel({ onNotice, onCounters }: {
       setPaymentReferences((current) => ({ ...current, [orderId]: "" }));
       setPaymentNotes((current) => ({ ...current, [orderId]: "" }));
       setPaymentProofFiles((current) => ({ ...current, [orderId]: "" }));
+      setBuyerStatusFilter("all");
+      setBuyerActivePage(1);
+      setAutoOpenBuyerOrderId(orderId);
+      setBuyerOrderToScrollId(orderId);
+      setActiveTab("buying");
       await refresh();
       onNotice(result.stockConflict
         ? "Your payment proof was received, but the stock changed before it could be reserved. An administrator will review it. Do not send another payment."
@@ -912,6 +921,10 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const allBuyerOrders = [...data.buyerOrders, ...buyerOlderOrders];
   const allSellerItems = [...data.sellerItems, ...sellerOlderItems];
   const activeBuyerOrders = allBuyerOrders.filter((order) => !isBuyerOrderHistory(order));
+  const cartAwaitingPaymentOrders = activeBuyerOrders.filter((order) => order.payment_status === "awaiting_payment");
+  const buyingActiveBuyerOrders = activeBuyerOrders.filter((order) => order.payment_status !== "awaiting_payment");
+  const buyerBuyingOrderCount = Math.max(0, data.buyerOpenOrdersCount - cartAwaitingPaymentOrders.length);
+  const cartProductCount = data.cartItems.length + cartAwaitingPaymentOrders.reduce((count, order) => count + order.items.length, 0);
   const buyerOrderHistory = allBuyerOrders.filter(isBuyerOrderHistory);
   const activeSellerOrderIds = new Set(allSellerItems
     .filter((item) => !completedOrderItemStatuses.has(item.status))
@@ -942,7 +955,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     }
     return [...groups.values()];
   };
-  const filteredActiveBuyerOrders = activeBuyerOrders.filter((order) => matchesBuyerSearch(order) && matchesBuyerStatus(order));
+  const filteredActiveBuyerOrders = buyingActiveBuyerOrders.filter((order) => matchesBuyerSearch(order) && matchesBuyerStatus(order));
   const filteredBuyerHistory = buyerOrderHistory.filter((order) => matchesBuyerSearch(order) && matchesBuyerStatus(order));
   const filteredActiveSellerOrderGroups = groupSellerItemsByOrder(activeSellerItems)
     .map((group) => group.filter((item) => matchesSellerSearch(item) && matchesSellerStatus(item)))
@@ -1060,7 +1073,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const renderOrderPagination = (totalItems: number, page: number, pageCount: number, label: string, onPageChange: (page: number) => void) => totalItems > orderPageSize
     ? <div className="commerce-pagination"><span>Showing {(page - 1) * orderPageSize + 1}–{Math.min(page * orderPageSize, totalItems)} of {totalItems} {label}</span><div><button className="button button-outline" type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Previous</button><span>Page {page} of {pageCount}</span><button className="button button-outline" type="button" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next</button></div></div>
     : totalItems > 0 ? <p className="commerce-results-count">Showing {totalItems} {label}</p> : null;
-  const renderBuyerOrder = (order: BuyerOrder, history = false) => {
+  const renderBuyerOrder = (order: BuyerOrder, history = false, paymentFormAfterItems = false) => {
     const shipmentGroups = new Map<string, OrderItem[]>();
     for (const item of order.items ?? []) {
       if (!item.shipping_carrier?.trim() || !item.tracking_number?.trim()) continue;
@@ -1070,35 +1083,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       shipmentGroups.set(shipmentGroupKey, group);
     }
 
-    return <details className="commerce-order" key={order.id}
-      open={order.id === autoOpenBuyerOrderId ? true : undefined}
-      onToggle={(event) => {
-        if (order.id === autoOpenBuyerOrderId && !event.currentTarget.open) setAutoOpenBuyerOrderId(null);
-      }}
-      ref={order.id === buyerOrderToScrollId ? autoOpenBuyerOrderRef : undefined}>
-    <summary className="commerce-order-summary">
-      <span><strong><span className="commerce-order-number">Order {order.control_number}</span></strong></span>
-      <span className="commerce-order-summary-status">{history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order)}</span>
-      <strong className="commerce-order-summary-total">{amount(order.total_amount, order.currency)}</strong>
-      <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
-    </summary>
-    <div className="commerce-order-details">
-    {order.payment_deadline && order.payment_status === "awaiting_payment" &&
-      <p><strong>Pay by {new Date(order.payment_deadline).toLocaleString()}</strong></p>}
-    {order.payment_rejection_reason && <p className="commerce-warning">Payment was rejected: {order.payment_rejection_reason}. The reserved stock has been restored; add the product to your cart again if you want to retry.</p>}
-    {order.payment_stock_conflict && <p className="commerce-warning">
-      {order.payment_stock_conflict_resolution === "refund_due"
-        ? `The payment was confirmed, but the product was no longer available. A refund is due. ${order.payment_stock_conflict_note ?? ""}`
-        : order.payment_stock_conflict_resolution === "payment_not_received"
-          ? `The administrator confirmed no payment was received and closed this order. ${order.payment_stock_conflict_note ?? ""}`
-          : "The product was no longer available when your proof was submitted. An administrator is checking the payment and will contact you. Do not pay again."}
-    </p>}
-    {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
-      if (window.confirm(`Remove order ${order.control_number} from your buying history? It will remain in Mazaomarket records.`)) {
-        void perform(`hide-buyer-history-${order.id}`, "hide_order_history", { side: "buyer", entryId: order.id });
-      }
-    }}>{busy === `hide-buyer-history-${order.id}` ? "Removing…" : "Delete from history"}</button>}
-    {order.payment_status === "awaiting_payment" && <form className="commerce-payment-form"
+    const paymentForm = order.payment_status === "awaiting_payment" && <form className="commerce-payment-form"
       ref={order.id === buyerOrderToScrollId ? autoOpenBuyerPaymentFormRef : undefined}
       onSubmit={(event) => void submitPaymentProof(event, order.id)}>
       {data.paymentMethods.length
@@ -1130,7 +1115,39 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </div>
       <input type="hidden" name="orderId" value={order.id} />
       <button className="button button-dark" type="submit" disabled={busy === `payment-${order.id}` || !data.paymentMethods.length}>{busy === `payment-${order.id}` ? "Submitting…" : !data.paymentMethods.length ? "Payment details unavailable" : "Submit payment proof for verification"}</button>
-    </form>}
+    </form>;
+
+    return <details className={`commerce-order${paymentFormAfterItems ? " commerce-cart-pending-order" : ""}`} key={order.id}
+      open={order.id === autoOpenBuyerOrderId ? true : undefined}
+      onToggle={(event) => {
+        if (order.id === autoOpenBuyerOrderId && !event.currentTarget.open) setAutoOpenBuyerOrderId(null);
+      }}
+      ref={order.id === buyerOrderToScrollId ? autoOpenBuyerOrderRef : undefined}>
+    <summary className="commerce-order-summary">
+      <span><strong><span className="commerce-order-number">Order {order.control_number}</span></strong></span>
+      <span className="commerce-order-summary-status">{history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order)}</span>
+      <strong className="commerce-order-summary-total">{amount(order.total_amount, order.currency)}</strong>
+      {paymentFormAfterItems
+        ? <span className="commerce-cart-item-disclosure" aria-hidden="true" />
+        : <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>}
+    </summary>
+    <div className="commerce-order-details">
+    {order.payment_deadline && order.payment_status === "awaiting_payment" &&
+      <p><strong>Pay by {new Date(order.payment_deadline).toLocaleString()}</strong></p>}
+    {order.payment_rejection_reason && <p className="commerce-warning">Payment was rejected: {order.payment_rejection_reason}. The reserved stock has been restored; add the product to your cart again if you want to retry.</p>}
+    {order.payment_stock_conflict && <p className="commerce-warning">
+      {order.payment_stock_conflict_resolution === "refund_due"
+        ? `The payment was confirmed, but the product was no longer available. A refund is due. ${order.payment_stock_conflict_note ?? ""}`
+        : order.payment_stock_conflict_resolution === "payment_not_received"
+          ? `The administrator confirmed no payment was received and closed this order. ${order.payment_stock_conflict_note ?? ""}`
+          : "The product was no longer available when your proof was submitted. An administrator is checking the payment and will contact you. Do not pay again."}
+    </p>}
+    {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
+      if (window.confirm(`Remove order ${order.control_number} from your buying history? It will remain in Mazaomarket records.`)) {
+        void perform(`hide-buyer-history-${order.id}`, "hide_order_history", { side: "buyer", entryId: order.id });
+      }
+    }}>{busy === `hide-buyer-history-${order.id}` ? "Removing…" : "Delete from history"}</button>}
+    {!paymentFormAfterItems && paymentForm}
     <div className="commerce-order-items">
     {(order.items ?? []).map((item) => <div className="commerce-order-item" key={item.id}>
       <div>
@@ -1142,6 +1159,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </div>
     </div>)}
     </div>
+    {paymentFormAfterItems && paymentForm}
     {[...shipmentGroups.entries()].map(([shipmentGroupKey, items]) => {
       const receiptItem = items.find((item) =>
         ["shipped", "delivered"].includes(item.status) && !item.buyer_received_at,
@@ -1286,8 +1304,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
     <h2 id="dialog-title">Orders and Cart</h2>
     <nav className="commerce-tabs" aria-label="Orders and cart sections">
       {([
-        ["cart", "Cart", data.cartItems.length],
-        ["buying", "Buying", data.buyerOpenOrdersCount],
+        ["cart", "Cart", cartProductCount],
+        ["buying", "Buying", buyerBuyingOrderCount],
         ["offers", "Offers", data.privateOffersCount],
         ["selling", "Selling", data.sellerOpenOrdersCount],
       ] as const).map(([tab, label, count]) => <button
@@ -1331,10 +1349,20 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </div> : <p className="commerce-note">No private produce offers yet. You can send offers to buyer requests directly from the market.</p>}
     </section>}
     {activeTab === "cart" && <section className="commerce-section commerce-order-section">
-      <h3>My cart ({data.cartItems.length})</h3>
-      {data.cartItems.length ? <>
-        <div className="commerce-cart-layout">
+      <h3>My cart ({cartProductCount} {cartProductCount === 1 ? "item" : "items"})</h3>
+      {data.cartItems.length || cartAwaitingPaymentOrders.length ? <>
+        <div className={`commerce-cart-layout${data.cartItems.length ? "" : " commerce-cart-layout-pending-only"}`}>
           <div className="commerce-cart-items">
+            {cartAwaitingPaymentOrders.length > 0 && <div className="commerce-cart-pending-orders">
+              <div className="commerce-cart-items-heading">
+                <h4>Awaiting you to pay</h4>
+                <span>{cartAwaitingPaymentOrders.length} {cartAwaitingPaymentOrders.length === 1 ? "order" : "orders"}</span>
+              </div>
+              <div className="commerce-list commerce-cart-pending-order-list">
+                {cartAwaitingPaymentOrders.map((order) => renderBuyerOrder(order, false, true))}
+              </div>
+            </div>}
+            {data.cartItems.length > 0 && <>
             <div className="commerce-cart-items-heading">
               <h4>Items to order</h4>
               <span>{filteredCartItems.length} shown · {data.cartItems.length} total</span>
@@ -1391,7 +1419,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
                         ? `${quantity} ${formatWeightUnit(item.listing.unit)} · ${amount(quantity * Number(item.listing.price), item.listing.currency)}`
                         : "Unavailable"}</small>
                     </span>
-                    <ChevronDown size={16} aria-hidden="true" />
+                    <span className="commerce-cart-item-disclosure" aria-hidden="true" />
                   </summary>
                   <div className="commerce-cart-item-card">
                     {item.listing ? <>
@@ -1462,7 +1490,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
               })}
               {!filteredCartItems.length && <p className="commerce-note">No cart items match your search and status filter.</p>}
             </div>
+            </>}
           </div>
+          {data.cartItems.length > 0 &&
           <aside className="commerce-cart-checkout" aria-labelledby="commerce-cart-checkout-heading">
             <div className="commerce-cart-checkout-heading">
               <h4 id="commerce-cart-checkout-heading">Delivery and order form</h4>
@@ -1473,12 +1503,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
                 <strong>{item.listing ? `${getCartQuantity(item)} ${formatWeightUnit(item.listing.unit)} · ${amount(getCartQuantity(item) * Number(item.listing.price), item.listing.currency)}` : "Unavailable"}</strong>
               </li>)}
             </ul>
-            <p className="commerce-total">Cart total <strong>{amount(total, cartCurrency)}</strong></p>
+            <p className="commerce-total">Cart total ({data.cartItems.length} {data.cartItems.length === 1 ? "item" : "items"}) <strong>{amount(total, cartCurrency)}</strong></p>
             {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount} cart {staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.</p>}
             {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
               <p className="commerce-note">Buy now submits all {data.cartItems.length} cart items in one order. The listings are temporarily reserved while sellers confirm availability, which may take up to 6 hours. Items marked unavailable are excluded from payment; items without a seller response by the deadline are cancelled and released back to the market. Once sellers have responded, you can pay for the confirmed items within the 2-hour payment window.</p>
-              <label className="field-label">Your name<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>
+              <label className="field-label">Your name (Buyer)<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>
               <label className="field-label">Phone number<input className="text-input" required maxLength={40} value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} /></label>
               <div className="field-row">
                 <label className="field-label">Country<input className="text-input" required maxLength={100} value={country} onChange={(event) => setCountry(event.target.value)} /></label>
@@ -1490,26 +1520,26 @@ export default function CommercePanel({ onNotice, onCounters }: {
               </div>
               <button className="button button-dark" type="submit" disabled={busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{busy === "checkout" ? "Submitting…" : "Buy now"}</button>
             </form>
-          </aside>
+          </aside>}
         </div>
       </> : <p className="commerce-note">Your cart is empty. Add a product from the market to begin.</p>}
     </section>}
     {activeTab === "buying" && <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
         <div><h3>Buying orders</h3><p>Track payment, delivery, and completed purchases.</p></div>
-        <span className="commerce-section-count">{data.buyerOpenOrdersCount} active</span>
+        <span className="commerce-section-count">{buyerBuyingOrderCount} active</span>
       </div>
       <div className="commerce-order-tools">
         <label className="commerce-order-search">Search buying orders<input className="text-input" type="search" value={buyerOrderSearch} placeholder="Order number or product" onChange={(event) => { setBuyerOrderSearch(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }} /></label>
         <label className="commerce-order-filter">Status<select className="text-input" value={buyerStatusFilter} onChange={(event) => { setBuyerStatusFilter(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }}>
-        <option value="all">All statuses</option><option value="awaiting_payment">Awaiting you to pay</option><option value="payment_submitted">You submitted payment for verification</option><option value="awaiting_seller">Awaiting seller to confirm availability</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has shipped. Confirm receipt. For a delivery issue, report it.</option><option value="delivered">Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
+        <option value="all">All statuses</option><option value="payment_submitted">You submitted payment for verification</option><option value="awaiting_seller">Awaiting seller to confirm availability</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has shipped. Confirm receipt. For a delivery issue, report it.</option><option value="delivered">Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
       <div className="commerce-order-subsection">
-      <h4>Active orders <span className="commerce-section-count">{data.buyerOpenOrdersCount}</span></h4>
+      <h4>Active orders <span className="commerce-section-count">{buyerBuyingOrderCount}</span></h4>
       {filteredActiveBuyerOrders.length
         ? <div className="commerce-list">{visibleActiveBuyerOrders.map((order) => renderBuyerOrder(order))}</div>
-        : <p className="commerce-note">{activeBuyerOrders.length ? "No active buying orders match your search and status filter." : data.buyerOpenOrdersCount ? "Some older active orders are outside the recent list. Open Buying order history and load older orders to find them." : "No active buying orders."}</p>}
+        : <p className="commerce-note">{buyingActiveBuyerOrders.length ? "No active buying orders match your search and status filter." : buyerBuyingOrderCount ? "Some older active orders are outside the recent list. Open Buying order history and load older orders to find them." : "No active buying orders. Orders awaiting payment are in Cart."}</p>}
       {renderOrderPagination(filteredActiveBuyerOrders.length, currentBuyerActivePage, buyerActivePageCount, "active buying orders", setBuyerActivePage)}
       </div>
       <details className="commerce-history">
