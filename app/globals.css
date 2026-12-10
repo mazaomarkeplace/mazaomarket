@@ -2313,8 +2313,6 @@ h1, h2, h3, p { margin-top: 0; }
 }
 .commerce-order-tools-compact .commerce-order-filter-compact .text-input { min-height: 36px; }
 .commerce-order-section > .commerce-order-subsection { padding: 0; border: 0; background: transparent; }
-.commerce-buyer-active-order,
-.commerce-seller-order-group-active { border: 0; }
 .commerce-buyer-active-order > .commerce-order-summary .commerce-order-number,
 .commerce-seller-order-group-active > .commerce-order-summary .commerce-seller-order-number { font-size: 10px; }
 .commerce-buyer-active-order > .commerce-order-summary > span:first-child small,
