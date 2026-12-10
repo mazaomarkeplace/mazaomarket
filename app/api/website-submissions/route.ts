@@ -35,6 +35,13 @@ function positiveNumber(values: Record<string, unknown>, key: string) {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function parseEstimatedDeliveryDaysChoice(value: unknown): 1 | 2 | 3 | null {
+  if (value === 1 || value === "1") return 1;
+  if (value === 2 || value === "2") return 2;
+  if (value === 3 || value === "3") return 3;
+  return null;
+}
+
 function validEmail(value: string | null) {
   return Boolean(value && value.length <= 254 && /^\S+@\S+\.\S+$/.test(value));
 }
@@ -73,7 +80,7 @@ async function readOwnedRows(admin: ReturnType<typeof createSupabaseAdminClient>
 async function readOwnedMarketRows(admin: ReturnType<typeof createSupabaseAdminClient>, table: "listings" | "buy_requests", accountId: string) {
   if (table === "listings") {
     const { data, error } = await admin.from("listings")
-      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, minimum_purchase_unit, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
+      .select("id, produce_name, color, comment, weight, available_weight, minimum_purchase_weight, minimum_purchase_unit, estimated_delivery_days, unit, seller_price, platform_fee_rate, platform_fee_amount, price, currency, country, region, district, street, image_path, image_gallery_paths, marketplace_state")
       .eq("website_user_id", accountId)
       .eq("status", "approved")
       .eq("is_active", true)
@@ -405,6 +412,8 @@ export async function POST(request: Request) {
     const minimumPurchaseUnitInput = values.minimum_purchase_unit == null
       ? unitInput
       : text(values, "minimum_purchase_unit", 10);
+    const estimatedDeliveryDaysValue = values.estimated_delivery_days;
+    const estimatedDeliveryDaysChoice = estimatedDeliveryDaysValue == null ? 3 : parseEstimatedDeliveryDaysChoice(estimatedDeliveryDaysValue);
     const normalizedWeight = weightInput !== null && isWeightUnit(unitInput) ? normalizeWeight(weightInput, unitInput) : null;
     const normalizedMinimumPurchase = minimumPurchaseWeightInput !== null && isWeightUnit(minimumPurchaseUnitInput)
       ? normalizeWeight(minimumPurchaseWeightInput, minimumPurchaseUnitInput)
@@ -429,6 +438,7 @@ export async function POST(request: Request) {
     const phone = sellerProfile?.phone?.trim() ?? "";
     if (!produceName || !weight || !minimumPurchaseWeight || minimumPurchaseInStockUnit === null ||
       minimumPurchaseInStockUnit > weight || !isWeightUnit(unit) || !isWeightUnit(minimumPurchaseUnit) ||
+      estimatedDeliveryDaysChoice === null ||
       !sellerPrice || !["TZS", "USD"].includes(currency ?? "") ||
       !sellerName || sellerName.length > 250 || !country || country.length > 100 ||
       !region || region.length > 100 || !district || district.length > 100 ||
@@ -514,7 +524,7 @@ export async function POST(request: Request) {
     }
     rowValues = {
       ...common, produce_name: produceName, color, comment, listing_type: "single", weight,
-      available_weight: weight, minimum_purchase_weight: minimumPurchaseWeight, minimum_purchase_unit: minimumPurchaseUnit, unit,
+      available_weight: weight, minimum_purchase_weight: minimumPurchaseWeight, minimum_purchase_unit: minimumPurchaseUnit, estimated_delivery_days: estimatedDeliveryDaysChoice, unit,
       smallest_package_weight: null, largest_package_weight: null,
       package_weight_unit: null, seller_price: pricing.sellerPrice,
       platform_fee_rate: pricing.platformFeeRate, platform_fee_amount: pricing.platformFeeAmount,
@@ -717,6 +727,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
     weight: number;
     minimumPurchaseWeight: number;
     minimumPurchaseUnit: "kg" | "tons";
+    estimatedDeliveryDays: number;
     unit: "kg" | "tons";
     color: string;
     comment: string;
@@ -733,6 +744,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
     const minimumPurchaseWeightInput = positiveNumber(values, "minimum_purchase_weight");
     const unitInput = values.unit;
     const minimumPurchaseUnitInput = values.minimum_purchase_unit == null ? unitInput : values.minimum_purchase_unit;
+    const estimatedDeliveryDays = parseEstimatedDeliveryDaysChoice(values.estimated_delivery_days);
     const normalizedWeight = weightInput !== null && isWeightUnit(unitInput) ? normalizeWeight(weightInput, unitInput) : null;
     const normalizedMinimumPurchase = minimumPurchaseWeightInput !== null && isWeightUnit(minimumPurchaseUnitInput)
       ? normalizeWeight(minimumPurchaseWeightInput, minimumPurchaseUnitInput)
@@ -760,6 +772,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
     if (!produceName || weight === null || weight > 999999999999.99 ||
       minimumPurchaseWeight === null || minimumPurchaseInStockUnit === null || minimumPurchaseInStockUnit > weight ||
       !isWeightUnit(unit) || !isWeightUnit(minimumPurchaseUnit) ||
+      (estimatedDeliveryDays !== 1 && estimatedDeliveryDays !== 2 && estimatedDeliveryDays !== 3) ||
       color.length > 60 || comment.length > 100 || /[\r\n]/.test(comment) ||
       price === null || price > 999999999999.99 ||
       (currency !== "TZS" && currency !== "USD") ||
@@ -771,6 +784,7 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
       weight,
       minimumPurchaseWeight,
       minimumPurchaseUnit,
+      estimatedDeliveryDays,
       unit,
       color,
       comment,
@@ -874,13 +888,14 @@ async function updateMarketplaceListing(accountId: string, id: number, values: R
   let updateResult: Awaited<ReturnType<typeof admin.rpc>>;
   try {
     if (listingDetails) {
-      updateResult = await admin.rpc("update_marketplace_seller_listing", {
+      updateResult = await admin.rpc("update_marketplace_seller_listing_with_delivery", {
         p_website_user_id: accountId,
         p_listing_id: id,
         p_produce_name: listingDetails.produceName,
         p_weight: listingDetails.weight,
         p_minimum_purchase_weight: listingDetails.minimumPurchaseWeight,
         p_minimum_purchase_unit: listingDetails.minimumPurchaseUnit,
+        p_estimated_delivery_days: listingDetails.estimatedDeliveryDays,
         p_unit: listingDetails.unit,
         p_color: listingDetails.color || null,
         p_comment: listingDetails.comment || null,

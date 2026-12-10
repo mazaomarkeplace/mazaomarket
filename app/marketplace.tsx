@@ -76,7 +76,8 @@ function getPublicHeaderBrandPositionStyle(settings: WelcomeHeroSettings | null)
 }
 type CertificateSubmission = { id: string; kind: CertificateKind; status: CertificateStatus; review_message: string | null; file_name: string; signed_url: string; created_at: string };
 type AdminCertificate = CertificateSubmission & { website_user_id: string; account?: { username: string; display_name: string; email?: string; account_type?: WebsiteAccountType } };
-type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; minimum_purchase_unit?: Unit; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type EstimatedDeliveryDays = 1 | 2 | 3;
+type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; minimum_purchase_unit?: Unit; estimated_delivery_days?: EstimatedDeliveryDays; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: string; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 const marketPostActionKey = (kind: "seller" | "buyer", id: number, action: "save" | "delete") =>
   `market-post-${kind}-${action}-${id}`;
@@ -85,7 +86,7 @@ type ProduceDistribution = { total: number; produce: ProduceCount[] };
 type MarketplaceProduceStats = { buyerRequests: ProduceDistribution; sellerListings: ProduceDistribution };
 type ProduceStatsView = "buyerRequests" | "sellerListings";
 type ProduceChartSegment = ProduceCount & { share: number; color: string };
-type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "weight" | "available_weight" | "minimum_purchase_weight" | "minimum_purchase_unit" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
+type AccountMarketListing = Pick<Seller, "id" | "produce" | "color" | "comment" | "weight" | "available_weight" | "minimum_purchase_weight" | "minimum_purchase_unit" | "estimated_delivery_days" | "unit" | "seller_price" | "platform_fee_rate" | "platform_fee_amount" | "price" | "currency" | "location" | "image"> & {
   country?: string;
   region?: string;
   district?: string;
@@ -148,7 +149,12 @@ type SubscriptionPlan = { id: string; months: number; price_tzs: string | number
 type SubscriptionPaymentMethod = { method: string; accountNumber: string; holderName?: string };
 type AccountSubscription = { id: string; website_user_id?: string; plan_id: string | null; months: number; currency: Currency; amount: string; status: "pending" | "active" | "expired" | "rejected"; requested_at: string; starts_at: string | null; expires_at: string | null; paid_at: string | null; payment_reference?: string | null; payment_receipt_url?: string | null; review_note?: string | null; account?: { display_name: string; username: string; email: string } | null };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
-type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
+type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "listing-details" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
+
+function parseEstimatedDeliveryDays(value: unknown): EstimatedDeliveryDays {
+  const days = Number(value);
+  return days === 1 || days === 2 || days === 3 ? days : 3;
+}
 
 function parseWebsiteAccountType(value: unknown): WebsiteAccountType | null {
   if (value === "individual" || value === "individual_trader") return "individual_trader";
@@ -849,6 +855,7 @@ async function loadMarketplaceListings(
       available_weight: row.available_weight == null ? String(row.weight) : String(row.available_weight),
       minimum_purchase_weight: row.minimum_purchase_weight == null ? undefined : String(row.minimum_purchase_weight),
       minimum_purchase_unit: isWeightUnit(row.minimum_purchase_unit) ? row.minimum_purchase_unit : row.unit as Unit,
+      estimated_delivery_days: parseEstimatedDeliveryDays(row.estimated_delivery_days),
       color: typeof row.color === "string" ? row.color : "",
       comment: typeof row.comment === "string" ? row.comment : "",
       unit: row.unit as Unit, price: String(row.price), currency: row.currency as Currency,
@@ -1287,6 +1294,8 @@ export default function Marketplace() {
   const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
   const [busyActions, setBusyActions] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [listingDetailsSeller, setListingDetailsSeller] = useState<Seller | null>(null);
+  const listingDetailsCloseButton = useRef<HTMLButtonElement>(null);
   const [editingMarketPost, setEditingMarketPost] = useState<AccountMarketListing | null>(null);
   const [editingBuyerRequestId, setEditingBuyerRequestId] = useState<number | null>(null);
   const [editingMarketPriceUnit, setEditingMarketPriceUnit] = useState<WeightUnit>("kg");
@@ -1963,6 +1972,18 @@ export default function Marketplace() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [galleryViewer]);
+  useEffect(() => {
+    if (dialog !== "listing-details") return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setListingDetailsSeller(null);
+        setDialog(null);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    listingDetailsCloseButton.current?.focus();
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [dialog]);
   useEffect(() => {
     if (!produceStatsView) return;
     const controller = new AbortController();
@@ -2742,6 +2763,7 @@ export default function Marketplace() {
               id: number; produce_name: string; weight: string | number; unit: Unit;
               available_weight: string | number; minimum_purchase_weight: string | number;
               minimum_purchase_unit?: Unit;
+              estimated_delivery_days?: number;
               color?: string | null; comment?: string | null;
               price: string | number;
               seller_price?: string | number | null; platform_fee_rate?: number | null; platform_fee_amount?: string | number | null;
@@ -2752,7 +2774,8 @@ export default function Marketplace() {
             }) => ({
               id: Number(item.id), produce: item.produce_name, color: item.color ?? "", comment: item.comment ?? "",
               weight: String(item.weight), available_weight: String(item.available_weight),
-              minimum_purchase_weight: String(item.minimum_purchase_weight), minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit, unit: item.unit,
+              minimum_purchase_weight: String(item.minimum_purchase_weight), minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit,
+              estimated_delivery_days: parseEstimatedDeliveryDays(item.estimated_delivery_days), unit: item.unit,
               seller_price: item.seller_price == null ? undefined : String(item.seller_price),
               platform_fee_rate: item.platform_fee_rate == null ? undefined : Number(item.platform_fee_rate),
               platform_fee_amount: item.platform_fee_amount == null ? undefined : String(item.platform_fee_amount),
@@ -2773,7 +2796,8 @@ export default function Marketplace() {
             setMyMarketProduce(sellers.filter((item) => item.user_id === userId && item.status === "approved").map((item) => ({
               id: item.id, produce: item.produce, color: item.color, comment: item.comment, weight: item.weight,
               available_weight: item.available_weight, minimum_purchase_weight: item.minimum_purchase_weight,
-              minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit, unit: item.unit,
+              minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit,
+              estimated_delivery_days: item.estimated_delivery_days ?? 3, unit: item.unit,
               seller_price: item.seller_price,
               platform_fee_rate: item.platform_fee_rate, platform_fee_amount: item.platform_fee_amount, price: item.price,
               currency: item.currency, location: item.location, image: item.image, can_manage: true,
@@ -4546,6 +4570,12 @@ export default function Marketplace() {
     const minimumPurchaseInput = Number(form.get("minimum_purchase_weight"));
     const unit = form.get("unit");
     const minimumPurchaseUnit = form.get("minimum_purchase_unit");
+    const estimatedDeliveryDaysValue = form.get("estimated_delivery_days");
+    if (estimatedDeliveryDaysValue !== "1" && estimatedDeliveryDaysValue !== "2" && estimatedDeliveryDaysValue !== "3") {
+      setNotice("Select an estimated arrival time of 1, 2, or 3 calendar days.");
+      return;
+    }
+    const estimatedDeliveryDays = Number(estimatedDeliveryDaysValue) as EstimatedDeliveryDays;
     const price = Number(form.get("price"));
     const priceUnit = form.get("price_unit");
     const currencyValue = form.get("currency");
@@ -4608,6 +4638,7 @@ export default function Marketplace() {
         available_weight: String(normalizedStock.value),
         minimum_purchase_weight: String(normalizedMinimumPurchase.value),
         minimum_purchase_unit: normalizedMinimumPurchase.unit,
+        estimated_delivery_days: estimatedDeliveryDays,
         unit: normalizedStock.unit,
         seller_price: String(roundedPrice),
         platform_fee_amount: String(platformFeeAmount),
@@ -4649,6 +4680,7 @@ export default function Marketplace() {
             weight: normalizedStock.value,
             minimum_purchase_weight: normalizedMinimumPurchase.value,
             minimum_purchase_unit: normalizedMinimumPurchase.unit,
+            estimated_delivery_days: estimatedDeliveryDays,
             unit: normalizedStock.unit,
             color,
             comment,
@@ -5181,6 +5213,12 @@ export default function Marketplace() {
       }
     }
     const file = form.get("image");
+    const estimatedDeliveryDaysValue = form.get("estimated_delivery_days");
+    if (estimatedDeliveryDaysValue !== "1" && estimatedDeliveryDaysValue !== "2" && estimatedDeliveryDaysValue !== "3") {
+      setNotice("Select an estimated arrival time of 1, 2, or 3 calendar days.");
+      return;
+    }
+    const estimatedDeliveryDays = Number(estimatedDeliveryDaysValue) as EstimatedDeliveryDays;
     const unitValue = form.get("unit");
     if (!isWeightUnit(unitValue)) {
       setNotice("Select kilograms (kg) or tons (t) for the product weight.");
@@ -5261,6 +5299,7 @@ export default function Marketplace() {
       id: existing?.id ?? Date.now(), produce: String(form.get("produce")), color: String(form.get("color") ?? "").trim(),
       comment: String(form.get("comment") ?? "").trim(), weight: String(normalizedStock.value), available_weight: String(normalizedStock.value),
       minimum_purchase_weight: String(normalizedMinimumPurchase.value), minimum_purchase_unit: normalizedMinimumPurchase.unit, unit: normalizedStock.unit,
+      estimated_delivery_days: estimatedDeliveryDays,
       seller_price: String(pricing.sellerPrice), platform_fee_rate: pricing.platformFeeRate,
       platform_fee_amount: String(pricing.platformFeeAmount), price: String(pricing.marketPrice),
       currency, seller: sellerName,
@@ -5283,6 +5322,7 @@ export default function Marketplace() {
         weight: listing.weight, available_weight: listing.weight,
         minimum_purchase_weight: listing.minimum_purchase_weight,
         minimum_purchase_unit: listing.minimum_purchase_unit,
+        estimated_delivery_days: listing.estimated_delivery_days,
         unit: listing.unit, price: listing.seller_price,
         currency: listing.currency,
         image_gallery_paths: retainedGalleryPaths,
@@ -5334,6 +5374,7 @@ export default function Marketplace() {
         weight: listing.weight, available_weight: listing.weight,
         minimum_purchase_weight: listing.minimum_purchase_weight,
         minimum_purchase_unit: listing.minimum_purchase_unit,
+        estimated_delivery_days: listing.estimated_delivery_days,
         unit: listing.unit, smallest_package_weight: null,
         largest_package_weight: null, package_weight_unit: null,
         seller_price: listing.seller_price, platform_fee_rate: listing.platform_fee_rate,
@@ -6790,7 +6831,12 @@ export default function Marketplace() {
                 </div>
               </div>
               <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</div>{listing.comment && <span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "grade")} title={`Grade: ${listing.comment}`} data-no-translate>{listing.comment}</span>}</div>
-              <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span></div>
+              <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span>
+                {!isReserved && <button className="seller-more-details marketplace-card-positioned" type="button" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "moreDetails")} onClick={() => {
+                  setListingDetailsSeller(listing);
+                  setDialog("listing-details");
+                }}>More details</button>}
+              </div>
               {isOwnListing
                 ? <span className="button button-dark add-to-cart-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>Listed by you</span>
                 : <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
@@ -6830,8 +6876,32 @@ export default function Marketplace() {
     </div>
 
     {notice && <div className="toast" role="status"><span className="toast-mark"><Check size={15} /></span>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={15} /></button></div>}
-    {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteNinRequired && event.target === event.currentTarget) { setDialog(null); setEditingSubmission(null); setEditingMarketPost(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteNinRequired && <button className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setEditingSubmission(null); setEditingMarketPost(null); }}><X size={19} /></button>}    <div className="dialog-brand"><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
+    {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteNinRequired && event.target === event.currentTarget) { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteNinRequired && <button ref={dialog === "listing-details" ? listingDetailsCloseButton : undefined} className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); }}><X size={19} /></button>}    <div className="dialog-brand"><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
       {dialog === "signout" && <><div className="dialog-kicker">ACCOUNT</div><h2 id="dialog-title">Sign out?</h2><p className="dialog-copy">Are you sure you want to sign out?</p><div className="signout-actions"><button className="button button-outline" type="button" onClick={() => setDialog(null)}>Cancel</button><button className="button button-dark" type="button" disabled={busyActions.has("account-signout")} onClick={() => void withProgress("account-signout", signOut)}>{busyActions.has("account-signout") ? "Signing out…" : "Sign out"}</button></div></>}
+      {dialog === "listing-details" && listingDetailsSeller && (() => {
+        const availableWeight = Number(listingDetailsSeller.available_weight ?? listingDetailsSeller.weight);
+        const minimumUnit = listingDetailsSeller.minimum_purchase_unit ?? listingDetailsSeller.unit;
+        const minimumWeight = Math.min(
+          Number(listingDetailsSeller.minimum_purchase_weight ?? 1),
+          convertWeight(availableWeight, listingDetailsSeller.unit, minimumUnit),
+        );
+        const deliveryDays = parseEstimatedDeliveryDays(listingDetailsSeller.estimated_delivery_days);
+        return <>
+          <div className="dialog-kicker">PRODUCT DETAILS</div>
+          <h2 id="dialog-title">Product details</h2>
+          <p className="dialog-copy">Product information and estimated arrival after payment confirmation.</p>
+          <dl className="marketplace-product-details" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>
+            <div><dt>Product name</dt><dd data-no-translate>{listingDetailsSeller.produce}</dd></div>
+            {listingDetailsSeller.color && <div><dt>Variety</dt><dd data-no-translate>{listingDetailsSeller.color}</dd></div>}
+            {listingDetailsSeller.comment && <div><dt>Grade</dt><dd data-no-translate>{listingDetailsSeller.comment}</dd></div>}
+            <div><dt>Available stock</dt><dd>{availableWeight} {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
+            <div><dt>Minimum order allowed to purchase</dt><dd>{minimumWeight} {formatWeightUnit(minimumUnit)}</dd></div>
+            <div><dt>Price per {formatWeightUnit(listingDetailsSeller.unit)}</dt><dd>{money(listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
+            <div><dt>Product is located in</dt><dd data-no-translate>{listingDetailsSeller.location}</dd></div>
+            <div><dt>Estimated arrival</dt><dd>Within {deliveryDays} calendar {deliveryDays === 1 ? "day" : "days"} after payment is confirmed</dd></div>
+          </dl>
+        </>;
+      })()}
       {dialog === "nin-required" && <>
         <div className="dialog-kicker">ACCOUNT VERIFICATION</div>
         <h2 id="dialog-title">Add your NIN to continue.</h2>
@@ -6880,6 +6950,7 @@ export default function Marketplace() {
             <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.minimum_purchase_weight ?? "1"} required />
             <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingMarketPost.minimum_purchase_unit ?? editingMarketPost.unit} options={sellerMinimumUnitOptions} />
           </div>
+          <SelectField label="Estimated arrival after payment confirmation (calendar days)" name="estimated_delivery_days" defaultValue={String(editingMarketPost.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
           <div className="field-row">
             <Field label="Variety (optional)" name="color" defaultValue={editingMarketPost.color ?? ""} maxLength={60} />
             <Field label="Other details (optional)" name="comment" defaultValue={editingMarketPost.comment ?? ""} maxLength={100} />
@@ -7045,6 +7116,7 @@ export default function Marketplace() {
               defaultValue={editingSeller?.minimum_purchase_weight ?? (editingSeller ? String(Math.min(Number(editingSeller.weight), 1)) : "")} required />
             <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingSeller?.minimum_purchase_unit ?? editingSeller?.unit ?? sellerStockUnit} options={sellerMinimumUnitOptions} />
           </div>
+          <SelectField label="Estimated arrival after payment confirmation (calendar days)" name="estimated_delivery_days" defaultValue={String(editingSeller?.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
           {editingSeller && !isWeightUnit(editingSeller.unit) && <p className="form-footnote">This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
           <div className="field-row seller-pricing-row">
             <Field label={`Your price per ${sellerPriceUnit === "kg" ? "kg" : "ton"}`} name="price" type="number" min="0.000001" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />

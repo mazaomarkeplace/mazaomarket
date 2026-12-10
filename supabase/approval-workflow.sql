@@ -113,9 +113,13 @@ alter table public.listings
   add column if not exists platform_fee_rate numeric not null default 0,
   add column if not exists platform_fee_amount numeric not null default 0,
   add column if not exists status text not null default 'pending',
+  add column if not exists estimated_delivery_days smallint not null default 3,
   add column if not exists review_message text,
   add column if not exists reviewed_by uuid references public.profiles (id),
   add column if not exists reviewed_at timestamptz;
+alter table public.listings drop constraint if exists listings_estimated_delivery_days_check;
+alter table public.listings add constraint listings_estimated_delivery_days_check
+  check (estimated_delivery_days in (1, 2, 3));
 update public.listings set seller_price = price where seller_price is null;
 alter table public.listings alter column seller_price set not null;
 alter table public.listings drop constraint if exists listings_unit_check;

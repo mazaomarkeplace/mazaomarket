@@ -16,7 +16,8 @@ select listing.id, listing.produce_name, listing.weight, listing.unit, listing.p
   listing.available_weight,
   listing.minimum_purchase_weight,
   account.account_type,
-  listing.minimum_purchase_unit
+  listing.minimum_purchase_unit,
+  listing.estimated_delivery_days
 from public.listings as listing
 left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()
@@ -67,7 +68,8 @@ select
   listing.available_weight,
   listing.minimum_purchase_weight,
   account.account_type,
-  listing.minimum_purchase_unit
+  listing.minimum_purchase_unit,
+  listing.estimated_delivery_days
 from public.listings as listing
 left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()

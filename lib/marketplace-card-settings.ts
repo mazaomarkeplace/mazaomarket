@@ -13,6 +13,7 @@ export const SELLER_CARD_POSITION_ITEMS = [
   { key: "price", label: "Price" },
   { key: "grade", label: "Grade" },
   { key: "location", label: "Location" },
+  { key: "moreDetails", label: "More details link" },
   { key: "reservation", label: "Reserved notice" },
   { key: "gallery", label: "Image count" },
   { key: "action", label: "Action button" },

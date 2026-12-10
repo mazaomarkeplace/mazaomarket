@@ -37,6 +37,7 @@ const ELEMENT_DEFAULT_COLORS: Record<CardKind, Partial<Record<MarketplaceCardPos
     price: "#395c46",
     grade: "#788277",
     location: "#788277",
+    moreDetails: "#536b57",
     reservation: "#415446",
     gallery: "#ffffff",
     action: "#ffffff",
@@ -200,7 +201,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
                   <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderLabel")}>Min order</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderValue")}>1 kg</strong></div>
                 </div>
                 <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000 / kg</div><span className="seller-comment marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "grade")}>Grade 1</span></div>
-                <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Morogoro</span></div>
+                <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Morogoro</span><button className="seller-more-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "moreDetails")} type="button" tabIndex={-1}>More details</button></div>
                 <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1} disabled>Temporarily unavailable</button>
               </div>
             </article>

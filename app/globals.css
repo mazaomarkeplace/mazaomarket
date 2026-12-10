@@ -779,6 +779,9 @@ h1, h2, h3, p { margin-top: 0; }
 .seller-comment { min-width: 0; flex: 0 1 auto; overflow: hidden; color: #788277; font-size: 9px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .seller-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; padding-top: 9px; border-top: 1px solid #edf0ea; color: #858d83; font-size: 9px; }
 .seller-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seller-more-details { flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--marketplace-card-element-color, #536b57); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; }
+.seller-more-details:hover { color: var(--marketplace-card-element-color, var(--forest)); }
+.seller-more-details:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .add-to-cart-button { position: relative; top: -5px; width: 100%; min-height: 34px; margin-top: 10px; font-size: 10px; }
 .own-post-label { cursor: default; pointer-events: none; }
 .account-menu-count { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: #68766a; }
@@ -1338,6 +1341,14 @@ h1, h2, h3, p { margin-top: 0; }
 .dialog-kicker { color: #728273; }
 .dialog-panel h2 { margin: 9px 0 5px; font-family: var(--font-display), Georgia, serif; font-size: 32px; font-weight: 500; line-height: 1.1; }
 .dialog-copy { margin: 0 0 23px; color: #747c73; font-size: 11px; line-height: 1.6; }
+.marketplace-product-details { display: grid; gap: 0; margin: 0; border-top: 1px solid #e6ebe2; }
+.marketplace-product-details > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid #e6ebe2; }
+.marketplace-product-details dt { color: #748174; font-weight: 500; }
+.marketplace-product-details dd { margin: 0; color: var(--forest); font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.marketplace-product-details dt, .marketplace-product-details dd { font-size: var(--marketplace-card-element-desktop-size, 10px); line-height: 1.55; }
+@media (max-width: 650px) {
+  .marketplace-product-details dt, .marketplace-product-details dd { font-size: var(--marketplace-card-element-phone-size, 10px); }
+}
 .form-stack { display: grid; gap: 14px; }
 .form-scroll { padding: 1px 3px 20px 0; }
 .create-account-form { padding-bottom: 4px; }
