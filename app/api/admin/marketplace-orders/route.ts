@@ -5,6 +5,10 @@ import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/admin-auth";
 import { marketplacePayoutGroupKey } from "@/lib/marketplace-payouts";
 import { sendPendingMarketplacePaymentEmails } from "@/lib/marketplace-payment-emails";
+import {
+  marketplaceOrderStatusEmailWarning,
+  sendMarketplaceOrderStatusEmailsAfterAction,
+} from "@/lib/marketplace-order-status-emails";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getStaffAccess } from "@/lib/staff-auth";
 import { ownsStaffTaskClaim } from "@/lib/staff-task-claims";
@@ -604,7 +608,11 @@ export async function PATCH(request: Request) {
         fullName: staffAccess.fullName,
         employeeCode: staffAccess.employeeCode,
       } : null, "marketplace_delivery", itemId, "confirm_delivery");
-      return NextResponse.json({ ok: true });
+      const notifications = await sendMarketplaceOrderStatusEmailsAfterAction(itemId, "Carrier delivery confirmation");
+      return NextResponse.json({
+        ok: true,
+        warning: marketplaceOrderStatusEmailWarning(notifications.emailFailures),
+      });
     }
 
     if (action === "resolve_dispute") {
@@ -639,7 +647,13 @@ export async function PATCH(request: Request) {
           employeeCode: staffAccess.employeeCode,
         }, "marketplace_dispute", itemId, `resolve_${outcome}`);
       }
-      return NextResponse.json({ ok: true });
+      const emailFailures = outcome === "seller"
+        ? (await sendMarketplaceOrderStatusEmailsAfterAction(itemId, "Seller-favorable dispute resolution")).emailFailures
+        : 0;
+      return NextResponse.json({
+        ok: true,
+        warning: marketplaceOrderStatusEmailWarning(emailFailures),
+      });
     }
 
     if (action === "mark_refunded") {

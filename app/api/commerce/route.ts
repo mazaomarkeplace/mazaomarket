@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 
 import { getWebsiteAccountId } from "@/lib/website-session";
 import { sendPendingSellerAvailabilityEmails } from "@/lib/marketplace-availability-email";
+import {
+  marketplaceOrderStatusEmailWarning,
+  sendMarketplaceOrderStatusEmailsAfterAction,
+} from "@/lib/marketplace-order-status-emails";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { marketplacePayoutGroupKey } from "@/lib/marketplace-payouts";
 
@@ -795,12 +799,17 @@ export async function POST(request: Request) {
         throw error;
       }
       if (!data) return NextResponse.json({ error: "This order item is not ready to dispatch." }, { status: 409 });
-      return NextResponse.json({ ok: true });
+      const notifications = await sendMarketplaceOrderStatusEmailsAfterAction(itemId, "Seller dispatch");
+      return NextResponse.json({
+        ok: true,
+        warning: marketplaceOrderStatusEmailWarning(notifications.emailFailures),
+      });
     }
 
     if (action === "confirm_receipt" || action === "dispute_delivery") {
       const itemId = text(body.itemId, 60);
       if (!/^[0-9a-f-]{36}$/i.test(itemId)) return NextResponse.json({ error: "Invalid order item." }, { status: 400 });
+      let warning: string | undefined;
       if (action === "confirm_receipt") {
         const { data, error } = await admin.rpc("confirm_marketplace_order_shipment_receipt", {
           p_order_item_id: itemId,
@@ -811,6 +820,8 @@ export async function POST(request: Request) {
           throw error;
         }
         if (!data) return NextResponse.json({ error: "This shipment is no longer awaiting receipt confirmation." }, { status: 409 });
+        const notifications = await sendMarketplaceOrderStatusEmailsAfterAction(itemId, "Buyer receipt confirmation");
+        warning = marketplaceOrderStatusEmailWarning(notifications.emailFailures);
       } else {
         const reason = text(body.reason, 500);
         if (reason.length < 10) return NextResponse.json({ error: "Please explain the delivery issue (at least 10 characters)." }, { status: 400 });
@@ -826,7 +837,7 @@ export async function POST(request: Request) {
         if (error) throw error;
         if (!data) return NextResponse.json({ error: "This item cannot be disputed after receipt is confirmed or when it is no longer eligible." }, { status: 409 });
       }
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, warning });
     }
 
     return NextResponse.json({ error: "Unknown commerce action." }, { status: 400 });

@@ -92,7 +92,10 @@ alter table public.marketplace_orders
   add column if not exists buyer_payment_verified_email_claimed_at timestamptz;
 
 alter table public.marketplace_order_items
-  add column if not exists dispatch_email_claimed_at timestamptz;
+  add column if not exists dispatch_email_claimed_at timestamptz,
+  add column if not exists buyer_shipped_email_claimed_at timestamptz,
+  add column if not exists buyer_delivered_email_claimed_at timestamptz,
+  add column if not exists payout_due_email_claimed_at timestamptz;
 
 alter table public.marketplace_orders
   drop constraint if exists marketplace_orders_payment_stock_conflict_resolution_check;
@@ -1090,8 +1093,10 @@ select listing.id, listing.produce_name, listing.weight, listing.unit, listing.p
   listing.seller_price, listing.platform_fee_rate, listing.platform_fee_amount, listing.color, listing.comment,
   listing.image_gallery_paths,
   listing.available_weight,
-  listing.minimum_purchase_weight
+  listing.minimum_purchase_weight,
+  account.account_type
 from public.listings as listing
+left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()
   and listing.status = 'approved'
   and listing.is_active = true
@@ -1138,8 +1143,10 @@ select
       and certificate.status = 'approved'
   ) as verified_seller,
   listing.available_weight,
-  listing.minimum_purchase_weight
+  listing.minimum_purchase_weight,
+  account.account_type
 from public.listings as listing
+left join public.website_accounts as account on account.id = listing.website_user_id
 where private.is_market_open()
   and listing.status = 'approved'
   and listing.is_active = true
