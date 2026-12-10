@@ -1068,6 +1068,7 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-order-status.needs-action { background: #fff0dc; color: #8d521e !important; }
 .admin-order-status.completed { background: #e2f1e4; color: #315d3b !important; font-weight: 700; }
 .admin-commerce-order-details { display: grid; gap: 8px; padding: 12px 14px; border-top: 1px solid #e2e8df; }
+.admin-payout-total-value { color: #b42318; }
 .admin-commerce-order-details > p { margin: 0; color: #667366; font-size: 10px; }
 .admin-buyer-info { display: grid; justify-items: start; gap: 5px; padding: 9px 10px; background: #f2f5ef; color: #596653; font-size: 10px; }
 .admin-buyer-info > p { margin: 0; overflow-wrap: anywhere; }
@@ -2160,6 +2161,7 @@ h1, h2, h3, p { margin-top: 0; }
 }
 .admin-market-hours-editor { padding: 14px; }
 .commerce-order-subsection { padding: 12px; background: #fbfcf9; }
+.admin-commerce-order-details { margin: 0; padding: 12px 14px; border: 0; border-radius: 0; }
 .commerce-order > .commerce-order-details { margin: 0; padding: 0 12px 12px; border: 0; border-top: 1px solid #e2e8df; border-radius: 0; }
 .commerce-seller-order-item-flat > .commerce-order-details { margin: 0; padding: 8px 0; border: 0; border-radius: 0; }
 .commerce-seller-history-panel { padding: 14px; background: #fff; }

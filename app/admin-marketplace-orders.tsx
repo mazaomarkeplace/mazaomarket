@@ -494,7 +494,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                   ? ` · ${firstItem.shipping_carrier} tracking ${firstItem.tracking_number}`
                   : " · No shared shipment tracking"}</span>
                 <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}: {money(item.seller_amount, item.currency)}</li>)}</ul>
-                <strong>Total seller payout: {money(sellerAmount, firstItem.currency)}</strong>
+                <strong>Total seller payout: <span className="admin-payout-total-value">{money(sellerAmount, firstItem.currency)}</span></strong>
                 <PayoutMethodDetails className="admin-payout-bank-details" item={firstItem} heading="Payout method for this payout" missingMessage="No payout method snapshot is available. Verify the seller’s payout details before transferring." />
                 {claimTask("marketplace_payout", firstItem.id, (canAct) => <form className="admin-reference-form" onSubmit={(event) => {
                   event.preventDefault();
