@@ -11,8 +11,8 @@ type PaymentInstructionsSettings = {
   awaitingPaymentOrderCount: number;
 };
 
-type PaymentMethod = { method: string; accountNumber: string };
-type DraftPaymentMethod = PaymentMethod & { prepared: boolean };
+type PaymentMethod = { method: string; accountNumber: string; holderName?: string };
+type DraftPaymentMethod = { method: string; accountNumber: string; holderName: string; prepared: boolean };
 
 function isSettings(value: unknown): value is PaymentInstructionsSettings {
   if (typeof value !== "object" || value === null) return false;
@@ -21,7 +21,8 @@ function isSettings(value: unknown): value is PaymentInstructionsSettings {
     settings.paymentMethods.every((method) =>
       typeof method === "object" && method !== null &&
       "method" in method && typeof method.method === "string" &&
-      "accountNumber" in method && typeof method.accountNumber === "string") &&
+      "accountNumber" in method && typeof method.accountNumber === "string" &&
+      (!("holderName" in method) || typeof method.holderName === "string")) &&
     typeof settings.instructions === "string" &&
     (settings.updatedAt === null || typeof settings.updatedAt === "string") &&
     Number.isInteger(settings.awaitingPaymentOrderCount) &&
@@ -55,8 +56,9 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? "Could not load payment instructions.");
     if (!isSettings(result)) throw new Error("Saved payment instructions are invalid.");
-    setSavedSettings(result);
-    setDraftMethods(result.paymentMethods.map((method) => ({ ...method, prepared: true })));
+    const paymentMethods = result.paymentMethods.map((method) => ({ ...method, holderName: method.holderName ?? "" }));
+    setSavedSettings({ ...result, paymentMethods });
+    setDraftMethods(paymentMethods.map((method) => ({ ...method, prepared: true })));
     setDraft(result.instructions);
     setLoaded(true);
   }, []);
@@ -91,9 +93,10 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
       onNotice("Save each payment method to the draft before saving payment instructions.");
       return;
     }
-    if (draftMethods.some(({ method, accountNumber }) =>
-      !method.trim() || method.trim().length > 80 || !accountNumber.trim() || accountNumber.trim().length > 200)) {
-      onNotice("Complete every payment method and account number, or remove the empty row.");
+    if (draftMethods.some(({ method, accountNumber, holderName }) =>
+      !method.trim() || method.trim().length > 80 || !accountNumber.trim() || accountNumber.trim().length > 200 ||
+      !holderName.trim() || holderName.trim().length > 120)) {
+      onNotice("Complete every payment method, account number, and account holder name, or remove the empty row.");
       return;
     }
     setBusy(true);
@@ -110,7 +113,7 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            paymentMethods: draftMethods.map(({ method, accountNumber }) => ({ method, accountNumber })),
+            paymentMethods: draftMethods.map(({ method, accountNumber, holderName }) => ({ method, accountNumber, holderName })),
             instructions: draft,
             confirmUpdateExisting,
           }),
@@ -140,7 +143,8 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
         !result.paymentMethods.every((method) =>
           typeof method === "object" && method !== null &&
           "method" in method && typeof method.method === "string" &&
-          "accountNumber" in method && typeof method.accountNumber === "string") ||
+          "accountNumber" in method && typeof method.accountNumber === "string" &&
+          "holderName" in method && typeof method.holderName === "string") ||
         typeof result.instructions !== "string" ||
         (result.updatedAt !== null && typeof result.updatedAt !== "string") ||
         typeof result.affectedOrders !== "number") {
@@ -153,7 +157,7 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
         awaitingPaymentOrderCount: result.affectedOrders,
       };
       setSavedSettings(next);
-      setDraftMethods(next.paymentMethods.map((method) => ({ ...method, prepared: true })));
+      setDraftMethods(next.paymentMethods.map((method) => ({ ...method, holderName: method.holderName ?? "", prepared: true })));
       setDraft(next.instructions);
       onNotice(`Payment instructions saved. They now apply to ${result.affectedOrders} order${result.affectedOrders === 1 ? "" : "s"} awaiting payment.`);
     } catch (error) {
@@ -164,8 +168,12 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
   };
 
   const changed = draft !== savedSettings.instructions ||
-    JSON.stringify(draftMethods.map(({ method, accountNumber }) => ({ method, accountNumber }))) !==
-      JSON.stringify(savedSettings.paymentMethods);
+    JSON.stringify(draftMethods.map(({ method, accountNumber, holderName }) => ({ method, accountNumber, holderName }))) !==
+      JSON.stringify(savedSettings.paymentMethods.map((method) => ({
+        method: method.method,
+        accountNumber: method.accountNumber,
+        holderName: method.holderName ?? "",
+      })));
 
   return <section className="admin-listing-fee-panel" aria-labelledby="admin-payment-instructions-heading">
     <div className="admin-page-heading">
@@ -176,7 +184,7 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
       <div className="admin-payment-methods-heading">
         <div><strong>Payment methods and accounts</strong><small>Save each method to keep it in this draft. It will not be sent to Supabase until you click “Save payment instructions” below.</small></div>
         <button className="button button-outline" type="button" disabled={!loaded || busy || draftMethods.length >= 10}
-          onClick={() => setDraftMethods((current) => [...current, { method: "", accountNumber: "", prepared: false }])}>Add method</button>
+          onClick={() => setDraftMethods((current) => [...current, { method: "", accountNumber: "", holderName: "", prepared: false }])}>Add method</button>
       </div>
       {draftMethods.map((paymentMethod, index) => <div className="admin-payment-method-row" key={`payment-method-${index}`}>
         <label className="field-label">Payment method
@@ -190,17 +198,24 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
             onChange={(event) => setDraftMethods((current) => current.map((item, itemIndex) =>
               itemIndex === index ? { ...item, accountNumber: event.target.value, prepared: false } : item))} />
         </label>
+        <label className="field-label">Account holder name
+          <input className="text-input" value={paymentMethod.holderName} maxLength={120} disabled={!loaded || busy}
+            onChange={(event) => setDraftMethods((current) => current.map((item, itemIndex) =>
+              itemIndex === index ? { ...item, holderName: event.target.value, prepared: false } : item))} />
+        </label>
         <div className="admin-payment-method-actions">
           <button className="button button-dark" type="button" disabled={!loaded || busy || paymentMethod.prepared}
             onClick={() => {
               const method = paymentMethod.method.trim();
               const accountNumber = paymentMethod.accountNumber.trim();
-              if (!method || method.length > 80 || !accountNumber || accountNumber.length > 200) {
-                onNotice("Enter a payment method (up to 80 characters) and account number (up to 200 characters).");
+              const holderName = paymentMethod.holderName.trim();
+              if (!method || method.length > 80 || !accountNumber || accountNumber.length > 200 ||
+                !holderName || holderName.length > 120) {
+                onNotice("Enter a payment method, account number, and account holder name.");
                 return;
               }
               setDraftMethods((current) => current.map((item, itemIndex) =>
-                itemIndex === index ? { ...item, method, accountNumber, prepared: true } : item));
+                itemIndex === index ? { ...item, method, accountNumber, holderName, prepared: true } : item));
             }}>{paymentMethod.prepared ? "Saved in draft" : "Save method"}</button>
           <button className="button button-outline" type="button" disabled={!loaded || busy}
             aria-label={`Remove payment method ${index + 1}`}
@@ -220,7 +235,7 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
         </button>
         <button className="button button-outline" type="button" disabled={!loaded || busy || !changed}
           onClick={() => {
-            setDraftMethods(savedSettings.paymentMethods.map((method) => ({ ...method, prepared: true })));
+            setDraftMethods(savedSettings.paymentMethods.map((method) => ({ ...method, holderName: method.holderName ?? "", prepared: true })));
             setDraft(savedSettings.instructions);
           }}>Cancel</button>
       </div>
@@ -235,7 +250,7 @@ export default function AdminPaymentInstructions({ onNotice }: { onNotice: (mess
           {savedSettings.paymentMethods.length
             ? <><strong>Payment methods</strong>{savedSettings.paymentMethods.map((method, index) =>
               <div className="admin-payment-method-preview" key={`saved-method-${index}`}>
-                <strong>{method.method}</strong><span>Account number / payment number: {method.accountNumber}</span>
+                <strong>{method.method}</strong><span>Account holder name: {method.holderName || "Not set"}</span><span>Account number / payment number: {method.accountNumber}</span>
               </div>)}</>
             : <p>Buyers cannot submit payment proof until at least one payment method and account number are configured.</p>}
           {savedSettings.instructions && <><strong>General instructions</strong><p>{savedSettings.instructions}</p></>}

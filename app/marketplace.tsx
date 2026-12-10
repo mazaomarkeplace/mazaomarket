@@ -145,7 +145,7 @@ type SalesLedgerChartGranularity = "day" | "week" | "month" | "year";
 type SalesLedgerChartMetric = "grossSales" | "sellerAmount" | "marketplaceFee" | "subscriptionRevenue";
 type SalesLedgerChartBucket = { key: string; label: string; values: Record<SalesLedgerChartMetric, number> };
 type SubscriptionPlan = { id: string; months: number; price_tzs: string | number; price_usd: string | number; is_active: boolean; updated_at?: string };
-type SubscriptionPaymentMethod = { method: string; accountNumber: string };
+type SubscriptionPaymentMethod = { method: string; accountNumber: string; holderName?: string };
 type AccountSubscription = { id: string; website_user_id?: string; plan_id: string | null; months: number; currency: Currency; amount: string; status: "pending" | "active" | "expired" | "rejected"; requested_at: string; starts_at: string | null; expires_at: string | null; paid_at: string | null; payment_reference?: string | null; payment_receipt_url?: string | null; review_note?: string | null; account?: { display_name: string; username: string; email: string } | null };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
 type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
@@ -3988,7 +3988,9 @@ export default function Marketplace() {
         ? result.paymentMethods.filter((method: unknown): method is SubscriptionPaymentMethod =>
           typeof method === "object" && method !== null &&
           typeof (method as SubscriptionPaymentMethod).method === "string" &&
-          typeof (method as SubscriptionPaymentMethod).accountNumber === "string")
+          typeof (method as SubscriptionPaymentMethod).accountNumber === "string" &&
+          (typeof (method as SubscriptionPaymentMethod).holderName === "undefined" ||
+            typeof (method as SubscriptionPaymentMethod).holderName === "string"))
         : []);
       setSubscriptionPaymentInstructions(typeof result.paymentInstructions === "string" ? result.paymentInstructions : "");
       setActiveSubscription(result.activeSubscription as AccountSubscription | null);
@@ -7086,7 +7088,9 @@ export default function Marketplace() {
           <section className="subscription-payment-instructions" aria-labelledby="subscription-payment-heading">
             <h3 id="subscription-payment-heading">Payment methods and instructions</h3>
             {subscriptionPaymentMethods.length ? <div className="commerce-payment-method-list">{subscriptionPaymentMethods.map((method, index) => <details className="commerce-payment-method" key={`${method.method}-${index}`}>
-              <summary>{method.method}</summary><span>{method.accountNumber}</span>
+              <summary>{method.method}</summary>
+              {method.holderName && <span>Account holder name: <strong>{method.holderName}</strong></span>}
+              <span>Account number / payment number: <strong>{method.accountNumber}</strong></span>
             </details>)}</div> : <p>No payment methods have been added yet. Please check back later.</p>}
             {subscriptionPaymentInstructions && <div className="commerce-payment-general-instructions"><strong>Additional instructions</strong><p>{subscriptionPaymentInstructions}</p></div>}
           </section>

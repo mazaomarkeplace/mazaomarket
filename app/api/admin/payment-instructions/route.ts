@@ -6,7 +6,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 const MAX_INSTRUCTIONS_LENGTH = 5000;
 const MAX_PAYMENT_METHODS = 10;
 
-type PaymentMethod = { method: string; accountNumber: string };
+type PaymentMethod = { method: string; accountNumber: string; holderName: string };
 
 export async function GET(request: Request) {
   const authorized = await getAdminClient(request);
@@ -65,18 +65,19 @@ export async function PATCH(request: Request) {
   const paymentMethods: PaymentMethod[] = [];
   for (const value of values.paymentMethods) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
-      return NextResponse.json({ error: "Each payment method needs a method name and account number." }, { status: 400 });
+      return NextResponse.json({ error: "Each payment method needs a method name, account number, and account holder name." }, { status: 400 });
     }
     const pair = value as Record<string, unknown>;
-    if (typeof pair.method !== "string" || typeof pair.accountNumber !== "string") {
-      return NextResponse.json({ error: "Each payment method needs a method name and account number." }, { status: 400 });
+    if (typeof pair.method !== "string" || typeof pair.accountNumber !== "string" || typeof pair.holderName !== "string") {
+      return NextResponse.json({ error: "Each payment method needs a method name, account number, and account holder name." }, { status: 400 });
     }
     const method = pair.method.trim();
     const accountNumber = pair.accountNumber.trim();
-    if (!method || method.length > 80 || !accountNumber || accountNumber.length > 200) {
-      return NextResponse.json({ error: "Enter a payment method (up to 80 characters) and account number (up to 200 characters) for every row." }, { status: 400 });
+    const holderName = pair.holderName.trim();
+    if (!method || method.length > 80 || !accountNumber || accountNumber.length > 200 || !holderName || holderName.length > 120) {
+      return NextResponse.json({ error: "Enter a payment method, account number, and account holder name for every row." }, { status: 400 });
     }
-    paymentMethods.push({ method, accountNumber });
+    paymentMethods.push({ method, accountNumber, holderName });
   }
   if (typeof values.confirmUpdateExisting !== "boolean") {
     return NextResponse.json({ error: "Confirm whether existing payment orders should receive the changed instructions." }, { status: 400 });

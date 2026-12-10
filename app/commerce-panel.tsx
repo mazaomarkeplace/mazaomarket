@@ -352,7 +352,7 @@ type CommerceData = {
   privateOffersCount: number;
   sellingCount: number;
   buyingCount: number;
-  paymentMethods: { method: string; accountNumber: string }[];
+  paymentMethods: { method: string; accountNumber: string; holderName?: string }[];
   paymentInstructions: string;
   privateOffers: { threads: PrivateOfferThread[]; feeRate: number | null; usdEnabled: boolean };
 };
@@ -1122,6 +1122,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           <div className="commerce-payment-method-list">
             {data.paymentMethods.map((method, index) => <details className="commerce-payment-method" key={`${method.method}-${index}`}>
               <summary>{method.method}</summary>
+              {method.holderName && <span>Account holder name: <strong>{method.holderName}</strong></span>}
               <span className="commerce-payment-account-number">Account number / payment number: <strong>{method.accountNumber}</strong></span>
             </details>)}
           </div>
