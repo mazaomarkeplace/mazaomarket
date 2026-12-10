@@ -17,6 +17,7 @@ type Item = {
   inventory_state?: string;
   seller_id: string | null;
   seller_name?: string | null;
+  seller_phone?: string | null;
   produce_name: string;
   weight: string | number;
   unit: string;
@@ -109,6 +110,10 @@ function orderIsCompleted(order: Order) {
     order.items.every((item) => terminalItemStatuses.includes(item.status));
 }
 
+function itemAwaitingSellerDispatch(item: Pick<Item, "status" | "shipping_carrier" | "tracking_number">) {
+  return item.status === "paid" && (!item.shipping_carrier?.trim() || !item.tracking_number?.trim());
+}
+
 function orderQueueLabel(order: Order, filter: OrderFilter, now: number) {
   if (filter === "processing_completed") return "Completed";
   if (filter === "disputes") return "Open dispute";
@@ -120,6 +125,7 @@ function orderQueueLabel(order: Order, filter: OrderFilter, now: number) {
   if (order.items.some((item) => item.status === "disputed")) return "Open dispute";
   if (order.items.some((item) => item.status === "payout_due")) return "Payout due";
   if (order.items.some((item) => item.status === "refund_due")) return "Refund due";
+  if (order.payment_status === "paid" && order.items.some(itemAwaitingSellerDispatch)) return "Paid · awaiting seller to dispatch order";
   if (order.items.some((item) =>
     ["paid", "shipped"].includes(item.status) && item.shipping_carrier?.trim() && item.tracking_number?.trim(),
   )) return "Delivery confirmation";
@@ -544,8 +550,10 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
         })()}
         {order.items.map((item) => <div className="admin-commerce-item" key={item.id}>
           <div><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
-            <small>Status: {item.status.replaceAll("_", " ")}{(canProcessOrders || !isStaff) ? ` · Buyer total ${money(item.total_price, item.currency)}` : ""}</small>
+            <small>Status: {order.payment_status === "paid" && itemAwaitingSellerDispatch(item) ? "Paid · awaiting seller to dispatch order" : item.status.replaceAll("_", " ")}{(canProcessOrders || !isStaff) ? ` · Buyer total ${money(item.total_price, item.currency)}` : ""}</small>
             {(canProcessOrders || !isStaff) && <small>Seller amount {money(item.seller_amount, item.currency)} · Market fee {money(item.platform_fee_amount, item.currency)}</small>}
+            {canProcessOrders && <small>Seller: {item.seller_name || "Name unavailable"}</small>}
+            {canProcessOrders && !isStaff && <small>Seller phone: {item.seller_phone || "Not available"}</small>}
             {!isStaff && item.seller_email && <small>Seller contact: {item.seller_email}</small>}
             {item.shipping_carrier && <small>Tracking: {item.shipping_carrier} · {item.tracking_number}</small>}
             {(canResolveDisputes || !isStaff) && item.dispute_reason && <p className="commerce-warning">Buyer dispute: {item.dispute_reason}</p>}
