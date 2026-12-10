@@ -1245,55 +1245,74 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </div>
   </details>;
   };
-  const renderSellerItem = (item: OrderItem, history = false, grouped = false) => {
+  const renderSellerItem = (
+    item: OrderItem,
+    history = false,
+    grouped = false,
+    groupedStatus?: string,
+    showGroupedAmount = false,
+  ) => {
     const deliveryShownInShipmentGroup = !history &&
       item.status === "paid" &&
       !item.shipping_carrier?.trim() &&
       !item.tracking_number?.trim() &&
       Boolean(item.order?.id);
+    const flattenedGroupItem = grouped && !history;
+    const showItemStatus = !grouped || history || groupedStatus === "Multiple item statuses";
+    const showItemAmount = !grouped || history || showGroupedAmount;
+    const itemStatus = history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status)
+      ? "completed"
+      : sellerOrderItemStatusLabel(item);
+
+    const itemDetails = <div className={`commerce-order-details${history ? " commerce-order-details-history" : ""}${flattenedGroupItem ? " commerce-seller-order-item-flat-details" : ""}`}>
+      {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
+        if (window.confirm(`Remove this item from your selling history? It will remain in Mazaomarket records.`)) {
+          void perform(`hide-seller-history-${item.id}`, "hide_order_history", { side: "seller", entryId: item.id });
+        }
+      }}>{busy === `hide-seller-history-${item.id}` ? "Removing…" : "Delete from history"}</button>}
+      {item.status === "awaiting_seller" && <div className="commerce-item-actions commerce-seller-availability-actions">
+        <div className="commerce-seller-availability-buttons">
+          <button className="button button-dark" type="button" disabled={busy === `available-${item.id}` || busy === `unavailable-${item.id}`} onClick={() => void perform(`available-${item.id}`, "seller_availability", { itemId: item.id, available: true })}>{busy === `available-${item.id}` ? "Confirming availability…" : "Available"}</button>
+          <button className="button button-outline" type="button" disabled={busy === `available-${item.id}` || busy === `unavailable-${item.id}`} onClick={() => void perform(`unavailable-${item.id}`, "seller_availability", { itemId: item.id, available: false })}>{busy === `unavailable-${item.id}` ? "Updating availability…" : "Unavailable"}</button>
+        </div>
+        <small>Respond by {new Date(item.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time.</small>
+      </div>}
+      <div className={`commerce-order-item${history ? " commerce-order-item-history" : ""}`}>
+        <div>
+          <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
+          {showItemStatus && <small>{!grouped && <><span className="commerce-order-number">Order {item.order?.control_number}</span> · </>}{itemStatus}</small>}
+          {showItemAmount && <small>You receive {amount(item.seller_amount, item.currency)} before any separately managed payout</small>}
+          {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout using your selected primary payout method. This status will update once payment is sent, and the receipt will appear here.</small>}
+          {item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
+          {item.status === "payout_paid" && !item.payout_group_key && <PayoutMethodDetails className="commerce-delivery-details" item={item} heading="Payout method used" missingMessage="No payout method details were recorded for this payout." />}
+          {item.payout_receipt_url && !item.payout_group_key && <small><a className="certificate-file-link" href={item.payout_receipt_url} target="_blank" rel="noreferrer">View payout receipt</a></small>}
+        </div>
+        {["unavailable", "refunded"].includes(item.status) && item.listing_id && <div className="commerce-item-actions">
+          <p className="commerce-warning">This product is hidden from the public market. Confirm that it is in stock before relisting it.</p>
+          <button className="button button-outline" type="button" disabled={busy === `relist-${item.id}`} onClick={() => void perform(`relist-${item.id}`, "relist_unavailable", { itemId: item.id })}>{busy === `relist-${item.id}` ? "Relisting…" : "Confirm stock and relist"}</button>
+        </div>}
+        {["paid", "shipped", "delivered", "disputed", "payout_due", "payout_paid", "refund_due", "refunded"].includes(item.status) && item.order?.buyer_name && !deliveryShownInShipmentGroup && <div className="commerce-delivery-details">
+          <strong>Deliver to</strong>
+          <span>{item.order.buyer_name} · {item.order.buyer_phone}</span>
+          <span>{item.order.delivery_address}, {item.order.delivery_district}, {item.order.delivery_region}, {item.order.delivery_country}</span>
+          {item.shipping_carrier && <span>Carrier: {item.shipping_carrier} · Tracking: {item.tracking_number}</span>}
+        </div>}
+        {item.status === "disputed" && <p className="commerce-warning">Buyer dispute: {item.dispute_reason ?? "Awaiting admin review."}</p>}
+      </div>
+    </div>;
+
+    if (flattenedGroupItem) {
+      return <div className="commerce-seller-order-item commerce-seller-order-item-flat" key={item.id}>{itemDetails}</div>;
+    }
 
     return <details className="commerce-seller-order-item" key={item.id}>
-    <summary className="commerce-order-summary">
-      <span><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>{!grouped && <small><span className="commerce-order-number">Order {item.order?.control_number}</span></small>}</span>
-      <span className="commerce-order-summary-status">{history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</span>
-      <strong className="commerce-order-summary-total">{amount(item.seller_amount, item.currency)}</strong>
-      <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
-    </summary>
-    <div className={`commerce-order-details${history ? " commerce-order-details-history" : ""}`}>
-    {history && <button className="button button-outline commerce-history-entry-delete" type="button" disabled={busy !== ""} onClick={() => {
-      if (window.confirm(`Remove this item from your selling history? It will remain in Mazaomarket records.`)) {
-        void perform(`hide-seller-history-${item.id}`, "hide_order_history", { side: "seller", entryId: item.id });
-      }
-    }}>{busy === `hide-seller-history-${item.id}` ? "Removing…" : "Delete from history"}</button>}
-    {item.status === "awaiting_seller" && <div className="commerce-item-actions commerce-seller-availability-actions">
-      <div className="commerce-seller-availability-buttons">
-        <button className="button button-dark" type="button" disabled={busy === `available-${item.id}` || busy === `unavailable-${item.id}`} onClick={() => void perform(`available-${item.id}`, "seller_availability", { itemId: item.id, available: true })}>{busy === `available-${item.id}` ? "Confirming availability…" : "Available"}</button>
-        <button className="button button-outline" type="button" disabled={busy === `available-${item.id}` || busy === `unavailable-${item.id}`} onClick={() => void perform(`unavailable-${item.id}`, "seller_availability", { itemId: item.id, available: false })}>{busy === `unavailable-${item.id}` ? "Updating availability…" : "Unavailable"}</button>
-      </div>
-      <small>Respond by {new Date(item.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time.</small>
-    </div>}
-    <div className={`commerce-order-item${history ? " commerce-order-item-history" : ""}`}>
-    <div><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
-      <small>{!grouped && <><span className="commerce-order-number">Order {item.order?.control_number}</span> · </>}{history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status) ? "completed" : sellerOrderItemStatusLabel(item)}</small>
-      <small>You receive {amount(item.seller_amount, item.currency)} before any separately managed payout</small>
-      {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout using your selected primary payout method. This status will update once payment is sent, and the receipt will appear here.</small>}
-      {item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
-      {item.status === "payout_paid" && !item.payout_group_key && <PayoutMethodDetails className="commerce-delivery-details" item={item} heading="Payout method used" missingMessage="No payout method details were recorded for this payout." />}
-      {item.payout_receipt_url && !item.payout_group_key && <small><a className="certificate-file-link" href={item.payout_receipt_url} target="_blank" rel="noreferrer">View payout receipt</a></small>}
-    </div>
-    {["unavailable", "refunded"].includes(item.status) && item.listing_id && <div className="commerce-item-actions">
-      <p className="commerce-warning">This product is hidden from the public market. Confirm that it is in stock before relisting it.</p>
-      <button className="button button-outline" type="button" disabled={busy === `relist-${item.id}`} onClick={() => void perform(`relist-${item.id}`, "relist_unavailable", { itemId: item.id })}>{busy === `relist-${item.id}` ? "Relisting…" : "Confirm stock and relist"}</button>
-    </div>}
-    {["paid", "shipped", "delivered", "disputed", "payout_due", "payout_paid", "refund_due", "refunded"].includes(item.status) && item.order?.buyer_name && !deliveryShownInShipmentGroup && <div className="commerce-delivery-details">
-      <strong>Deliver to</strong>
-      <span>{item.order.buyer_name} · {item.order.buyer_phone}</span>
-      <span>{item.order.delivery_address}, {item.order.delivery_district}, {item.order.delivery_region}, {item.order.delivery_country}</span>
-      {item.shipping_carrier && <span>Carrier: {item.shipping_carrier} · Tracking: {item.tracking_number}</span>}
-    </div>}
-    {item.status === "disputed" && <p className="commerce-warning">Buyer dispute: {item.dispute_reason ?? "Awaiting admin review."}</p>}
-    </div>
-    </div>
+      <summary className="commerce-order-summary">
+        <span><strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>{!grouped && <small><span className="commerce-order-number">Order {item.order?.control_number}</span></small>}</span>
+        <span className="commerce-order-summary-status">{itemStatus}</span>
+        <strong className="commerce-order-summary-total">{amount(item.seller_amount, item.currency)}</strong>
+        <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      {itemDetails}
     </details>;
   };
   const renderSellerOrderGroup = (items: OrderItem[], history = false) => {
@@ -1312,13 +1331,17 @@ export default function CommercePanel({ onNotice, onCounters }: {
         <span><strong>Order {firstItem.order?.control_number}</strong><small>{items.length} {items.length === 1 ? "product" : "products"}</small></span>
         <span className="commerce-order-summary-status">{groupStatus}</span>
         <strong className="commerce-order-summary-total">{amount(sellerTotal, firstItem.currency)}</strong>
-        <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
+        {history
+          ? <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
+          : <span className="commerce-disclosure-plus" aria-hidden="true">+</span>}
       </summary>
       <div className="commerce-order-details commerce-seller-order-group-details">
         {items.map((item) => renderSellerItem(
           item,
           history || completedOrderItemStatuses.has(item.status),
           true,
+          groupStatus,
+          items.length > 1,
         ))}
       </div>
     </details>;
@@ -1598,7 +1621,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
         {buyerHistoryHasMore && <button className="button button-outline commerce-history-more" type="button" disabled={historyLoading !== ""} onClick={() => void loadOlderHistory("buyer")}>{historyLoading === "buyer" ? "Loading…" : "Load older orders"}</button>}
       </details>
     </section>}
-    {activeTab === "selling" && <section className="commerce-section commerce-order-section">
+    {activeTab === "selling" && <>
+      <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
         <div><h3>Selling orders</h3><p>Confirm product availability, dispatch paid orders, and track payouts.</p></div>
         <span className="commerce-section-count">{data.sellerOpenOrdersCount} active</span>
@@ -1642,7 +1666,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
         : <p className="commerce-note">{activeSellerItems.length ? "No active selling orders match your search and status filter." : data.sellerOpenOrdersCount ? "Some older active orders are outside the recent list. Open Selling order history and load older orders to find them." : "No active selling orders."}</p>}
       {renderOrderPagination(filteredActiveSellerOrderGroups.length, currentSellerActivePage, sellerActivePageCount, "active selling orders", setSellerActivePage)}
       </div>
-      <details className="commerce-history">
+      </section>
+      <details className="commerce-section commerce-order-section commerce-history commerce-seller-history-panel">
         <summary>Selling order history · completed items <span className="commerce-section-count">{data.sellerHistoryItemCount}</span></summary>
         {data.sellerHistoryItemCount > 0 && <button className="button button-outline commerce-history-clear" type="button" disabled={busy !== ""} onClick={() => {
           if (window.confirm("Hide all entries from your selling order history? This only removes them from your view; transaction records remain available to Mazaomarket.")) {
@@ -1671,7 +1696,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
         {renderOrderPagination(filteredSellerHistoryOrderGroups.length, currentSellerHistoryPage, sellerHistoryPageCount, "selling history orders", setSellerHistoryPage)}
         {sellerHistoryHasMore && <button className="button button-outline commerce-history-more" type="button" disabled={historyLoading !== ""} onClick={() => void loadOlderHistory("seller")}>{historyLoading === "seller" ? "Loading…" : "Load older orders"}</button>}
       </details>
-    </section>}
+    </>}
     {selectedPrivateThread && !acceptOffer && !declineOffer && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setSelectedPrivateThreadId(null); }}>
       <div className="dialog-card commerce-private-dialog" role="dialog" aria-modal="true" aria-labelledby="private-thread-title">
         <div className="dialog-kicker">{selectedPrivateThread.side === "buyer" ? "OFFERS AS BUYER" : "OFFERS AS SELLER"}</div>
