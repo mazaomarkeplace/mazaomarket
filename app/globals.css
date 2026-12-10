@@ -744,6 +744,13 @@ h1, h2, h3, p { margin-top: 0; }
 .seller-empty-photo > svg { width: 18px; height: 18px; }
 .seller-photo::after { position: absolute; inset: 45% 0 0; content: ""; background: linear-gradient(transparent, #13231e55); pointer-events: none; }
 .seller-photo-image { z-index: 0; object-fit: cover; }
+.seller-photo-open { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.seller-photo-open:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.seller-photo-gallery-controls { position: absolute; z-index: 2; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 8px; pointer-events: none; }
+.seller-photo-gallery-controls > button { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #ffffff85; border-radius: 50%; background: #17241edb; color: #fff; cursor: pointer; pointer-events: auto; }
+.seller-photo-gallery-controls > button:hover { background: #17241ef5; }
+.seller-photo-gallery-controls > button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.seller-photo-gallery-count { position: absolute; right: 47px; bottom: 9px; padding: 3px 6px; border-radius: 10px; background: #17241edb; color: #fff; font-size: 9px; line-height: 1.2; }
 .photo-tag { position: absolute; z-index: 1; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 7px; background: #ffffffed; color: #415446; font-size: 8px; font-weight: 700; }
 .reservation-photo-tag { top: auto; right: 8px; bottom: 8px; left: 8px; display: block; line-height: 1.4; }
 .marketplace-account-type-pill { display: inline-block; width: 26px; height: 10px; flex: 0 0 auto; border: 1px solid transparent; border-radius: 999px; box-shadow: 0 1px 3px #0004; pointer-events: none; }

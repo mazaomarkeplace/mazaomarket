@@ -1377,6 +1377,7 @@ export default function Marketplace() {
   const sellerGalleryDisplayCount = sellerGalleryPreviewUrls.length || sellerGallerySavedCount;
   const [sellerGallerySaving, setSellerGallerySaving] = useState(false);
   const [galleryViewer, setGalleryViewer] = useState<{ images: string[]; produce: string; index: number } | null>(null);
+  const [sellerCardPhotoIndexes, setSellerCardPhotoIndexes] = useState<Record<number, number>>({});
   const galleryTouchStartX = useRef<number | null>(null);
   const [storageReady, setStorageReady] = useState(false);
   const [rejectionMessages, setRejectionMessages] = useState<Record<string, string>>({});
@@ -5531,9 +5532,9 @@ export default function Marketplace() {
       if (form?.dataset.submissionKind === "seller") void persistWebsiteDraft("seller", form, false);
     });
   };
-  const showSellerGallery = (seller: Pick<Seller, "image" | "image_gallery" | "produce">) => {
+  const showSellerGallery = (seller: Pick<Seller, "image" | "image_gallery" | "produce">, index = 0) => {
     const images = [seller.image, ...(seller.image_gallery ?? [])].filter(Boolean);
-    if (images.length) setGalleryViewer({ images, produce: seller.produce, index: 0 });
+    if (images.length) setGalleryViewer({ images, produce: seller.produce, index: Math.min(Math.max(index, 0), images.length - 1) });
   };
   const selectedProduceDistribution = produceStatsView === "buyerRequests"
     ? produceStats?.buyerRequests
@@ -6721,14 +6722,31 @@ export default function Marketplace() {
           );
           const reservationLabel = "Reserved for a buyer · payment verification";
           const isInCart = role === "user" && cartListingAccountId === userId && cartListingIds.has(listing.id);
-          const hasImage = Boolean(listing.image) && !failedSellerImageIds.has(listing.id);
+          const sellerPhotos = [listing.image, ...(listing.image_gallery ?? [])].filter((image): image is string => Boolean(image));
+          const photoIndex = sellerPhotos.length
+            ? (sellerCardPhotoIndexes[listing.id] ?? 0) % sellerPhotos.length
+            : 0;
+          const activePhoto = sellerPhotos[photoIndex];
+          const hasImage = Boolean(activePhoto) && !failedSellerImageIds.has(listing.id);
           const accountTypeBadge = getMarketplaceAccountTypeBadge(listing.account_type);
           return <article className="seller-card" key={listing.id} style={getMarketplaceCardStyleProperties(marketplaceCardAppearance.seller)}>
             <div className="seller-photo" style={{ backgroundColor: listing.accent }} role="group" aria-label={`${listing.produce} photos`}>
               {!hasImage && <Wheat size={38} strokeWidth={1.2} />}
-              {hasImage && <Image className="seller-photo-image" src={listing.image} alt="" fill sizes="(max-width: 650px) 78vw, 320px" unoptimized onError={() => setFailedSellerImageIds((current) => new Set(current).add(listing.id))} />}
+              {hasImage && activePhoto && <button className="seller-photo-open" type="button" aria-label={`Open ${listing.produce} photo ${photoIndex + 1} of ${sellerPhotos.length} large`} onClick={() => showSellerGallery(listing, photoIndex)}>
+                <Image className="seller-photo-image" src={activePhoto} alt="" fill sizes="(max-width: 650px) 78vw, 320px" unoptimized onError={() => {
+                  if (photoIndex > 0) {
+                    setSellerCardPhotoIndexes((current) => ({ ...current, [listing.id]: 0 }));
+                  } else {
+                    setFailedSellerImageIds((current) => new Set(current).add(listing.id));
+                  }
+                }} />
+              </button>}
               {isReserved && <span className="photo-tag reservation-photo-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "reservation")}>{reservationLabel}</span>}
-              {Boolean(listing.image_gallery?.some(Boolean)) && <button className="seller-gallery-trigger marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "gallery")} type="button" onClick={() => showSellerGallery(listing)}>View more images</button>}
+              {hasImage && sellerPhotos.length > 1 && <div className="seller-photo-gallery-controls" role="group" aria-label={`Browse ${listing.produce} photos`}>
+                <button type="button" aria-label={`Previous photo of ${listing.produce}`} onClick={() => setSellerCardPhotoIndexes((current) => ({ ...current, [listing.id]: (photoIndex + sellerPhotos.length - 1) % sellerPhotos.length }))}><ArrowLeft size={17} aria-hidden="true" /></button>
+                <span className="seller-photo-gallery-count" aria-live="polite" aria-atomic="true">{photoIndex + 1} of {sellerPhotos.length}</span>
+                <button type="button" aria-label={`Next photo of ${listing.produce}`} onClick={() => setSellerCardPhotoIndexes((current) => ({ ...current, [listing.id]: (photoIndex + 1) % sellerPhotos.length }))}><ArrowRight size={17} aria-hidden="true" /></button>
+              </div>}
             </div>
             {accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} seller-account-type-pill marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}
             <div className="seller-card-info">
