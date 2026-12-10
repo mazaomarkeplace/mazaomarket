@@ -750,7 +750,8 @@ h1, h2, h3, p { margin-top: 0; }
 .seller-photo-gallery-controls > button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; background: transparent; color: #fff; filter: drop-shadow(0 1px 3px #000); cursor: pointer; pointer-events: auto; }
 .seller-photo-gallery-controls > button:hover { background: transparent; transform: scale(1.1); }
 .seller-photo-gallery-controls > button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.seller-photo-gallery-count { position: absolute; right: 47px; bottom: 9px; padding: 0; border-radius: 0; background: transparent; color: #fff; font-size: 9px; line-height: 1.2; text-shadow: 0 1px 3px #000; }
+.seller-photo-gallery-count { position: absolute; right: 47px; bottom: 9px; padding: 0; border-radius: 0; background: transparent; color: var(--marketplace-card-element-color, #fff); font-size: var(--marketplace-card-element-desktop-size, 9px); line-height: 1.2; text-shadow: 0 1px 3px #000; }
+.seller-photo:has(.reservation-photo-tag) .seller-photo-gallery-count { bottom: 43px; }
 .photo-tag { position: absolute; z-index: 1; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 7px; background: #ffffffed; color: #415446; font-size: 8px; font-weight: 700; }
 .reservation-photo-tag { top: auto; right: 8px; bottom: 8px; left: 8px; display: block; line-height: 1.4; }
 .marketplace-account-type-pill { display: inline-block; width: 26px; height: 10px; flex: 0 0 auto; border: 1px solid transparent; border-radius: 999px; box-shadow: 0 1px 3px #0004; pointer-events: none; }
@@ -2222,8 +2223,12 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item { gap: 2px; padding: 0; }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item > span { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 7px)); }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item > strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
+.admin-marketplace-card-preview-stage.is-phone .seller-stock-item { align-items: flex-start; flex-direction: column; }
+.admin-marketplace-card-preview-stage.is-phone .seller-stock-item > span,
+.admin-marketplace-card-preview-stage.is-phone .seller-stock-item > strong { width: 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 .admin-marketplace-card-preview-stage.is-phone .seller-meta .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
 .admin-marketplace-card-preview-stage.is-phone .seller-gallery-trigger,
+.admin-marketplace-card-preview-stage.is-phone .seller-photo-gallery-count,
 .admin-marketplace-card-preview-stage.is-phone .reservation-photo-tag,
 .admin-marketplace-card-preview-stage.is-phone .add-to-cart-button.marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, 9px); }
 .admin-marketplace-card-preview-stage.is-phone .seller-color-tag { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
@@ -2399,9 +2404,12 @@ h1, h2, h3, p { margin-top: 0; }
   .seller-color-tag, .seller-comment { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
   .seller-stock-item > span { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 7px)); }
   .seller-stock-item > strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
+  .seller-stock-item { align-items: flex-start; flex-direction: column; }
+  .seller-stock-item > span, .seller-stock-item > strong { width: 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
   .seller-price { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-price-phone-size, 13px)); }
   .seller-meta .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
   .seller-gallery-trigger, .reservation-photo-tag, .add-to-cart-button.marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, 9px); }
+  .seller-photo-gallery-count { font-size: var(--marketplace-card-element-phone-size, 9px); }
   .wanted-tag, .buyer-location { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)); }
   .buyer-card h3 { font-size: var(--marketplace-card-title-phone-size, 17px); }
   .buyer-card h3 > .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-title-phone-size, 17px)); }

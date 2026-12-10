@@ -6744,7 +6744,7 @@ export default function Marketplace() {
               {isReserved && <span className="photo-tag reservation-photo-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "reservation")}>{reservationLabel}</span>}
               {hasImage && sellerPhotos.length > 1 && <div className="seller-photo-gallery-controls" role="group" aria-label={`Browse ${listing.produce} photos`}>
                 <button type="button" aria-label={`Previous photo of ${listing.produce}`} onClick={() => setSellerCardPhotoIndexes((current) => ({ ...current, [listing.id]: (photoIndex + sellerPhotos.length - 1) % sellerPhotos.length }))}><ArrowLeft size={17} aria-hidden="true" /></button>
-                <span className="seller-photo-gallery-count" aria-live="polite" aria-atomic="true">{photoIndex + 1} of {sellerPhotos.length}</span>
+                <span className="seller-photo-gallery-count marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "gallery")} aria-live="polite" aria-atomic="true">{photoIndex + 1} of {sellerPhotos.length}</span>
                 <button type="button" aria-label={`Next photo of ${listing.produce}`} onClick={() => setSellerCardPhotoIndexes((current) => ({ ...current, [listing.id]: (photoIndex + 1) % sellerPhotos.length }))}><ArrowRight size={17} aria-hidden="true" /></button>
               </div>}
             </div>

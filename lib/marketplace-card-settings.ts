@@ -14,7 +14,7 @@ export const SELLER_CARD_POSITION_ITEMS = [
   { key: "grade", label: "Grade" },
   { key: "location", label: "Location" },
   { key: "reservation", label: "Reserved notice" },
-  { key: "gallery", label: "Gallery link" },
+  { key: "gallery", label: "Image count" },
   { key: "action", label: "Action button" },
 ] as const;
 

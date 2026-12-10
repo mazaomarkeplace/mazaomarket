@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, Wheat } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, Wheat } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import {
@@ -38,7 +38,7 @@ const ELEMENT_DEFAULT_COLORS: Record<CardKind, Partial<Record<MarketplaceCardPos
     grade: "#788277",
     location: "#788277",
     reservation: "#415446",
-    gallery: "#395c46",
+    gallery: "#ffffff",
     action: "#ffffff",
   },
   buyer: {
@@ -186,7 +186,11 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
               <div className="seller-photo admin-marketplace-card-preview-photo">
                 <Wheat size={38} strokeWidth={1.2} />
                 <span className="photo-tag reservation-photo-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "reservation")}>Reserved for a buyer · payment verification</span>
-                <button className="seller-gallery-trigger marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gallery")} type="button" tabIndex={-1}>View more images</button>
+                <div className="seller-photo-gallery-controls" aria-hidden="true">
+                  <button type="button" tabIndex={-1}><ArrowLeft size={17} /></button>
+                  <span className="seller-photo-gallery-count marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gallery")}>1 of 3</span>
+                  <button type="button" tabIndex={-1}><ArrowRight size={17} /></button>
+                </div>
               </div>
               <span className="marketplace-account-type-pill is-farmer-producer seller-account-type-pill marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" />
               <div className="seller-card-info">
