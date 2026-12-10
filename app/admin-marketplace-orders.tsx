@@ -503,9 +503,14 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                   <label className="field-label">Seller payout transaction reference
                     <input className="text-input" required minLength={3} maxLength={120} value={payoutReferences[payoutKey] ?? ""} onChange={(event) => setPayoutReferences((current) => ({ ...current, [payoutKey]: event.target.value }))} disabled={!canAct} />
                   </label>
-                  <label className="field-label">Payout receipt (PDF, JPEG, or PNG; up to 4 MB)
-                    <input className="text-input" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required onChange={(event) => setPayoutReceipts((current) => ({ ...current, [payoutKey]: event.target.files?.[0] }))} disabled={!canAct} />
-                  </label>
+                  <div className="field-label">
+                    <span id={`payout-receipt-label-${firstItem.id}`}>Payout receipt (PDF, JPEG, or PNG; up to 4 MB)</span>
+                    <div className="admin-payout-receipt-picker">
+                      <input id={`payout-receipt-${firstItem.id}`} className="admin-payout-receipt-input" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-labelledby={`payout-receipt-label-${firstItem.id}`} required onChange={(event) => setPayoutReceipts((current) => ({ ...current, [payoutKey]: event.target.files?.[0] }))} disabled={!canAct} />
+                      <label className="admin-payout-receipt-attach" htmlFor={`payout-receipt-${firstItem.id}`} aria-label="Attach payout receipt" title="Attach payout receipt"><Paperclip size={17} aria-hidden="true" /></label>
+                      <small>{payoutReceipts[payoutKey]?.name || "Attach a receipt"}</small>
+                    </div>
+                  </div>
                   <button className="button button-dark" type="submit" disabled={!canAct || busy === `payout-${firstItem.id}` || (payoutReferences[payoutKey]?.trim().length ?? 0) < 3 || !payoutReceipts[payoutKey]}>{busy === `payout-${firstItem.id}` ? "Recording…" : `Record payout for all ${items.length} ${items.length === 1 ? "item" : "items"}`}</button>
                 </form>)}
               </div>;
