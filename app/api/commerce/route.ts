@@ -309,7 +309,7 @@ export async function GET(request: Request) {
       admin.from("marketplace_cart_items")
         .select("id, listing_id, quantity, created_at, updated_at, listing:listings(id, produce_name, color, comment, available_weight, minimum_purchase_weight, unit, price, currency, image_path, image_gallery_paths, country, region, district, street, status, is_active, marketplace_state)")
         .eq("buyer_id", accountId).order("created_at"),
-      admin.from("marketplace_orders").select("*, items:marketplace_order_items(*)").eq("buyer_id", accountId).is("buyer_history_hidden_at", null).order("created_at", { ascending: false }).limit(50),
+      admin.from("marketplace_orders").select("*, items:marketplace_order_items(*, listing:listings(id, produce_name, color, comment, available_weight, minimum_purchase_weight, unit, price, currency, image_path, image_gallery_paths, country, region, district, street, status, is_active, marketplace_state))").eq("buyer_id", accountId).is("buyer_history_hidden_at", null).order("created_at", { ascending: false }).limit(50),
       admin.from("marketplace_order_items").select("*, order:marketplace_orders!inner(id, control_number, payment_status, payment_deadline, currency, created_at, buyer_name, buyer_phone, delivery_country, delivery_region, delivery_district, delivery_address)").eq("seller_id", accountId).is("seller_history_hidden_at", null).order("created_at", { ascending: false }).limit(100),
       admin.from("marketplace_orders").select("id, payment_status, buyer_history_hidden_at, items:marketplace_order_items(status)").eq("buyer_id", accountId),
       admin.from("marketplace_order_items").select("order_id, status, seller_history_hidden_at").eq("seller_id", accountId),
@@ -442,28 +442,63 @@ export async function GET(request: Request) {
     const safeBuyerOrders = await Promise.all((buyerOrders ?? []).map(async (order) => ({
         ...order,
         items: await Promise.all(((order.items ?? []) as Record<string, unknown>[]).map(async (item) => {
-          const imagePath = typeof item.image_path === "string" ? item.image_path : "";
-          const { data: signedImage, error: signedImageError } = order.payment_status === "awaiting_payment" && imagePath
-            ? await admin.storage.from("produce-images").createSignedUrl(imagePath, 10 * 60)
-            : { data: null, error: null };
-          if (signedImageError) {
-            console.error("Could not create buyer order item image link", signedImageError);
-            throw signedImageError;
+          const listingValue = Array.isArray(item.listing) ? item.listing[0] : item.listing;
+          const listing = typeof listingValue === "object" && listingValue !== null && !Array.isArray(listingValue)
+            ? listingValue as Record<string, unknown>
+            : null;
+          const primaryImagePath = typeof item.image_path === "string"
+            ? item.image_path
+            : typeof listing?.image_path === "string" ? listing.image_path : "";
+          const galleryPaths = Array.isArray(listing?.image_gallery_paths)
+            ? listing.image_gallery_paths.filter((path): path is string => typeof path === "string" && path.length > 0)
+            : [];
+          const imagePaths = order.payment_status === "awaiting_payment"
+            ? [...new Set([primaryImagePath, ...galleryPaths].filter(Boolean))]
+            : [];
+          const { data: signedImages, error: signedImagesError } = imagePaths.length
+            ? await admin.storage.from("produce-images").createSignedUrls(imagePaths, 10 * 60)
+            : { data: [], error: null };
+          if (signedImagesError) {
+            console.error("Could not create buyer order item image links", signedImagesError);
+            throw signedImagesError;
           }
+          const imageUrls = (signedImages ?? []).map((image) => image.signedUrl ?? "").filter(Boolean);
+          const itemWeight = Number(item.weight);
+          const itemPrice = Number(item.total_price);
+          const listingSnapshot = listing ? {
+            id: Number(item.listing_id),
+            produce_name: typeof item.produce_name === "string" ? item.produce_name : String(listing.produce_name ?? ""),
+            color: typeof listing.color === "string" ? listing.color : null,
+            comment: typeof listing.comment === "string" ? listing.comment : null,
+            available_weight: Number(listing.available_weight ?? item.weight),
+            minimum_purchase_weight: Number(item.minimum_purchase_weight ?? listing.minimum_purchase_weight ?? item.weight),
+            unit: typeof item.unit === "string" ? item.unit : String(listing.unit ?? ""),
+            price: listing.price as number | string ?? (itemWeight > 0 ? itemPrice / itemWeight : 0),
+            currency: typeof item.currency === "string" ? item.currency : "TZS",
+            signed_image_url: imageUrls[0] ?? null,
+            signed_image_gallery_urls: imageUrls.slice(1),
+            country: typeof listing.country === "string" ? listing.country : "",
+            region: typeof listing.region === "string" ? listing.region : "",
+            district: typeof listing.district === "string" ? listing.district : "",
+            street: typeof listing.street === "string" ? listing.street : "",
+            status: typeof listing.status === "string" ? listing.status : "",
+            is_active: listing.is_active === true,
+            marketplace_state: typeof listing.marketplace_state === "string" ? listing.marketplace_state : "",
+          } : null;
           return {
             ...Object.fromEntries(
               Object.entries(item).filter(([key]) => ![
                 "seller_email", "seller_id", "payment_proof_path", "payout_receipt_path",
                 "payout_bank_name", "payout_bank_account_number", "payout_bank_account_holder_name", "payout_bank_snapshot_at",
                 "payout_method_type", "payout_provider", "payout_account_name", "payout_account_number",
-                "payout_reference_number", "payout_method_snapshot_at", "image_path",
+                "payout_reference_number", "payout_method_snapshot_at", "image_path", "listing",
                 "availability_email_sent_at", "availability_expired_at",
                 "seller_availability_timeout_email_sent_at", "buyer_availability_result_email_sent_at",
                 "buyer_availability_result_email_claimed_at", "dispatch_email_sent_at",
                 "seller_history_hidden_at",
               ].includes(key)),
             ),
-            signed_image_url: signedImage?.signedUrl ?? null,
+            cart_listing_snapshot: listingSnapshot,
             shipment_group_key: buyerShipmentGroupKey(order.id, item),
             seller_response_timed_out: Boolean(item.availability_expired_at),
           };
