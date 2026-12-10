@@ -2223,9 +2223,8 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item { gap: 2px; padding: 0; }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item > span { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 7px)); }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item > strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
-.admin-marketplace-card-preview-stage.is-phone .seller-stock-item { align-items: flex-start; flex-direction: column; }
 .admin-marketplace-card-preview-stage.is-phone .seller-stock-item > span,
-.admin-marketplace-card-preview-stage.is-phone .seller-stock-item > strong { width: 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.admin-marketplace-card-preview-stage.is-phone .seller-stock-item > strong { min-width: 0; max-width: 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 .admin-marketplace-card-preview-stage.is-phone .seller-meta .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
 .admin-marketplace-card-preview-stage.is-phone .seller-gallery-trigger,
 .admin-marketplace-card-preview-stage.is-phone .seller-photo-gallery-count,
@@ -2404,8 +2403,7 @@ h1, h2, h3, p { margin-top: 0; }
   .seller-color-tag, .seller-comment { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
   .seller-stock-item > span { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 7px)); }
   .seller-stock-item > strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
-  .seller-stock-item { align-items: flex-start; flex-direction: column; }
-  .seller-stock-item > span, .seller-stock-item > strong { width: 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  .seller-stock-item > span, .seller-stock-item > strong { min-width: 0; max-width: 100%; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
   .seller-price { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-price-phone-size, 13px)); }
   .seller-meta .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
   .seller-gallery-trigger, .reservation-photo-tag, .add-to-cart-button.marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, 9px); }
