@@ -267,6 +267,7 @@ export async function GET(request: Request) {
     const { data: expiredOrdersForCleanup, error: cleanupQueryError } = await admin.from("marketplace_orders")
       .select("id")
       .eq("payment_status", "expired")
+      .not("buyer_expired_email_sent_at", "is", null)
       .lte("payment_deadline", cleanupCutoff)
       .limit(100);
     if (cleanupQueryError) throw cleanupQueryError;
