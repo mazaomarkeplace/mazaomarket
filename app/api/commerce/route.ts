@@ -439,25 +439,36 @@ export async function GET(request: Request) {
         } : null,
       };
     }));
-    const safeBuyerOrders = (buyerOrders ?? []).map((order) => ({
+    const safeBuyerOrders = await Promise.all((buyerOrders ?? []).map(async (order) => ({
         ...order,
-        items: ((order.items ?? []) as Record<string, unknown>[]).map((item) => ({
-          ...Object.fromEntries(
-            Object.entries(item).filter(([key]) => ![
-              "seller_email", "seller_id", "payment_proof_path", "payout_receipt_path",
-              "payout_bank_name", "payout_bank_account_number", "payout_bank_account_holder_name", "payout_bank_snapshot_at",
-              "payout_method_type", "payout_provider", "payout_account_name", "payout_account_number",
-              "payout_reference_number", "payout_method_snapshot_at",
-              "availability_email_sent_at", "availability_expired_at",
-              "seller_availability_timeout_email_sent_at", "buyer_availability_result_email_sent_at",
-              "buyer_availability_result_email_claimed_at", "dispatch_email_sent_at",
-              "seller_history_hidden_at",
-            ].includes(key)),
-          ),
-          shipment_group_key: buyerShipmentGroupKey(order.id, item),
-          seller_response_timed_out: Boolean(item.availability_expired_at),
+        items: await Promise.all(((order.items ?? []) as Record<string, unknown>[]).map(async (item) => {
+          const imagePath = typeof item.image_path === "string" ? item.image_path : "";
+          const { data: signedImage, error: signedImageError } = order.payment_status === "awaiting_payment" && imagePath
+            ? await admin.storage.from("produce-images").createSignedUrl(imagePath, 10 * 60)
+            : { data: null, error: null };
+          if (signedImageError) {
+            console.error("Could not create buyer order item image link", signedImageError);
+            throw signedImageError;
+          }
+          return {
+            ...Object.fromEntries(
+              Object.entries(item).filter(([key]) => ![
+                "seller_email", "seller_id", "payment_proof_path", "payout_receipt_path",
+                "payout_bank_name", "payout_bank_account_number", "payout_bank_account_holder_name", "payout_bank_snapshot_at",
+                "payout_method_type", "payout_provider", "payout_account_name", "payout_account_number",
+                "payout_reference_number", "payout_method_snapshot_at", "image_path",
+                "availability_email_sent_at", "availability_expired_at",
+                "seller_availability_timeout_email_sent_at", "buyer_availability_result_email_sent_at",
+                "buyer_availability_result_email_claimed_at", "dispatch_email_sent_at",
+                "seller_history_hidden_at",
+              ].includes(key)),
+            ),
+            signed_image_url: signedImage?.signedUrl ?? null,
+            shipment_group_key: buyerShipmentGroupKey(order.id, item),
+            seller_response_timed_out: Boolean(item.availability_expired_at),
+          };
         })),
-    }));
+    })));
 
     return NextResponse.json({
         orderStatusChannel,
@@ -719,6 +730,7 @@ export async function POST(request: Request) {
         order: {
           id: createdOrder.id,
           control_number: createdOrder.control_number,
+          payment_status: createdOrder.payment_status,
           seller_response_deadline: createdOrder.seller_response_deadline,
           payment_deadline: createdOrder.payment_deadline,
         },

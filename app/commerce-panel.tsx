@@ -231,6 +231,7 @@ type OrderItem = {
   platform_fee_amount: string | number;
   currency: Currency;
   status: string;
+  signed_image_url?: string | null;
   seller_response_timed_out?: boolean;
   seller_response_deadline: string;
   seller_responded_at: string | null;
@@ -272,6 +273,13 @@ type OrderItem = {
 type BuyerOrder = {
   id: string;
   control_number: string;
+  buyer_name: string;
+  buyer_email: string;
+  buyer_phone: string;
+  delivery_country: string;
+  delivery_region: string;
+  delivery_district: string;
+  delivery_address: string;
   payment_status: string;
   payment_deadline: string | null;
   payment_reference: string | null;
@@ -1148,18 +1156,57 @@ export default function CommercePanel({ onNotice, onCounters }: {
       }
     }}>{busy === `hide-buyer-history-${order.id}` ? "Removing…" : "Delete from history"}</button>}
     {!paymentFormAfterItems && paymentForm}
-    <div className="commerce-order-items">
-    {(order.items ?? []).map((item) => <div className="commerce-order-item" key={item.id}>
-      <div>
-        <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
-        <small>{orderItemStatusLabel(item)} · Total {amount(item.total_price, item.currency)}</small>
-        {item.status === "payout_due" && (item.buyer_received_at
-          ? <small className="commerce-payout-note">You confirmed receipt. Mazaomarket is arranging the seller’s payment. No further action is needed.</small>
-          : <small className="commerce-warning">Seller payout is pending. If you have a delivery issue, report it before the payout is completed.</small>)}
+    {paymentFormAfterItems ? <>
+      <div className="commerce-cart-snapshot-items" aria-label="Items in this order">
+        {(order.items ?? []).map((item) => <article className="commerce-cart-snapshot-item" key={item.id}>
+          <div className="commerce-cart-product-image">
+            {item.signed_image_url
+              ? <Image src={item.signed_image_url} alt={item.produce_name} width={72} height={72} unoptimized />
+              : <span>No photo</span>}
+          </div>
+          <div className="commerce-cart-product-information">
+            <h4>{item.produce_name}</h4>
+            <dl className="commerce-cart-product-rows">
+              <div><dt>Quantity:</dt><dd>{item.weight} {formatWeightUnit(item.unit)}</dd></div>
+              <div className="commerce-cart-product-row-price"><dt>Total:</dt><dd>{amount(item.total_price, item.currency)}</dd></div>
+            </dl>
+            <small>{orderItemStatusLabel(item)}</small>
+          </div>
+        </article>)}
       </div>
-    </div>)}
-    </div>
-    {paymentFormAfterItems && paymentForm}
+      <section className="commerce-cart-saved-delivery" aria-label={`Saved delivery details for order ${order.control_number}`}>
+        <div className="commerce-cart-saved-delivery-heading">
+          <h4>Delivery and order form</h4>
+          <small>Saved with this order · editing is disabled</small>
+        </div>
+        <p className="commerce-total">Cart total ({(order.items ?? []).length} {(order.items ?? []).length === 1 ? "item" : "items"}) <strong>{amount(order.total_amount, order.currency)}</strong></p>
+        <fieldset className="commerce-cart-saved-delivery-fields" disabled>
+          <label className="field-label">Your name (Buyer)<input className="text-input" value={order.buyer_name} readOnly /></label>
+          <label className="field-label">Phone number<input className="text-input" value={order.buyer_phone} readOnly /></label>
+          <div className="field-row">
+            <label className="field-label">Country<input className="text-input" value={order.delivery_country} readOnly /></label>
+            <label className="field-label">Region<input className="text-input" value={order.delivery_region} readOnly /></label>
+          </div>
+          <div className="field-row">
+            <label className="field-label">District<input className="text-input" value={order.delivery_district} readOnly /></label>
+            <label className="field-label">Street / delivery address<input className="text-input" value={order.delivery_address} readOnly /></label>
+          </div>
+        </fieldset>
+      </section>
+      {paymentForm}
+    </> : <>
+      <div className="commerce-order-items">
+      {(order.items ?? []).map((item) => <div className="commerce-order-item" key={item.id}>
+        <div>
+          <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
+          <small>{orderItemStatusLabel(item)} · Total {amount(item.total_price, item.currency)}</small>
+          {item.status === "payout_due" && (item.buyer_received_at
+            ? <small className="commerce-payout-note">You confirmed receipt. Mazaomarket is arranging the seller’s payment. No further action is needed.</small>
+            : <small className="commerce-warning">Seller payout is pending. If you have a delivery issue, report it before the payout is completed.</small>)}
+        </div>
+      </div>)}
+      </div>
+    </>}
     {[...shipmentGroups.entries()].map(([shipmentGroupKey, items]) => {
       const receiptItem = items.find((item) =>
         ["shipped", "delivered"].includes(item.status) && !item.buyer_received_at,
@@ -1353,15 +1400,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
       {data.cartItems.length || cartAwaitingPaymentOrders.length ? <>
         <div className={`commerce-cart-layout${data.cartItems.length ? "" : " commerce-cart-layout-pending-only"}`}>
           <div className="commerce-cart-items">
-            {cartAwaitingPaymentOrders.length > 0 && <div className="commerce-cart-pending-orders">
-              <div className="commerce-cart-items-heading">
-                <h4>Awaiting you to pay</h4>
-                <span>{cartAwaitingPaymentOrders.length} {cartAwaitingPaymentOrders.length === 1 ? "order" : "orders"}</span>
-              </div>
-              <div className="commerce-list commerce-cart-pending-order-list">
-                {cartAwaitingPaymentOrders.map((order) => renderBuyerOrder(order, false, true))}
-              </div>
-            </div>}
             {data.cartItems.length > 0 && <>
             <div className="commerce-cart-items-heading">
               <h4>Items to order</h4>
@@ -1491,6 +1529,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
               {!filteredCartItems.length && <p className="commerce-note">No cart items match your search and status filter.</p>}
             </div>
             </>}
+            {cartAwaitingPaymentOrders.length > 0 && <div className="commerce-cart-pending-orders">
+              <div className="commerce-cart-items-heading">
+                <h4>Awaiting you to pay</h4>
+                <span>{cartAwaitingPaymentOrders.length} {cartAwaitingPaymentOrders.length === 1 ? "order" : "orders"}</span>
+              </div>
+              <div className="commerce-list commerce-cart-pending-order-list">
+                {cartAwaitingPaymentOrders.map((order) => renderBuyerOrder(order, false, true))}
+              </div>
+            </div>}
           </div>
           {data.cartItems.length > 0 &&
           <aside className="commerce-cart-checkout" aria-labelledby="commerce-cart-checkout-heading">
