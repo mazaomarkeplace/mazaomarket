@@ -1390,6 +1390,7 @@ export default function Marketplace() {
   const [galleryViewer, setGalleryViewer] = useState<{ images: string[]; produce: string; index: number } | null>(null);
   const [sellerCardPhotoIndexes, setSellerCardPhotoIndexes] = useState<Record<number, number>>({});
   const galleryTouchStartX = useRef<number | null>(null);
+  const initialMarketplaceRailsPositioned = useRef(false);
   const [storageReady, setStorageReady] = useState(false);
   const [rejectionMessages, setRejectionMessages] = useState<Record<string, string>>({});
   const [produceStatsView, setProduceStatsView] = useState<ProduceStatsView | null>(null);
@@ -2970,6 +2971,27 @@ export default function Marketplace() {
       window.removeEventListener("resize", updateEmptySlots);
     };
   }, [buyerCardsPerColumn, marketHoursLoaded, marketIsOpen, query, visibleBuyers.length]);
+  useEffect(() => {
+    if (initialMarketplaceRailsPositioned.current || !storageReady || !marketHoursLoaded || !marketIsOpen) return;
+    const sellerElement = sellerRail.current;
+    const buyerElement = buyerRail.current;
+    if (!sellerElement || !buyerElement) return;
+
+    let settleFrame = 0;
+    let positionFrame = 0;
+    settleFrame = window.requestAnimationFrame(() => {
+      positionFrame = window.requestAnimationFrame(() => {
+        sellerElement.scrollLeft = 0;
+        buyerElement.scrollLeft = 0;
+        initialMarketplaceRailsPositioned.current = true;
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(settleFrame);
+      window.cancelAnimationFrame(positionFrame);
+    };
+  }, [buyerEmptySlotCount, buyers.length, marketHoursLoaded, marketIsOpen, sellerEmptySlotCount, sellers.length, storageReady]);
   const refreshRemoteListings = async (includeOwnSubmissions = role === "user", preservePages = false, expectedWebsiteToken?: string) => {
     let adminAccessToken: string | undefined;
     if (role === "admin" || role === "staff") {
