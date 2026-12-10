@@ -525,6 +525,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const [shipping, setShipping] = useState<Record<string, { carrier: string; tracking: string }>>({});
   const [disputeReasons, setDisputeReasons] = useState<Record<string, string>>({});
   const [disputeItems, setDisputeItems] = useState<Record<string, string>>({});
+  const [openDisputeForms, setOpenDisputeForms] = useState<Record<string, boolean>>({});
   const [acceptOffer, setAcceptOffer] = useState<PrivateOffer | null>(null);
   const [acceptRequestOffer, setAcceptRequestOffer] = useState<string | number | null>(null);
   const [acceptRequestCurrency, setAcceptRequestCurrency] = useState<Currency>("TZS");
@@ -1112,6 +1113,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
       group.push(item);
       shipmentGroups.set(shipmentGroupKey, group);
     }
+    const shipmentItemIds = new Set<string>();
+    if (!history) {
+      for (const group of shipmentGroups.values()) {
+        for (const item of group) shipmentItemIds.add(item.id);
+      }
+    }
 
     const paymentForm = order.payment_status === "awaiting_payment" && <form className="commerce-payment-form"
       ref={order.id === buyerOrderToScrollId ? autoOpenBuyerPaymentFormRef : undefined}
@@ -1148,7 +1155,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       <button className="button button-dark" type="submit" disabled={busy === `payment-${order.id}` || !data.paymentMethods.length}>{busy === `payment-${order.id}` ? "Submitting…" : !data.paymentMethods.length ? "Payment details unavailable" : "Submit payment proof for verification"}</button>
     </form>;
 
-    return <details className={`commerce-order${paymentFormAfterItems ? " commerce-cart-pending-order" : ""}`} key={order.id}
+    return <details className={`commerce-order${paymentFormAfterItems ? " commerce-cart-pending-order" : ""}${!history && !paymentFormAfterItems ? " commerce-buyer-active-order" : ""}`} key={order.id}
       open={order.id === autoOpenBuyerOrderId ? true : undefined}
       onToggle={(event) => {
         if (order.id === autoOpenBuyerOrderId && !event.currentTarget.open) setAutoOpenBuyerOrderId(null);
@@ -1160,7 +1167,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
       <strong className="commerce-order-summary-total">{paymentFormAfterItems ? "Pay: " : ""}{amount(order.total_amount, order.currency)}</strong>
       {paymentFormAfterItems
         ? <span className="commerce-cart-item-disclosure" aria-hidden="true" />
-        : <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>}
+        : history
+          ? <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
+          : <span className="commerce-disclosure-plus" aria-hidden="true">+</span>}
     </summary>
     <div className="commerce-order-details">
     {order.payment_deadline && order.payment_status === "awaiting_payment" &&
@@ -1196,17 +1205,17 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </section>
       {paymentForm}
     </> : <>
-      <div className="commerce-order-items">
-      {(order.items ?? []).map((item) => <div className="commerce-order-item" key={item.id}>
-        <div>
-          <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
-          <small>{orderItemStatusLabel(item)} · Total {amount(item.total_price, item.currency)}</small>
-          {item.status === "payout_due" && (item.buyer_received_at
-            ? <small className="commerce-payout-note">You confirmed receipt. Mazaomarket is arranging the seller’s payment. No further action is needed.</small>
-            : <small className="commerce-warning">Seller payout is pending. If you have a delivery issue, report it before the payout is completed.</small>)}
-        </div>
-      </div>)}
-      </div>
+      {(order.items ?? []).some((item) => !shipmentItemIds.has(item.id)) && <div className="commerce-order-items">
+        {(order.items ?? []).filter((item) => !shipmentItemIds.has(item.id)).map((item) => <div className="commerce-order-item" key={item.id}>
+          <div>
+            <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
+            <small>{orderItemStatusLabel(item)} · Total {amount(item.total_price, item.currency)}</small>
+            {item.status === "payout_due" && (item.buyer_received_at
+              ? <small className="commerce-payout-note">You confirmed receipt. Mazaomarket is arranging the seller’s payment. No further action is needed.</small>
+              : <small className="commerce-warning">Seller payout is pending. If you have a delivery issue, report it before the payout is completed.</small>)}
+          </div>
+        </div>)}
+      </div>}
     </>}
     {[...shipmentGroups.entries()].map(([shipmentGroupKey, items]) => {
       const receiptItem = items.find((item) =>
@@ -1216,29 +1225,34 @@ export default function CommercePanel({ onNotice, onCounters }: {
         ["shipped", "delivered", "payout_due"].includes(item.status) && !item.buyer_received_at,
       );
       const selectedDisputeItem = disputeCandidates.find((item) => item.id === disputeItems[shipmentGroupKey]);
+      const disputeFormOpen = Boolean(openDisputeForms[shipmentGroupKey]);
       return <div className="commerce-delivery-details" key={shipmentGroupKey}>
         <strong>Shipment · {items.length} {items.length === 1 ? "item" : "items"}</strong>
         <span>Carrier: {items[0].shipping_carrier} · Tracking number: {items[0].tracking_number}</span>
-        <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)} — {item.status === "shipped" && item.buyer_received_at ? <span>You confirmed receipt.</span> : orderItemStatusLabel(item)}</li>)}</ul>
-        {receiptItem && <div className="commerce-item-actions">
-          <button className="button button-dark" type="button" disabled={busy === `receipt-${receiptItem.id}`} onClick={() => void perform(`receipt-${receiptItem.id}`, "confirm_receipt", { itemId: receiptItem.id })}>{busy === `receipt-${receiptItem.id}` ? <span>Confirming receipt…</span> : <span>I received this shipment</span>}</button>
-          <small>Only confirm if you have the package and everything is okay. After confirming, you cannot report a delivery issue.</small>
-          <small>Mazaomarket separately verifies carrier delivery.</small>
+        <ul>{items.map((item) => <li key={item.id}>{history
+          ? <>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)} — {item.status === "shipped" && item.buyer_received_at ? <span>You confirmed receipt.</span> : orderItemStatusLabel(item)}</>
+          : <><strong>{item.produce_name}</strong> · <strong>{item.weight} {formatWeightUnit(item.unit)}</strong></>}</li>)}</ul>
+        {(receiptItem || disputeCandidates.length > 0) && <div className="commerce-item-actions">
+          <div className="commerce-delivery-action-buttons">
+            {receiptItem && <button className="button button-dark" type="button" disabled={busy === `receipt-${receiptItem.id}`} onClick={() => void perform(`receipt-${receiptItem.id}`, "confirm_receipt", { itemId: receiptItem.id })}>{busy === `receipt-${receiptItem.id}` ? <span>Confirming receipt…</span> : <span>I received this shipment</span>}</button>}
+            {disputeCandidates.length > 0 && <button className="button button-outline" type="button" aria-expanded={disputeFormOpen} onClick={() => setOpenDisputeForms((current) => ({ ...current, [shipmentGroupKey]: !current[shipmentGroupKey] }))}>{disputeFormOpen ? "Close dispute form" : "Report delivery issue"}</button>}
+          </div>
+          {receiptItem && <small>Mazaomarket separately verifies carrier delivery.</small>}
         </div>}
         {items.some((item) => item.status === "shipped" && item.buyer_received_at) &&
-          <small>You confirmed receipt. Mazaomarket still needs to verify carrier delivery. You cannot report an issue after confirming.</small>}
-        {disputeCandidates.length > 0 && <div className="commerce-item-actions">
+          <small>You confirmed receipt. Mazaomarket still needs to verify carrier delivery.</small>}
+        {disputeFormOpen && disputeCandidates.length > 0 && <div className="commerce-item-actions commerce-dispute-form">
           <label className="field-label">Item to report
             <select className="text-input" value={selectedDisputeItem?.id ?? ""} onChange={(event) => setDisputeItems((current) => ({ ...current, [shipmentGroupKey]: event.target.value }))}>
               <option value="" disabled>Select an item</option>
               {disputeCandidates.map((item) => <option value={item.id} key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</option>)}
             </select>
           </label>
-          <label className="field-label">Report a delivery issue<textarea className="review-message" minLength={10} maxLength={500} value={disputeReasons[shipmentGroupKey] ?? ""} onChange={(event) => setDisputeReasons((current) => ({ ...current, [shipmentGroupKey]: event.target.value }))} /></label>
-          <button className="button button-outline" type="button" disabled={!selectedDisputeItem || busy === `dispute-${selectedDisputeItem.id}`} onClick={() => {
+          <label className="field-label">Report a delivery issue<textarea className="review-message commerce-delivery-issue-textarea" minLength={10} maxLength={500} value={disputeReasons[shipmentGroupKey] ?? ""} onChange={(event) => setDisputeReasons((current) => ({ ...current, [shipmentGroupKey]: event.target.value }))} /></label>
+          <button className="button button-dark" type="button" disabled={!selectedDisputeItem || (disputeReasons[shipmentGroupKey] ?? "").trim().length < 10 || busy === `dispute-${selectedDisputeItem.id}`} onClick={() => {
             if (selectedDisputeItem) void perform(`dispute-${selectedDisputeItem.id}`, "dispute_delivery", { itemId: selectedDisputeItem.id, reason: disputeReasons[shipmentGroupKey] });
-          }}>Open dispute for selected item</button>
-          <small>Disputes are reviewed per item.</small>
+          }}>Submit dispute form</button>
+          <small>Submit a separate dispute for each affected item.</small>
         </div>}
       </div>;
     })}
@@ -1589,14 +1603,18 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </div>
     </section>}
     </>}
-    {activeTab === "buying" && <section className="commerce-section commerce-order-section">
+    {activeTab === "buying" && <>
+      <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
         <div><h3>Buying orders</h3><p>Track payment, delivery, and completed purchases.</p></div>
         <span className="commerce-section-count">{buyerBuyingOrderCount} active</span>
       </div>
-      <div className="commerce-order-tools">
-        <label className="commerce-order-search">Search buying orders<input className="text-input" type="search" value={buyerOrderSearch} placeholder="Order number or product" onChange={(event) => { setBuyerOrderSearch(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }} /></label>
-        <label className="commerce-order-filter">Status<select className="text-input" value={buyerStatusFilter} onChange={(event) => { setBuyerStatusFilter(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }}>
+      <div className="commerce-order-tools commerce-order-tools-compact">
+        <label className="commerce-order-search commerce-order-search-compact">
+          <Search size={16} aria-hidden="true" />
+          <input className="text-input" aria-label="Search buying orders" type="search" value={buyerOrderSearch} placeholder="Order number or product" onChange={(event) => { setBuyerOrderSearch(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }} />
+        </label>
+        <label className="commerce-order-filter commerce-order-filter-compact"><select className="text-input" aria-label="Filter buying orders by status" value={buyerStatusFilter} onChange={(event) => { setBuyerStatusFilter(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }}>
         <option value="all">All statuses</option><option value="payment_submitted">You submitted payment for verification</option><option value="awaiting_seller">Awaiting seller to confirm availability</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has shipped. Confirm receipt. For a delivery issue, report it.</option><option value="delivered">Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
@@ -1607,7 +1625,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
         : <p className="commerce-note">{buyingActiveBuyerOrders.length ? "No active buying orders match your search and status filter." : buyerBuyingOrderCount ? "Some older active orders are outside the recent list. Open Buying order history and load older orders to find them." : "No active buying orders. Orders awaiting payment are in Cart."}</p>}
       {renderOrderPagination(filteredActiveBuyerOrders.length, currentBuyerActivePage, buyerActivePageCount, "active buying orders", setBuyerActivePage)}
       </div>
-      <details className="commerce-history">
+      </section>
+      <details className="commerce-section commerce-order-section commerce-history commerce-buyer-history-panel">
         <summary>Buying history <span className="commerce-section-count">{data.buyerHistoryCount}</span></summary>
         {data.buyerHistoryCount > 0 && <button className="button button-outline commerce-history-clear" type="button" disabled={busy !== ""} onClick={() => {
           if (window.confirm("Hide all entries from your buying order history? This only removes them from your view; transaction records remain available to Mazaomarket.")) {
@@ -1620,14 +1639,14 @@ export default function CommercePanel({ onNotice, onCounters }: {
         {renderOrderPagination(filteredBuyerHistory.length, currentBuyerHistoryPage, buyerHistoryPageCount, "buying history orders", setBuyerHistoryPage)}
         {buyerHistoryHasMore && <button className="button button-outline commerce-history-more" type="button" disabled={historyLoading !== ""} onClick={() => void loadOlderHistory("buyer")}>{historyLoading === "buyer" ? "Loading…" : "Load older orders"}</button>}
       </details>
-    </section>}
+    </>}
     {activeTab === "selling" && <>
       <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
         <div><h3>Selling orders</h3><p>Confirm product availability, dispatch paid orders, and track payouts.</p></div>
         <span className="commerce-section-count">{data.sellerOpenOrdersCount} active</span>
       </div>
-      <div className="commerce-order-tools commerce-seller-order-tools">
+      <div className="commerce-order-tools commerce-order-tools-compact">
         <label className="commerce-order-search commerce-order-search-compact">
           <Search size={16} aria-hidden="true" />
           <input className="text-input" aria-label="Search selling orders" type="search" value={sellerOrderSearch} placeholder="Order number or product" onChange={(event) => { setSellerOrderSearch(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }} />

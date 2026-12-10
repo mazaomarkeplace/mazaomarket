@@ -918,8 +918,10 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-order-summary-total { color: #395c46; font-size: 10px; white-space: nowrap; }
 .commerce-disclosure-chevron { color: #738071; font-size: 16px; transition: transform 160ms ease; }
 .commerce-disclosure-plus { width: 14px; color: #738071; font-size: 18px; font-weight: 500; line-height: 1; text-align: center; }
-.commerce-seller-order-group[open] > .commerce-order-summary .commerce-disclosure-plus { font-size: 0; }
-.commerce-seller-order-group[open] > .commerce-order-summary .commerce-disclosure-plus::before { content: "−"; font-size: 18px; }
+.commerce-seller-order-group[open] > .commerce-order-summary .commerce-disclosure-plus,
+.commerce-buyer-active-order[open] > .commerce-order-summary .commerce-disclosure-plus { font-size: 0; }
+.commerce-seller-order-group[open] > .commerce-order-summary .commerce-disclosure-plus::before,
+.commerce-buyer-active-order[open] > .commerce-order-summary .commerce-disclosure-plus::before { content: "−"; font-size: 18px; }
 .commerce-order[open] > .commerce-order-summary .commerce-disclosure-chevron, .commerce-seller-order-item[open] > .commerce-order-summary .commerce-disclosure-chevron, .commerce-private-thread[open] > .commerce-order-summary .commerce-disclosure-chevron, .commerce-item[open] > .commerce-item-summary .commerce-disclosure-chevron { transform: rotate(180deg); }
 .commerce-order-details { display: grid; gap: 8px; padding: 0 12px 12px; border-top: 1px solid #e2e8df; }
 .commerce-order-details-history { gap: 4px; }
@@ -2274,7 +2276,7 @@ h1, h2, h3, p { margin-top: 0; }
 .marketplace-card-positioned { translate: var(--marketplace-card-position-desktop, 0 0); }
 .seller-name-row, .seller-price-row, .seller-meta { justify-content: var(--marketplace-card-justify, space-between); }
 
-.commerce-order-tools.commerce-seller-order-tools {
+.commerce-order-tools.commerce-order-tools-compact {
   grid-template-columns: minmax(0, 1fr) minmax(160px, 220px);
   align-items: center;
   gap: 8px;
@@ -2282,7 +2284,7 @@ h1, h2, h3, p { margin-top: 0; }
   border: 0;
   background: transparent;
 }
-.commerce-seller-order-tools .commerce-order-search-compact {
+.commerce-order-tools-compact .commerce-order-search-compact {
   min-width: 0;
   min-height: 36px;
   display: flex;
@@ -2294,8 +2296,8 @@ h1, h2, h3, p { margin-top: 0; }
   background: #fff;
   color: #738071;
 }
-.commerce-seller-order-tools .commerce-order-search-compact:focus-within { border-color: #789c68; }
-.commerce-seller-order-tools .commerce-order-search-compact .text-input {
+.commerce-order-tools-compact .commerce-order-search-compact:focus-within { border-color: #789c68; }
+.commerce-order-tools-compact .commerce-order-search-compact .text-input {
   width: 100%;
   min-width: 0;
   min-height: 34px;
@@ -2305,16 +2307,32 @@ h1, h2, h3, p { margin-top: 0; }
   background: transparent;
   box-shadow: none;
 }
-.commerce-seller-order-tools .commerce-order-filter-compact {
+.commerce-order-tools-compact .commerce-order-filter-compact {
   justify-self: end;
   width: min(220px, 100%);
 }
-.commerce-seller-order-tools .commerce-order-filter-compact .text-input { min-height: 36px; }
+.commerce-order-tools-compact .commerce-order-filter-compact .text-input { min-height: 36px; }
 .commerce-seller-order-group-active > .commerce-order-summary > span:first-child > .commerce-seller-order-number { font-size: 12px; }
+.commerce-dispute-form > .field-label { width: 100%; }
+.commerce-delivery-action-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.commerce-delivery-issue-textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 9px 10px;
+  resize: vertical;
+  border: 1px solid #d8ded5;
+  border-radius: 2px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 10px;
+}
+.commerce-delivery-issue-textarea:focus { outline: 2px solid #789c68; outline-offset: 1px; }
+.commerce-buyer-history-panel { padding: 14px; background: #fff; }
 
 @media (max-width: 700px) {
-  .commerce-order-tools.commerce-seller-order-tools { grid-template-columns: 1fr; }
-  .commerce-seller-order-tools .commerce-order-filter-compact { justify-self: stretch; width: 100%; }
+  .commerce-order-tools.commerce-order-tools-compact { grid-template-columns: 1fr; }
+  .commerce-order-tools-compact .commerce-order-filter-compact { justify-self: stretch; width: 100%; }
 }
 .seller-name-color { justify-content: var(--marketplace-card-specs-justify, flex-start); }
 .seller-name-row h3 { color: var(--marketplace-card-element-color, var(--marketplace-card-title-color, inherit)); font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-title-desktop-size, 17px)); text-align: var(--marketplace-card-text-align, left); }
