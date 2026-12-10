@@ -952,14 +952,12 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-cart-pending-order > .commerce-order-summary { background: #f3f6ef; }
 .commerce-cart-pending-order > .commerce-order-summary:hover { background: #edf2e8; }
 .commerce-cart-pending-items { display: grid; gap: 7px; padding-top: 8px; }
-.commerce-cart-pending-item { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px; border: 1px solid #e2e8df; background: #fff; }
+.commerce-cart-pending-item { min-width: 0; display: grid; gap: 12px; padding: 10px; border: 1px solid #e2e8df; background: #fff; }
 .commerce-cart-pending-item-information { min-width: 0; display: grid; gap: 6px; }
 .commerce-cart-pending-item-information > h4 { margin: 0; color: #304b39; font-family: var(--font-display), Georgia, serif; font-size: 17px; font-weight: 600; }
-.commerce-cart-pending-item-summary { display: grid; justify-items: end; align-content: start; gap: 5px; color: #405544; font-size: 10px; text-align: right; }
-.commerce-cart-pending-item-summary > span { color: #758174; }
-.commerce-cart-pending-order .commerce-order-summary-status { font-size: 12px; }
-.commerce-cart-pending-order .commerce-order-summary-total { font-size: 13px; }
-.commerce-cart-pending-order .commerce-payment-method { border: 0; }
+.commerce-cart-pending-order .commerce-order-summary-status { font-size: 11px; }
+.commerce-cart-pending-order .commerce-order-summary-total { color: #b42318; font-size: 12px; }
+.commerce-cart-pending-order .commerce-payment-method { border: 0; background: #f1f4ee; }
 .commerce-cart-delivery-summary { display: grid; gap: 8px; padding: 10px 12px; background: #f1f4ee; }
 .commerce-cart-delivery-summary > h4 { margin: 0; color: #304b39; font-size: 12px; }
 .commerce-cart-delivery-summary > dl { display: grid; gap: 5px; margin: 0; }
@@ -1038,8 +1036,6 @@ h1, h2, h3, p { margin-top: 0; }
   .commerce-cart-layout { grid-template-columns: minmax(0, 1fr); }
   .commerce-cart-item-card { grid-template-columns: minmax(0, 1fr); }
   .commerce-cart-order-preview { border-top: 1px solid #dfe5dc; border-left: 0; }
-  .commerce-cart-pending-item { grid-template-columns: minmax(0, 1fr); }
-  .commerce-cart-pending-item-summary { grid-template-columns: repeat(3, auto); justify-items: start; justify-content: start; text-align: left; }
   .commerce-cart-delivery-summary > dl > div { grid-template-columns: minmax(95px, auto) minmax(0, 1fr); }
 }
 .commerce-order-search, .commerce-order-filter { display: grid; gap: 5px; margin: 0; color: #526052; font-size: 9px; font-weight: 650; }

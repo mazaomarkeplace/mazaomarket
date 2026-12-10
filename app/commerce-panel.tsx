@@ -1091,21 +1091,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
     return <article className="commerce-cart-pending-item" key={item.id}>
       <div className="commerce-cart-pending-item-information">
         <h4>{item.produce_name}</h4>
-        {listing
-          ? <dl className="commerce-cart-product-rows">
-            {listing.color && <div><dt>Variety:</dt><dd>{listing.color}</dd></div>}
-            {listing.comment && <div className="commerce-cart-product-row-grade"><dt>Grade:</dt><dd>{listing.comment}</dd></div>}
-            <div className="commerce-cart-product-row-price"><dt>Price/unit:</dt><dd>{amount(Number(item.total_price) / quantity, item.currency)} / {formatWeightUnit(item.unit)}</dd></div>
-            <div><dt>Weight:</dt><dd>{quantity} {formatWeightUnit(item.unit)}</dd></div>
-            <div><dt>Price:</dt><dd>{amount(item.total_price, item.currency)}</dd></div>
-          </dl>
-          : <p className="commerce-note">Listing details are no longer available.</p>}
+        <dl className="commerce-cart-product-rows">
+          {listing?.color && <div><dt>Variety:</dt><dd>{listing.color}</dd></div>}
+          {listing?.comment && <div className="commerce-cart-product-row-grade"><dt>Grade:</dt><dd>{listing.comment}</dd></div>}
+          <div className="commerce-cart-product-row-price"><dt>Price/unit:</dt><dd>{amount(Number(item.total_price) / quantity, item.currency)} / {formatWeightUnit(item.unit)}</dd></div>
+          <div><dt>Weight:</dt><dd>{quantity} {formatWeightUnit(item.unit)}</dd></div>
+          <div><dt>Price:</dt><dd>{amount(item.total_price, item.currency)}</dd></div>
+        </dl>
+        {!listing && <p className="commerce-note">Listing details are no longer available.</p>}
         {photos.length > 0 && <button className="commerce-cart-view-photos" type="button" onClick={() => setCartPhotoGallery({ images: photos, produce: item.produce_name, index: 0 })}>View photos</button>}
-      </div>
-      <div className="commerce-cart-pending-item-summary">
-        <span>{orderItemStatusLabel(item)}</span>
-        <strong>{quantity} {formatWeightUnit(item.unit)}</strong>
-        <strong>{amount(item.total_price, item.currency)}</strong>
       </div>
     </article>;
   };
@@ -1162,7 +1156,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     <summary className="commerce-order-summary">
       <span><strong><span className="commerce-order-number">Order {order.control_number}</span></strong></span>
       <span className="commerce-order-summary-status">{history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order)}</span>
-      <strong className="commerce-order-summary-total">{paymentFormAfterItems ? "Total price: " : ""}{amount(order.total_amount, order.currency)}</strong>
+      <strong className="commerce-order-summary-total">{paymentFormAfterItems ? "Pay: " : ""}{amount(order.total_amount, order.currency)}</strong>
       {paymentFormAfterItems
         ? <span className="commerce-cart-item-disclosure" aria-hidden="true" />
         : <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>}
