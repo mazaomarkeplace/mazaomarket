@@ -824,7 +824,7 @@ begin
 
   loop
     attempt := attempt + 1;
-    candidate_control := 'MM-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
+    candidate_control := 'MZ-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
     begin
       insert into public.marketplace_orders (
         control_number, buyer_id, buyer_name, buyer_email, buyer_phone,
