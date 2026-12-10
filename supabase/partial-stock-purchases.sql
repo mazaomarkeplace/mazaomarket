@@ -128,6 +128,208 @@ alter table public.marketplace_order_items
   add constraint marketplace_order_items_reserved_quantity_check
     check (reserved_quantity >= 0);
 
+create or replace function private.reserve_marketplace_order_stock(p_order_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $reserve_marketplace_order_stock$
+declare
+  order_payment_status text;
+begin
+  select payment_status
+  into order_payment_status
+  from public.marketplace_orders
+  where id = p_order_id
+  for update;
+
+  if not found or order_payment_status <> 'awaiting_payment' then
+    return;
+  end if;
+
+  perform listing.id
+  from public.marketplace_order_items as item
+  join public.listings as listing on listing.id = item.listing_id
+  where item.order_id = p_order_id
+    and item.status = 'awaiting_payment'
+    and item.inventory_state = 'not_reserved'
+  order by listing.id
+  for update of listing;
+
+  if exists (
+    select 1
+    from public.marketplace_order_items as item
+    left join public.listings as listing on listing.id = item.listing_id
+    where item.order_id = p_order_id
+      and item.status = 'awaiting_payment'
+      and item.inventory_state = 'not_reserved'
+      and (
+        item.listing_id is null
+        or listing.id is null
+        or listing.status is distinct from 'approved'
+        or listing.is_active is distinct from true
+        or listing.marketplace_state is distinct from 'available'
+        or listing.website_user_id is null
+        or not private.is_website_account_active(listing.website_user_id)
+        or item.weight > listing.available_weight
+        or (
+          item.weight < least(coalesce(item.minimum_purchase_weight, listing.minimum_purchase_weight), listing.available_weight)
+          and item.weight <> listing.available_weight
+        )
+      )
+  ) or exists (
+    select 1
+    from public.marketplace_order_items as item
+    join public.listings as listing on listing.id = item.listing_id
+    where item.order_id = p_order_id
+      and item.status = 'awaiting_payment'
+      and item.inventory_state = 'not_reserved'
+    group by listing.id, listing.available_weight
+    having sum(item.weight) > listing.available_weight
+  ) then
+    raise exception 'A cart item no longer has the selected quantity available. The order was not reserved.'
+      using errcode = '22023';
+  end if;
+
+  update public.listings as listing
+  set available_weight = listing.available_weight - reservation.quantity,
+      marketplace_state = case
+        when listing.available_weight - reservation.quantity = 0 then 'reserved'
+        else 'available'
+      end,
+      is_active = true
+  from (
+    select item.listing_id, sum(item.weight) as quantity
+    from public.marketplace_order_items as item
+    where item.order_id = p_order_id
+      and item.status = 'awaiting_payment'
+      and item.inventory_state = 'not_reserved'
+    group by item.listing_id
+  ) as reservation
+  where listing.id = reservation.listing_id;
+
+  update public.marketplace_order_items as item
+  set inventory_state = 'reserved',
+      reserved_quantity = item.weight,
+      inventory_restored_at = null
+  where item.order_id = p_order_id
+    and item.status = 'awaiting_payment'
+    and item.inventory_state = 'not_reserved';
+end;
+$reserve_marketplace_order_stock$;
+
+revoke all on function private.reserve_marketplace_order_stock(uuid) from public, anon, authenticated;
+
+create or replace function private.reserve_marketplace_order_stock_for_item()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $reserve_marketplace_order_stock_for_item$
+declare
+  order_payment_status text;
+begin
+  select payment_status
+  into order_payment_status
+  from public.marketplace_orders
+  where id = new.order_id;
+
+  if order_payment_status = 'awaiting_payment' then
+    perform private.reserve_marketplace_order_stock(new.order_id);
+  end if;
+
+  return new;
+end;
+$reserve_marketplace_order_stock_for_item$;
+
+revoke all on function private.reserve_marketplace_order_stock_for_item() from public, anon, authenticated;
+drop trigger if exists reserve_marketplace_order_stock_for_item on public.marketplace_order_items;
+create trigger reserve_marketplace_order_stock_for_item
+after insert or update of status, inventory_state on public.marketplace_order_items
+for each row
+when (
+  new.status = 'awaiting_payment'
+  and new.inventory_state = 'not_reserved'
+  and new.listing_id is not null
+)
+execute function private.reserve_marketplace_order_stock_for_item();
+
+create or replace function private.reserve_marketplace_order_stock_when_payment_ready()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $reserve_marketplace_order_stock_when_payment_ready$
+begin
+  perform private.reserve_marketplace_order_stock(new.id);
+  return new;
+end;
+$reserve_marketplace_order_stock_when_payment_ready$;
+
+revoke all on function private.reserve_marketplace_order_stock_when_payment_ready() from public, anon, authenticated;
+drop trigger if exists reserve_marketplace_order_stock_when_payment_ready on public.marketplace_orders;
+create trigger reserve_marketplace_order_stock_when_payment_ready
+after update of payment_status on public.marketplace_orders
+for each row
+when (old.payment_status is distinct from new.payment_status and new.payment_status = 'awaiting_payment')
+execute function private.reserve_marketplace_order_stock_when_payment_ready();
+
+create or replace function private.restore_marketplace_reserved_stock_on_release()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $restore_marketplace_reserved_stock_on_release$
+declare
+  listing_row public.listings%rowtype;
+begin
+  if old.status = 'awaiting_payment'
+    and new.status in ('expired', 'cancelled')
+    and old.inventory_state = 'reserved'
+    and new.inventory_state = 'reserved'
+  then
+    if old.listing_id is not null and old.reserved_quantity > 0 then
+      select *
+      into listing_row
+      from public.listings
+      where id = old.listing_id
+      for update;
+
+      if found then
+        if listing_row.available_weight + old.reserved_quantity > listing_row.weight then
+          raise exception 'Restoring this reservation would exceed the listing quantity.'
+            using errcode = '23514';
+        end if;
+
+        update public.listings
+        set available_weight = available_weight + old.reserved_quantity,
+            marketplace_state = case
+              when status = 'approved' and marketplace_state = 'reserved' then 'available'
+              else marketplace_state
+            end,
+            is_active = case
+              when status = 'approved' and marketplace_state = 'reserved' then true
+              else is_active
+            end
+        where id = old.listing_id;
+      end if;
+    end if;
+
+    new.inventory_state := 'restored';
+    new.inventory_restored_at := now();
+  end if;
+
+  return new;
+end;
+$restore_marketplace_reserved_stock_on_release$;
+
+revoke all on function private.restore_marketplace_reserved_stock_on_release() from public, anon, authenticated;
+drop trigger if exists restore_marketplace_reserved_stock_on_release on public.marketplace_order_items;
+create trigger restore_marketplace_reserved_stock_on_release
+before update of status on public.marketplace_order_items
+for each row
+execute function private.restore_marketplace_reserved_stock_on_release();
+
 drop index if exists public.marketplace_order_items_one_active_reservation_idx;
 create index if not exists marketplace_order_items_listing_inventory_idx
   on public.marketplace_order_items (listing_id, status, inventory_state)
@@ -1268,6 +1470,22 @@ where listing.status = 'approved'
         'delivered', 'disputed', 'payout_due', 'refund_due'
       )
   );
+
+do $reserve_existing_awaiting_payment_orders$
+declare
+  order_row record;
+begin
+  for order_row in
+    select id
+    from public.marketplace_orders
+    where payment_status = 'awaiting_payment'
+    order by created_at, id
+    for update
+  loop
+    perform private.reserve_marketplace_order_stock(order_row.id);
+  end loop;
+end;
+$reserve_existing_awaiting_payment_orders$;
 
 insert into private.marketplace_partial_stock_backfill (id)
 values (true)
