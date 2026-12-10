@@ -88,6 +88,7 @@ type OrderFilter =
   | "awaiting_sellers"
   | "payment_submitted"
   | "awaiting_payment"
+  | "awaiting_dispatch"
   | "delivery_due"
   | "receipt_confirmation"
   | "disputes"
@@ -366,6 +367,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
             <option value="awaiting_sellers">Awaiting seller availability</option>
             <option value="payment_submitted">Payments awaiting verification</option>
             <option value="awaiting_payment">Awaiting buyer payment</option>
+            <option value="awaiting_dispatch">Paid · awaiting seller to dispatch</option>
             <option value="receipt_confirmation">Orders awaiting receipt confirmation</option>
             <option value="payout_due">Seller payouts due</option>
             {!isStaff && <>

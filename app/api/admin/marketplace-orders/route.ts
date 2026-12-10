@@ -95,7 +95,7 @@ export async function GET(request: Request) {
   }
   const filters = new Set([
     "processing", "processing_completed", "processing_history", "processing_all",
-    "needs_action", "active", "awaiting_sellers", "payment_submitted", "awaiting_payment",
+    "needs_action", "active", "awaiting_sellers", "payment_submitted", "awaiting_payment", "awaiting_dispatch",
     "delivery_due", "receipt_confirmation", "disputes", "payout_due", "refund_due", "completed", "history", "all",
   ]);
   const requestedFilter = searchParams.get("filter") ?? "needs_action";
