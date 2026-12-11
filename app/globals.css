@@ -947,6 +947,8 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-seller-order-group-details { gap: 6px; }
 .commerce-seller-order-group-details > .commerce-seller-order-item { border-color: #e8ede5; background: #fff; }
 .commerce-seller-order-group-details > .commerce-seller-order-item-flat { border: 0; background: transparent; }
+.commerce-seller-payout-items { display: grid; gap: 0; padding: 6px 10px; background: #fff; }
+.commerce-seller-payout-completion-note { margin: 0 10px; padding: 8px 10px; background: #fff; color: #304b39; font-size: 10px; line-height: 1.45; }
 .commerce-seller-order-group-details > .commerce-seller-order-item > .commerce-order-summary { min-height: 48px; }
 .commerce-seller-order-count { font-weight: 700; }
 .commerce-seller-order-group-needs-shipment > .commerce-order-details,

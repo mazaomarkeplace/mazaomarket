@@ -1316,6 +1316,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
         Boolean(item.shipping_carrier?.trim()) &&
         Boolean(item.tracking_number?.trim()) &&
         Boolean(item.order?.id)
+      ) ||
+      (
+        grouped &&
+        groupedStatus === "Your payout is due" &&
+        item.status === "payout_due" &&
+        Boolean(item.order?.id)
       )
     );
     const flattenedGroupItem = grouped && !history;
@@ -1342,8 +1348,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
         <div>
           <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
           {showItemStatus && <small>{!grouped && <><span className="commerce-order-number">Order {item.order?.control_number}</span> · </>}<span className={item.status === "paid" && !history ? "commerce-shipment-needed-label" : undefined}>{itemStatus}</span></small>}
-          {showItemAmount && <small>You receive {amount(item.seller_amount, item.currency)}</small>}
-          {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout using your selected primary payout method. This status will update once payment is sent, and the receipt will appear here.</small>}
+          {showItemAmount && <small>{item.status === "payout_due" ? "Payout" : "You receive"} {amount(item.seller_amount, item.currency)}</small>}
           {item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
           {item.status === "payout_paid" && !item.payout_group_key && <PayoutMethodDetails className="commerce-delivery-details" item={item} heading="Payout method used" missingMessage="No payout method details were recorded for this payout." />}
           {item.payout_receipt_url && !item.payout_group_key && <small><a className="certificate-file-link" href={item.payout_receipt_url} target="_blank" rel="noreferrer">View payout receipt</a></small>}
@@ -1396,6 +1401,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     ));
     const itemGroupStatus = statusLabels.size === 1 ? [...statusLabels][0] : "Multiple item statuses";
     const groupStatus = showShipmentForm ? "Ship this Order" : itemGroupStatus;
+    const payoutDueOrder = !history && groupStatus === "Your payout is due";
     const sellerTotal = items.reduce((total, item) => total + Number(item.seller_amount), 0);
     const shippedItem = !history
       ? items.find((item) =>
@@ -1405,29 +1411,54 @@ export default function CommercePanel({ onNotice, onCounters }: {
         item.order?.id,
       )
       : undefined;
+    const payoutDueShipmentDetails = new Map<string, OrderItem>();
+    if (payoutDueOrder) {
+      for (const item of items) {
+        if (!item.shipping_carrier?.trim() && !item.tracking_number?.trim()) continue;
+        payoutDueShipmentDetails.set(JSON.stringify([item.shipping_carrier, item.tracking_number]), item);
+      }
+    }
+    const renderedItems = items.map((item) => renderSellerItem(
+      item,
+      history || completedOrderItemStatuses.has(item.status),
+      true,
+      itemGroupStatus,
+      items.length > 1,
+    ));
     const groupKey = firstItem.order?.id ?? firstItem.id;
     return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}${showShipmentForm ? " commerce-seller-order-group-needs-shipment" : ""}${shippedItem ? " commerce-seller-order-group-shipped" : ""}`} key={`${history ? "history-" : ""}${groupKey}`}>
       <summary className="commerce-order-summary">
         <span><strong className="commerce-seller-order-number">Order {firstItem.order?.control_number}</strong><small className="commerce-seller-order-count">{items.length} {items.length === 1 ? "product" : "products"}</small></span>
         <span className={`commerce-order-summary-status${showShipmentForm ? " commerce-shipment-needed-label" : ""}`}>{groupStatus}</span>
-        <strong className="commerce-order-summary-total">{amount(sellerTotal, firstItem.currency)}</strong>
+        <strong className={`commerce-order-summary-total${payoutDueOrder ? " commerce-order-summary-total-labeled" : ""}`}>
+          {payoutDueOrder
+            ? <><span className="commerce-order-summary-total-label">Total Payout</span><span>{amount(sellerTotal, firstItem.currency)}</span></>
+            : amount(sellerTotal, firstItem.currency)}
+        </strong>
         {history
           ? <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
           : <span className="commerce-disclosure-plus" aria-hidden="true">+</span>}
       </summary>
       <div className="commerce-order-details commerce-seller-order-group-details">
-        {items.map((item) => renderSellerItem(
-          item,
-          history || completedOrderItemStatuses.has(item.status),
-          true,
-          itemGroupStatus,
-          items.length > 1,
-        ))}
+        {payoutDueOrder
+          ? <div className="commerce-seller-payout-items">{renderedItems}</div>
+          : renderedItems}
         {shippedItem?.order?.buyer_name && <div className="commerce-delivery-details">
           <strong>Deliver to</strong>
           <span>{shippedItem.order.buyer_name} · {shippedItem.order.buyer_phone}</span>
           <span>{shippedItem.order.delivery_address}, {shippedItem.order.delivery_district}, {shippedItem.order.delivery_region}, {shippedItem.order.delivery_country}</span>
           <span>Carrier: <strong>{shippedItem.shipping_carrier}</strong> · Tracking: <strong>{shippedItem.tracking_number}</strong></span>
+        </div>}
+        {payoutDueOrder && firstItem.order?.buyer_name && <div className="commerce-delivery-details">
+          <strong>Delivered to</strong>
+          <span>{firstItem.order.buyer_name} · {firstItem.order.buyer_phone}</span>
+          <span>{firstItem.order.delivery_address}, {firstItem.order.delivery_district}, {firstItem.order.delivery_region}, {firstItem.order.delivery_country}</span>
+          {[...payoutDueShipmentDetails.entries()].map(([shipmentKey, item]) =>
+            <span key={shipmentKey}>Carrier: <strong>{item.shipping_carrier}</strong> · Tracking: <strong>{item.tracking_number}</strong></span>,
+          )}
+        </div>}
+        {payoutDueOrder && <div className="commerce-seller-payout-completion-note">
+          <strong>Order completed. Your payment will be sent to your primary payout method. Once payment is sent, the receipt will appear here.</strong>
         </div>}
         {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-seller-shipment-payout">
           Expected payout after delivery is confirmed: {amount(sellerTotal, shipmentItem.currency)}
