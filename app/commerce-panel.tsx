@@ -1116,6 +1116,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
     </article>;
   };
   const renderBuyerOrder = (order: BuyerOrder, history = false, paymentFormAfterItems = false) => {
+    const summaryStatusLabel = history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order);
+    const showOrderTotalLabel = !history && !paymentFormAfterItems && summaryStatusLabel === buyerShippedStatusLabel;
     const shipmentGroups = new Map<string, OrderItem[]>();
     for (const item of order.items ?? []) {
       if (!item.shipping_carrier?.trim() || !item.tracking_number?.trim()) continue;
@@ -1174,11 +1176,13 @@ export default function CommercePanel({ onNotice, onCounters }: {
       ref={order.id === buyerOrderToScrollId ? autoOpenBuyerOrderRef : undefined}>
     <summary className="commerce-order-summary">
       <span><strong><span className="commerce-order-number">Order {order.control_number}</span></strong></span>
-      <span className="commerce-order-summary-status">{history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order)}</span>
-      <strong className={`commerce-order-summary-total${paymentFormAfterItems ? "" : " commerce-order-summary-total-labeled"}`}>
+      <span className="commerce-order-summary-status">{summaryStatusLabel}</span>
+      <strong className={`commerce-order-summary-total${showOrderTotalLabel ? " commerce-order-summary-total-labeled" : ""}`}>
         {paymentFormAfterItems
           ? <>Pay: {amount(order.total_amount, order.currency)}</>
-          : <><span className="commerce-order-summary-total-label">Order total</span><span>{amount(order.total_amount, order.currency)}</span></>}
+          : showOrderTotalLabel
+            ? <><span className="commerce-order-summary-total-label">Order total</span><span>{amount(order.total_amount, order.currency)}</span></>
+            : amount(order.total_amount, order.currency)}
       </strong>
       {paymentFormAfterItems
         ? <span className="commerce-cart-item-disclosure" aria-hidden="true" />
