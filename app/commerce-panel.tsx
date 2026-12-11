@@ -474,7 +474,7 @@ function sellerOrderItemStatusLabel(item: OrderItem) {
   if (item.status === "awaiting_seller") return "Awaiting you to confirm availability";
   if (item.status === "awaiting_payment") return "Awaiting buyer payment";
   if (item.status === "payment_submitted") return "Buyer submitted payment for admin verification";
-  if (item.status === "paid") return "Buyer payment verified. Include this item in its order shipment.";
+  if (item.status === "paid") return "Ship this Order";
   if (item.status === "shipped") return "You submitted tracking details. Awaiting delivery confirmation.";
   if (item.status === "delivered") return "Order delivered. Awaiting buyer to confirm receipt.";
   if (item.status === "payout_due") return "Your payout is due";
@@ -988,10 +988,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
     group.push(item);
     pendingShipmentGroupsByOrder.set(item.order.id, group);
   }
-  const visiblePendingShipmentGroups = [...pendingShipmentGroupsByOrder.values()].filter((group) =>
-    (sellerStatusFilter === "all" || sellerStatusFilter === "paid") &&
-    group.some(matchesSellerSearch)
-  );
   const orderPageSize = 10;
   const isCartListingMarketListed = (item: CartItem) => {
     const listing = item.listing;
@@ -1309,7 +1305,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       <div className={`commerce-order-item${history ? " commerce-order-item-history" : ""}`}>
         <div>
           <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
-          {showItemStatus && <small>{!grouped && <><span className="commerce-order-number">Order {item.order?.control_number}</span> · </>}{itemStatus}</small>}
+          {showItemStatus && <small>{!grouped && <><span className="commerce-order-number">Order {item.order?.control_number}</span> · </>}<span className={item.status === "paid" && !history ? "commerce-shipment-needed-label" : undefined}>{itemStatus}</span></small>}
           {showItemAmount && <small>You receive {amount(item.seller_amount, item.currency)} before any separately managed payout</small>}
           {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout using your selected primary payout method. This status will update once payment is sent, and the receipt will appear here.</small>}
           {item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
@@ -1347,18 +1343,29 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const renderSellerOrderGroup = (items: OrderItem[], history = false) => {
     const firstItem = items[0];
     if (!firstItem) return null;
+    const pendingShipmentGroup = !history && firstItem.order?.id
+      ? pendingShipmentGroupsByOrder.get(firstItem.order.id)
+      : undefined;
+    const showShipmentForm = Boolean(
+      pendingShipmentGroup?.length &&
+      (sellerStatusFilter === "all" || sellerStatusFilter === "paid") &&
+      pendingShipmentGroup.some(matchesSellerSearch),
+    );
+    const shipmentItem = showShipmentForm ? pendingShipmentGroup?.[0] : undefined;
+    const shipment = shipmentItem ? shipping[shipmentItem.id] : undefined;
     const statusLabels = new Set(items.map((item) =>
       history && !["expired", "cancelled", "unavailable", "refunded", "payout_paid"].includes(item.status)
         ? "completed"
         : sellerOrderItemStatusLabel(item),
     ));
-    const groupStatus = statusLabels.size === 1 ? [...statusLabels][0] : "Multiple item statuses";
+    const itemGroupStatus = statusLabels.size === 1 ? [...statusLabels][0] : "Multiple item statuses";
+    const groupStatus = showShipmentForm ? "Ship this Order" : itemGroupStatus;
     const sellerTotal = items.reduce((total, item) => total + Number(item.seller_amount), 0);
     const groupKey = firstItem.order?.id ?? firstItem.id;
     return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}`} key={`${history ? "history-" : ""}${groupKey}`}>
       <summary className="commerce-order-summary">
         <span><strong className="commerce-seller-order-number">Order {firstItem.order?.control_number}</strong><small>{items.length} {items.length === 1 ? "product" : "products"}</small></span>
-        <span className="commerce-order-summary-status">{groupStatus}</span>
+        <span className={`commerce-order-summary-status${showShipmentForm ? " commerce-shipment-needed-label" : ""}`}>{groupStatus}</span>
         <strong className="commerce-order-summary-total">{amount(sellerTotal, firstItem.currency)}</strong>
         {history
           ? <span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span>
@@ -1369,9 +1376,24 @@ export default function CommercePanel({ onNotice, onCounters }: {
           item,
           history || completedOrderItemStatuses.has(item.status),
           true,
-          groupStatus,
+          itemGroupStatus,
           items.length > 1,
         ))}
+        {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-item-actions commerce-seller-shipment-form">
+          <strong>Shipment form</strong>
+          {shipmentItem.order?.buyer_name && <div className="commerce-delivery-details">
+            <strong>Deliver to</strong>
+            <span>{shipmentItem.order.buyer_name} · {shipmentItem.order.buyer_phone}</span>
+            <span>{shipmentItem.order.delivery_address}, {shipmentItem.order.delivery_district}, {shipmentItem.order.delivery_region}, {shipmentItem.order.delivery_country}</span>
+          </div>}
+          <small>Enter one carrier and tracking number for these {pendingShipmentGroup.length} {pendingShipmentGroup.length === 1 ? "item" : "items"} going to the same delivery address.</small>
+          <div className="commerce-seller-shipment-items">
+            {pendingShipmentGroup.map((item) => <span key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</span>)}
+          </div>
+          <label className="field-label">Carrier<input className="text-input" value={shipment?.carrier ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [shipmentItem.id]: { carrier: event.target.value, tracking: current[shipmentItem.id]?.tracking ?? "" } }))} /></label>
+          <label className="field-label">Tracking number<input className="text-input" value={shipment?.tracking ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [shipmentItem.id]: { carrier: current[shipmentItem.id]?.carrier ?? "", tracking: event.target.value } }))} /></label>
+          <button className="button button-dark" type="button" disabled={busy === `dispatch-${shipmentItem.id}` || !shipment?.carrier?.trim() || !shipment?.tracking?.trim()} onClick={() => void perform(`dispatch-${shipmentItem.id}`, "seller_dispatch", { itemId: shipmentItem.id, carrier: shipment?.carrier, trackingNumber: shipment?.tracking })}>{busy === `dispatch-${shipmentItem.id}` ? "Submitting…" : `Submit tracking for ${pendingShipmentGroup.length} ${pendingShipmentGroup.length === 1 ? "item" : "items"}`}</button>
+        </div>}
       </div>
     </details>;
   };
@@ -1676,37 +1698,11 @@ export default function CommercePanel({ onNotice, onCounters }: {
           <input className="text-input" aria-label="Search selling orders" type="search" value={sellerOrderSearch} placeholder="Order number or product" onChange={(event) => { setSellerOrderSearch(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }} />
         </label>
         <label className="commerce-order-filter commerce-order-filter-compact"><select className="text-input" aria-label="Filter selling orders by status" value={sellerStatusFilter} onChange={(event) => { setSellerStatusFilter(event.target.value); setSellerActivePage(1); setSellerHistoryPage(1); }}>
-        <option value="all">All statuses</option><option value="awaiting_seller">Awaiting you to confirm availability</option><option value="awaiting_payment">Awaiting buyer to pay</option><option value="payment_submitted">Buyer submitted payment for verification</option><option value="paid">Buyer payment verified. Deliver the order and submit carrier and tracking number.</option><option value="shipped">You submitted tracking details. Awaiting delivery confirmation.</option><option value="delivered">Order delivered. Awaiting buyer to confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Your payout is due</option><option value="payout_paid">Your payout has been sent, view receipt.</option><option value="refund_due">Refund due</option><option value="refunded">Refunded</option><option value="unavailable">Unavailable</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
+        <option value="all">All statuses</option><option value="awaiting_seller">Awaiting you to confirm availability</option><option value="awaiting_payment">Awaiting buyer to pay</option><option value="payment_submitted">Buyer submitted payment for verification</option><option value="paid">Ship this Order</option><option value="shipped">You submitted tracking details. Awaiting delivery confirmation.</option><option value="delivered">Order delivered. Awaiting buyer to confirm receipt.</option><option value="disputed">Disputed</option><option value="payout_due">Your payout is due</option><option value="payout_paid">Your payout has been sent, view receipt.</option><option value="refund_due">Refund due</option><option value="refunded">Refunded</option><option value="unavailable">Unavailable</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
       <div className="commerce-order-subsection">
       <h4>Active orders <span className="commerce-section-count">{data.sellerOpenOrdersCount}</span></h4>
-      {visiblePendingShipmentGroups.length > 0 && <div className="commerce-order-subsection">
-        <h4>Ready to ship together</h4>
-        <div className="commerce-list">
-          {visiblePendingShipmentGroups.map((group) => {
-            const firstItem = group[0];
-            const shipment = shipping[firstItem.id];
-            return <div className="commerce-order-item" key={`shipment-${firstItem.order?.id}`}>
-              <div>
-                <strong>Order {firstItem.order?.control_number}</strong>
-                {firstItem.order?.buyer_name && <div className="commerce-delivery-details">
-                  <strong>Deliver to</strong>
-                  <span>{firstItem.order.buyer_name} · {firstItem.order.buyer_phone}</span>
-                  <span>{firstItem.order.delivery_address}, {firstItem.order.delivery_district}, {firstItem.order.delivery_region}, {firstItem.order.delivery_country}</span>
-                </div>}
-                <small>Enter one carrier and tracking number for these {group.length} {group.length === 1 ? "item" : "items"} going to the same delivery address.</small>
-                {group.map((item) => <span key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</span>)}
-              </div>
-              <div className="commerce-item-actions">
-                <label className="field-label">Carrier<input className="text-input" value={shipment?.carrier ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [firstItem.id]: { carrier: event.target.value, tracking: current[firstItem.id]?.tracking ?? "" } }))} /></label>
-                <label className="field-label">Tracking number<input className="text-input" value={shipment?.tracking ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [firstItem.id]: { carrier: current[firstItem.id]?.carrier ?? "", tracking: event.target.value } }))} /></label>
-                <button className="button button-dark" type="button" disabled={busy === `dispatch-${firstItem.id}` || !shipment?.carrier?.trim() || !shipment?.tracking?.trim()} onClick={() => void perform(`dispatch-${firstItem.id}`, "seller_dispatch", { itemId: firstItem.id, carrier: shipment?.carrier, trackingNumber: shipment?.tracking })}>{busy === `dispatch-${firstItem.id}` ? "Submitting…" : `Submit tracking for ${group.length} ${group.length === 1 ? "item" : "items"}`}</button>
-              </div>
-            </div>;
-          })}
-        </div>
-      </div>}
       {filteredActiveSellerOrderGroups.length
         ? <div className="commerce-list">{visibleActiveSellerOrderGroups.map((items) => renderSellerOrderGroup(items))}</div>
         : <p className="commerce-note">{activeSellerItems.length ? "No active selling orders match your search and status filter." : data.sellerOpenOrdersCount ? "Some older active orders are outside the recent list. Open Selling order history and load older orders to find them." : "No active selling orders."}</p>}
