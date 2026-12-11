@@ -374,6 +374,7 @@ export const publicTranslationPhrases = [
   "Password reset email is temporarily unavailable. Please try again later.",
   "Password reset is temporarily unavailable. Please try again later.",
   "Pause background rotation",
+  "Payment account for this payout",
   "Payment awaiting admin confirmation",
   "Payment details unavailable",
   "Payment methods and instructions",
