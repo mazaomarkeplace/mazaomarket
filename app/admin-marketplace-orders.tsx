@@ -476,11 +476,11 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                 <span>Carrier: {firstItem.shipping_carrier} · Tracking: {firstItem.tracking_number}</span>
                 <small>Confirming delivery will update every item below that shares this shipment tracking.</small>
                 <ul>{items.map((shipmentItem) => <li key={shipmentItem.id}>{shipmentItem.produce_name} · {shipmentItem.weight} {formatWeightUnit(shipmentItem.unit)}</li>)}</ul>
-                {canConfirmDelivery && claimTask("marketplace_delivery", firstItem.id, (canAct) => <button className="button button-outline" type="button" disabled={!canAct || busy === `delivered-${firstItem.id}`} onClick={() => {
+                {canConfirmDelivery && claimTask("marketplace_delivery", firstItem.id, (canAct) => <button className="button button-outline" type="button" disabled={!canAct || busy === `delivered-${firstItem.id}`} aria-busy={busy === `delivered-${firstItem.id}`} onClick={() => {
                   if (window.confirm(`Confirm that the carrier's tracking shows this shipment of ${items.length} ${items.length === 1 ? "item" : "items"} as delivered?`)) {
                     void act(`delivered-${firstItem.id}`, { action: "mark_delivered", itemId: firstItem.id });
                   }
-                }}>Confirm delivery for all {items.length} {items.length === 1 ? "item" : "items"}</button>)}
+                }}>{busy === `delivered-${firstItem.id}` ? "Confirming delivery…" : `Confirm delivery for all ${items.length} ${items.length === 1 ? "item" : "items"}`}</button>)}
               </div>;
             })}
           </div>;

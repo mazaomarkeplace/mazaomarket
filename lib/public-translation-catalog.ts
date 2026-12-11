@@ -153,6 +153,7 @@ export const publicTranslationPhrases = [
   "Confirm receipt of this shipment?",
   "Confirm that the product is available before sending this offer.",
   "Confirm that you received all items in this shipment and everything is correct. If anything is missing or incorrect, cancel and report a delivery issue.",
+  "Confirming delivery…",
   "Confirming receipt…",
   "Connecting agricultural produce markets.",
   "Could not check the current licence status.",
