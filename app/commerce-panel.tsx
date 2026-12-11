@@ -383,7 +383,7 @@ function statusLabel(status: string) {
   return status.replaceAll("_", " ");
 }
 
-const buyerShippedStatusLabel = "Your order has shipped. Confirm receipt. For a delivery issue, report it.";
+const buyerShippedStatusLabel = "Your order has been shipped. Confirm receipt after delivery";
 const buyerDeliveredStatusLabel = "Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.";
 const buyerReceiptConfirmedStatusLabel = "You confirmed receipt.";
 function buyerOrderStatusLabel(order: BuyerOrder) {
@@ -1237,12 +1237,25 @@ export default function CommercePanel({ onNotice, onCounters }: {
       );
       const selectedDisputeItem = disputeCandidates.find((item) => item.id === disputeItems[shipmentGroupKey]);
       const disputeFormOpen = Boolean(openDisputeForms[shipmentGroupKey]);
-      return <div className="commerce-delivery-details" key={shipmentGroupKey}>
-        <strong>Shipment · {items.length} {items.length === 1 ? "item" : "items"}</strong>
-        <span>Carrier: <strong>{items[0].shipping_carrier}</strong> · Tracking number: <strong>{items[0].tracking_number}</strong></span>
-        <ul>{items.map((item) => <li key={item.id}>{history
-          ? <>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)} — {item.status === "shipped" && item.buyer_received_at ? <span>You confirmed receipt.</span> : orderItemStatusLabel(item)}</>
-          : <><strong>{item.produce_name}</strong> · <strong>{item.weight} {formatWeightUnit(item.unit)}</strong></>}</li>)}</ul>
+      return <div className={`commerce-delivery-details${history ? "" : " commerce-buyer-shipment-details"}`} key={shipmentGroupKey}>
+        {history
+          ? <>
+            <strong>Shipment · {items.length} {items.length === 1 ? "item" : "items"}</strong>
+            <span>Carrier: <strong>{items[0].shipping_carrier}</strong> · Tracking number: <strong>{items[0].tracking_number}</strong></span>
+            <ul>{items.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)} — {item.status === "shipped" && item.buyer_received_at ? <span>You confirmed receipt.</span> : orderItemStatusLabel(item)}</li>)}</ul>
+          </>
+          : <>
+            <strong>Shipment details</strong>
+            <div className="commerce-buyer-shipment-products">
+              <strong>Shipped products: {items.length}</strong>
+              <ul>{items.map((item) => <li key={item.id}><strong>{item.produce_name}</strong> · <strong>{item.weight} {formatWeightUnit(item.unit)}</strong></li>)}</ul>
+            </div>
+            <div className="commerce-buyer-shipment-carrier">
+              <strong>Carrier details</strong>
+              <span>Carrier: <strong>{items[0].shipping_carrier}</strong></span>
+              <span>Tracking number: <strong>{items[0].tracking_number}</strong></span>
+            </div>
+          </>}
         {(receiptItem || disputeCandidates.length > 0) && <div className="commerce-item-actions">
           <div className="commerce-delivery-action-buttons">
             {receiptItem && <button className="button button-dark" type="button" disabled={busy === `receipt-${receiptItem.id}`} onClick={() => void perform(`receipt-${receiptItem.id}`, "confirm_receipt", { itemId: receiptItem.id })}>{busy === `receipt-${receiptItem.id}` ? <span>Confirming receipt…</span> : <span>I received this shipment</span>}</button>}
@@ -1685,7 +1698,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           <input className="text-input" aria-label="Search buying orders" type="search" value={buyerOrderSearch} placeholder="Order number or product" onChange={(event) => { setBuyerOrderSearch(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }} />
         </label>
         <label className="commerce-order-filter commerce-order-filter-compact"><select className="text-input" aria-label="Filter buying orders by status" value={buyerStatusFilter} onChange={(event) => { setBuyerStatusFilter(event.target.value); setBuyerActivePage(1); setBuyerHistoryPage(1); }}>
-        <option value="all">All statuses</option><option value="payment_submitted">You submitted payment for verification</option><option value="awaiting_seller">Awaiting seller to confirm availability</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has shipped. Confirm receipt. For a delivery issue, report it.</option><option value="delivered">Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
+        <option value="all">All statuses</option><option value="payment_submitted">You submitted payment for verification</option><option value="awaiting_seller">Awaiting seller to confirm availability</option><option value="paid">Your payment is verified. Awaiting seller to dispatch your order.</option><option value="shipped">Your order has been shipped. Confirm receipt after delivery</option><option value="delivered">Carrier delivery confirmed. Confirm receipt. For a delivery problem, report it.</option><option value="disputed">Disputed</option><option value="payout_due">Seller payout pending</option><option value="payout_paid">Completed. The seller has been paid.</option><option value="refunded">Refunded</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option>
       </select></label>
       </div>
       <div className="commerce-order-subsection">
