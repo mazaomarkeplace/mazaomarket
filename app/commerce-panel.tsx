@@ -1380,16 +1380,16 @@ export default function CommercePanel({ onNotice, onCounters }: {
           items.length > 1,
         ))}
         {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-item-actions commerce-seller-shipment-form">
-          <strong>Shipment form</strong>
+          <strong>Shipment details</strong>
+          <small className="commerce-seller-shipment-instruction">Send the products listed above to the delivery address below. After handing them to the carrier, enter the carrier name and tracking number, then submit.</small>
           {shipmentItem.order?.buyer_name && <div className="commerce-delivery-details">
             <strong>{pendingShipmentGroup.length === 1 ? "Deliver this product to" : `Deliver these ${pendingShipmentGroup.length} products to`}</strong>
             <span>{shipmentItem.order.buyer_name} · {shipmentItem.order.buyer_phone}</span>
             <span>{shipmentItem.order.delivery_address}, {shipmentItem.order.delivery_district}, {shipmentItem.order.delivery_region}, {shipmentItem.order.delivery_country}</span>
           </div>}
-          <small className="commerce-seller-shipment-instruction">Enter a carrier and tracking number for this shipment</small>
           <label className="field-label">Carrier<input className="text-input" value={shipment?.carrier ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [shipmentItem.id]: { carrier: event.target.value, tracking: current[shipmentItem.id]?.tracking ?? "" } }))} /></label>
           <label className="field-label">Tracking number<input className="text-input" value={shipment?.tracking ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [shipmentItem.id]: { carrier: current[shipmentItem.id]?.carrier ?? "", tracking: event.target.value } }))} /></label>
-          <button className="button button-dark" type="button" disabled={busy === `dispatch-${shipmentItem.id}` || !shipment?.carrier?.trim() || !shipment?.tracking?.trim()} onClick={() => void perform(`dispatch-${shipmentItem.id}`, "seller_dispatch", { itemId: shipmentItem.id, carrier: shipment?.carrier, trackingNumber: shipment?.tracking })}>{busy === `dispatch-${shipmentItem.id}` ? "Submitting…" : `Submit tracking for ${pendingShipmentGroup.length} ${pendingShipmentGroup.length === 1 ? "item" : "items"}`}</button>
+          <button className="button button-dark" type="button" disabled={busy === `dispatch-${shipmentItem.id}` || !shipment?.carrier?.trim() || !shipment?.tracking?.trim()} onClick={() => void perform(`dispatch-${shipmentItem.id}`, "seller_dispatch", { itemId: shipmentItem.id, carrier: shipment?.carrier, trackingNumber: shipment?.tracking })}>{busy === `dispatch-${shipmentItem.id}` ? "Submitting…" : "Submit shipment details"}</button>
         </div>}
       </div>
     </details>;
