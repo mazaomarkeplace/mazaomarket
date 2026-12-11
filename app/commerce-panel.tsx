@@ -1277,11 +1277,21 @@ export default function CommercePanel({ onNotice, onCounters }: {
     groupedStatus?: string,
     showGroupedAmount = false,
   ) => {
-    const deliveryShownInShipmentGroup = !history &&
-      item.status === "paid" &&
-      !item.shipping_carrier?.trim() &&
-      !item.tracking_number?.trim() &&
-      Boolean(item.order?.id);
+    const deliveryShownInShipmentGroup = !history && (
+      (
+        item.status === "paid" &&
+        !item.shipping_carrier?.trim() &&
+        !item.tracking_number?.trim() &&
+        Boolean(item.order?.id)
+      ) ||
+      (
+        grouped &&
+        item.status === "shipped" &&
+        Boolean(item.shipping_carrier?.trim()) &&
+        Boolean(item.tracking_number?.trim()) &&
+        Boolean(item.order?.id)
+      )
+    );
     const flattenedGroupItem = grouped && !history;
     const showItemStatus = !grouped || history || groupedStatus === "Multiple item statuses";
     const showItemAmount = !grouped || history || showGroupedAmount;
@@ -1361,8 +1371,16 @@ export default function CommercePanel({ onNotice, onCounters }: {
     const itemGroupStatus = statusLabels.size === 1 ? [...statusLabels][0] : "Multiple item statuses";
     const groupStatus = showShipmentForm ? "Ship this Order" : itemGroupStatus;
     const sellerTotal = items.reduce((total, item) => total + Number(item.seller_amount), 0);
+    const shippedItem = !history
+      ? items.find((item) =>
+        item.status === "shipped" &&
+        item.shipping_carrier?.trim() &&
+        item.tracking_number?.trim() &&
+        item.order?.id,
+      )
+      : undefined;
     const groupKey = firstItem.order?.id ?? firstItem.id;
-    return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}${showShipmentForm ? " commerce-seller-order-group-needs-shipment" : ""}`} key={`${history ? "history-" : ""}${groupKey}`}>
+    return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}${showShipmentForm ? " commerce-seller-order-group-needs-shipment" : ""}${shippedItem ? " commerce-seller-order-group-shipped" : ""}`} key={`${history ? "history-" : ""}${groupKey}`}>
       <summary className="commerce-order-summary">
         <span><strong className="commerce-seller-order-number">Order {firstItem.order?.control_number}</strong><small className="commerce-seller-order-count">{items.length} {items.length === 1 ? "product" : "products"}</small></span>
         <span className={`commerce-order-summary-status${showShipmentForm ? " commerce-shipment-needed-label" : ""}`}>{groupStatus}</span>
@@ -1379,6 +1397,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
           itemGroupStatus,
           items.length > 1,
         ))}
+        {shippedItem?.order?.buyer_name && <div className="commerce-delivery-details">
+          <strong>Deliver to</strong>
+          <span>{shippedItem.order.buyer_name} · {shippedItem.order.buyer_phone}</span>
+          <span>{shippedItem.order.delivery_address}, {shippedItem.order.delivery_district}, {shippedItem.order.delivery_region}, {shippedItem.order.delivery_country}</span>
+          <span>Carrier: <strong>{shippedItem.shipping_carrier}</strong> · Tracking: <strong>{shippedItem.tracking_number}</strong></span>
+        </div>}
         {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-seller-shipment-payout">
           Expected payout after delivery is confirmed: {amount(sellerTotal, shipmentItem.currency)}
         </div>}

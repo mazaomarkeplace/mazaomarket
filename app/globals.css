@@ -946,9 +946,12 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-seller-order-group-details > .commerce-seller-order-item-flat { border: 0; background: transparent; }
 .commerce-seller-order-group-details > .commerce-seller-order-item > .commerce-order-summary { min-height: 48px; }
 .commerce-seller-order-count { font-weight: 700; }
-.commerce-seller-order-group-needs-shipment > .commerce-order-details { gap: 0; }
-.commerce-seller-order-group-needs-shipment .commerce-seller-order-item-flat > .commerce-order-details { padding: 0; }
-.commerce-seller-order-group-needs-shipment .commerce-seller-order-item-flat .commerce-order-item { gap: 0; padding: 0; }
+.commerce-seller-order-group-needs-shipment > .commerce-order-details,
+.commerce-seller-order-group-shipped > .commerce-order-details { gap: 0; }
+.commerce-seller-order-group-needs-shipment .commerce-seller-order-item-flat > .commerce-order-details,
+.commerce-seller-order-group-shipped .commerce-seller-order-item-flat > .commerce-order-details { padding: 0; }
+.commerce-seller-order-group-needs-shipment .commerce-seller-order-item-flat .commerce-order-item,
+.commerce-seller-order-group-shipped .commerce-seller-order-item-flat .commerce-order-item { gap: 0; padding: 0; }
 .commerce-seller-shipment-payout { margin: 8px 10px; padding: 8px 10px; background: #fff; color: #304b39; font-size: 12px; font-weight: 700; }
 .commerce-order-summary-status.commerce-shipment-needed-label { background: #fee4e2; color: #b42318; font-weight: 750; }
 .commerce-order-item .commerce-shipment-needed-label { color: #b42318; font-weight: 750; }
