@@ -1381,9 +1381,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
         ))}
         {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-item-actions commerce-seller-shipment-form">
           <strong>Shipment details</strong>
-          <small className="commerce-seller-shipment-instruction">Send the products listed above to the delivery address below. After handing them to the carrier, enter the carrier name and tracking number, then submit.</small>
+          <small className="commerce-seller-shipment-instruction">{`Send the ${pendingShipmentGroup.length} ${pendingShipmentGroup.length === 1 ? "product" : "products"} listed above to the delivery address below. After handing them to the carrier, enter the carrier name and tracking number, then submit.`}</small>
           {shipmentItem.order?.buyer_name && <div className="commerce-delivery-details">
-            <strong>{pendingShipmentGroup.length === 1 ? "Deliver this product to" : `Deliver these ${pendingShipmentGroup.length} products to`}</strong>
+            <strong>Delivery address</strong>
             <span>{shipmentItem.order.buyer_name} · {shipmentItem.order.buyer_phone}</span>
             <span>{shipmentItem.order.delivery_address}, {shipmentItem.order.delivery_district}, {shipmentItem.order.delivery_region}, {shipmentItem.order.delivery_country}</span>
           </div>}
