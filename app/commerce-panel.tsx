@@ -1306,7 +1306,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
         <div>
           <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
           {showItemStatus && <small>{!grouped && <><span className="commerce-order-number">Order {item.order?.control_number}</span> · </>}<span className={item.status === "paid" && !history ? "commerce-shipment-needed-label" : undefined}>{itemStatus}</span></small>}
-          {showItemAmount && <small>You receive {amount(item.seller_amount, item.currency)} before any separately managed payout</small>}
+          {showItemAmount && <small>You receive {amount(item.seller_amount, item.currency)}</small>}
           {item.status === "payout_due" && <small className="commerce-payout-note">Your order is complete. Mazaomarket will send your payout using your selected primary payout method. This status will update once payment is sent, and the receipt will appear here.</small>}
           {item.payout_reference && !item.payout_group_key && <small>Seller payout reference: {item.payout_reference}</small>}
           {item.status === "payout_paid" && !item.payout_group_key && <PayoutMethodDetails className="commerce-delivery-details" item={item} heading="Payout method used" missingMessage="No payout method details were recorded for this payout." />}
@@ -1364,7 +1364,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     const groupKey = firstItem.order?.id ?? firstItem.id;
     return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}${showShipmentForm ? " commerce-seller-order-group-needs-shipment" : ""}`} key={`${history ? "history-" : ""}${groupKey}`}>
       <summary className="commerce-order-summary">
-        <span><strong className="commerce-seller-order-number">Order {firstItem.order?.control_number}</strong><small>{items.length} {items.length === 1 ? "product" : "products"}</small></span>
+        <span><strong className="commerce-seller-order-number">Order {firstItem.order?.control_number}</strong><small className="commerce-seller-order-count">{items.length} {items.length === 1 ? "product" : "products"}</small></span>
         <span className={`commerce-order-summary-status${showShipmentForm ? " commerce-shipment-needed-label" : ""}`}>{groupStatus}</span>
         <strong className="commerce-order-summary-total">{amount(sellerTotal, firstItem.currency)}</strong>
         {history
@@ -1382,11 +1382,11 @@ export default function CommercePanel({ onNotice, onCounters }: {
         {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-item-actions commerce-seller-shipment-form">
           <strong>Shipment form</strong>
           {shipmentItem.order?.buyer_name && <div className="commerce-delivery-details">
-            <strong>Deliver to</strong>
+            <strong>{pendingShipmentGroup.length === 1 ? "Deliver this product to" : `Deliver these ${pendingShipmentGroup.length} products to`}</strong>
             <span>{shipmentItem.order.buyer_name} · {shipmentItem.order.buyer_phone}</span>
             <span>{shipmentItem.order.delivery_address}, {shipmentItem.order.delivery_district}, {shipmentItem.order.delivery_region}, {shipmentItem.order.delivery_country}</span>
           </div>}
-          <small>Enter one carrier and tracking number for the products going to the same delivery address.</small>
+          <small className="commerce-seller-shipment-instruction">Enter a carrier and tracking number for this shipment</small>
           <label className="field-label">Carrier<input className="text-input" value={shipment?.carrier ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [shipmentItem.id]: { carrier: event.target.value, tracking: current[shipmentItem.id]?.tracking ?? "" } }))} /></label>
           <label className="field-label">Tracking number<input className="text-input" value={shipment?.tracking ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [shipmentItem.id]: { carrier: current[shipmentItem.id]?.carrier ?? "", tracking: event.target.value } }))} /></label>
           <button className="button button-dark" type="button" disabled={busy === `dispatch-${shipmentItem.id}` || !shipment?.carrier?.trim() || !shipment?.tracking?.trim()} onClick={() => void perform(`dispatch-${shipmentItem.id}`, "seller_dispatch", { itemId: shipmentItem.id, carrier: shipment?.carrier, trackingNumber: shipment?.tracking })}>{busy === `dispatch-${shipmentItem.id}` ? "Submitting…" : `Submit tracking for ${pendingShipmentGroup.length} ${pendingShipmentGroup.length === 1 ? "item" : "items"}`}</button>
