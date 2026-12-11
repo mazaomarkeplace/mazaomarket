@@ -1254,7 +1254,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
           </>
           : <>
             <strong>Shipment details</strong>
-            <small className="commerce-buyer-shipment-guidance">Review the products included in this shipment below.</small>
             <div className="commerce-buyer-shipment-products">
               <strong>Shipped products: {items.length}</strong>
               <ul>{items.map((item) => <li key={item.id}><strong>{item.produce_name}</strong> · <strong>{item.weight} {formatWeightUnit(item.unit)}</strong></li>)}</ul>
@@ -1272,7 +1271,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
             {receiptItem && <button className="button button-dark" type="button" disabled={busy === `receipt-${receiptItem.id}`} onClick={() => void perform(`receipt-${receiptItem.id}`, "confirm_receipt", { itemId: receiptItem.id })}>{busy === `receipt-${receiptItem.id}` ? <span>Confirming receipt…</span> : <span>I received this shipment</span>}</button>}
             {disputeCandidates.length > 0 && <button className="button button-outline" type="button" aria-expanded={disputeFormOpen} onClick={() => setOpenDisputeForms((current) => ({ ...current, [shipmentGroupKey]: !current[shipmentGroupKey] }))}>{disputeFormOpen ? "Close dispute form" : "Report delivery issue"}</button>}
           </div>
-          {receiptItem && <small>Mazaomarket separately verifies carrier delivery.</small>}
         </div>}
         {items.some((item) => item.status === "shipped" && item.buyer_received_at) &&
           <small>You confirmed receipt. Mazaomarket still needs to verify carrier delivery.</small>}
