@@ -347,7 +347,7 @@ export const publicTranslationPhrases = [
   "Opening…",
   "Optional note",
   "Optional · {{value1}}/2 saved",
-  "Order completed. Your payment will be sent to your primary payout method. Once payment is sent, the receipt will appear here.",
+  "Order completed. Your payment will be sent to your primary payout account. Once payment is sent, the receipt will appear here.",
   "Order creation returned incomplete data.",
   "Order delivered. Awaiting buyer to confirm receipt.",
   "Order failed · offer closed",

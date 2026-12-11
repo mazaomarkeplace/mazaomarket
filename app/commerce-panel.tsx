@@ -1456,7 +1456,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           )}
         </div>}
         {payoutDueOrder && <div className="commerce-seller-payout-completion-note">
-          <strong>Order completed. Your payment will be sent to your primary payout method. Once payment is sent, the receipt will appear here.</strong>
+          <strong>Order completed. Your payment will be sent to your primary payout account. Once payment is sent, the receipt will appear here.</strong>
         </div>}
         {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-seller-shipment-payout">
           Expected payout after delivery is confirmed: {amount(sellerTotal, shipmentItem.currency)}
