@@ -399,12 +399,21 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
         </summary>
         <div className="admin-commerce-order-details">
         {canProcessOrders ? <div className="admin-buyer-info">
-          <p><strong>{order.payment_status === "paid" ? "Buyer paid:" : order.payment_status === "payment_submitted" ? "Payment submitted:" : "Order total:"}</strong> {money(order.total_amount, order.currency)} · Created {new Date(order.created_at).toLocaleString()}</p>
-          <p><strong>Buyer:</strong> <strong>{order.buyer_name}</strong>{!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}{!isStaff && order.buyer_phone ? ` · ${order.buyer_phone}` : ""}</p>
-          {order.payment_proof_url && <p className="admin-payment-proof-link"><a className="certificate-file-link" href={order.payment_proof_url} target="_blank" rel="noreferrer">Open submitted payment proof</a></p>}
-          <p>Delivery: {order.delivery_address}, {order.delivery_district}, {order.delivery_region}, {order.delivery_country}</p>
-          {order.payment_reference && <p>Buyer payment reference: <strong>{order.payment_reference}</strong>{order.payment_note ? ` · ${order.payment_note}` : ""}</p>}
-          {order.payment_rejection_reason && <p className="commerce-warning">Previous payment rejection reason: {order.payment_rejection_reason}</p>}
+          {orderQueueLabel(order, filter, reviewNow) === "Delivery confirmation" ? <>
+            <p><strong>Buyer:</strong> <strong>{order.buyer_name}</strong>{!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}{!isStaff && order.buyer_phone ? ` · ${order.buyer_phone}` : ""}</p>
+            <p className="admin-buyer-paid-details"><strong>{order.payment_status === "paid" ? "Buyer paid:" : order.payment_status === "payment_submitted" ? "Payment submitted:" : "Order total:"}</strong> {money(order.total_amount, order.currency)} · Created {new Date(order.created_at).toLocaleString()}</p>
+            {order.payment_reference && <p>Buyer payment reference: <strong>{order.payment_reference}</strong>{order.payment_note ? ` · ${order.payment_note}` : ""}</p>}
+            {order.payment_proof_url && <p className="admin-payment-proof-link"><a className="certificate-file-link" href={order.payment_proof_url} target="_blank" rel="noreferrer">Open submitted payment proof</a></p>}
+            <p>Delivery: {order.delivery_address}, {order.delivery_district}, {order.delivery_region}, {order.delivery_country}</p>
+            {order.payment_rejection_reason && <p className="commerce-warning">Previous payment rejection reason: {order.payment_rejection_reason}</p>}
+          </> : <>
+            <p className="admin-buyer-paid-details"><strong>{order.payment_status === "paid" ? "Buyer paid:" : order.payment_status === "payment_submitted" ? "Payment submitted:" : "Order total:"}</strong> {money(order.total_amount, order.currency)} · Created {new Date(order.created_at).toLocaleString()}</p>
+            <p><strong>Buyer:</strong> <strong>{order.buyer_name}</strong>{!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}{!isStaff && order.buyer_phone ? ` · ${order.buyer_phone}` : ""}</p>
+            {order.payment_proof_url && <p className="admin-payment-proof-link"><a className="certificate-file-link" href={order.payment_proof_url} target="_blank" rel="noreferrer">Open submitted payment proof</a></p>}
+            <p>Delivery: {order.delivery_address}, {order.delivery_district}, {order.delivery_region}, {order.delivery_country}</p>
+            {order.payment_reference && <p>Buyer payment reference: <strong>{order.payment_reference}</strong>{order.payment_note ? ` · ${order.payment_note}` : ""}</p>}
+            {order.payment_rejection_reason && <p className="commerce-warning">Previous payment rejection reason: {order.payment_rejection_reason}</p>}
+          </>}
         </div> : <p>Created {new Date(order.created_at).toLocaleString()}</p>}
         {canProcessOrders && order.payment_status === "payment_submitted" && order.payment_submitted_at &&
           <p className={paymentReviewIsOverdue(order, reviewNow) ? "commerce-warning" : "commerce-note"}>
