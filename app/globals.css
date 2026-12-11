@@ -945,13 +945,13 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-seller-order-group-details > .commerce-seller-order-item { border-color: #e8ede5; background: #fff; }
 .commerce-seller-order-group-details > .commerce-seller-order-item-flat { border: 0; background: transparent; }
 .commerce-seller-order-group-details > .commerce-seller-order-item > .commerce-order-summary { min-height: 48px; }
-.commerce-seller-order-group-needs-shipment > .commerce-order-details { gap: 2px; }
-.commerce-seller-order-group-needs-shipment .commerce-seller-order-item-flat > .commerce-order-details { padding: 2px 0; }
+.commerce-seller-order-group-needs-shipment > .commerce-order-details { gap: 0; }
+.commerce-seller-order-group-needs-shipment .commerce-seller-order-item-flat > .commerce-order-details { padding: 0; }
+.commerce-seller-order-group-needs-shipment .commerce-seller-order-item-flat .commerce-order-item { gap: 0; padding: 0; }
 .commerce-order-summary-status.commerce-shipment-needed-label { background: #fee4e2; color: #b42318; font-weight: 750; }
 .commerce-order-item .commerce-shipment-needed-label { color: #b42318; font-weight: 750; }
 .commerce-seller-shipment-form { width: 100%; margin-top: 6px; padding: 10px; background: #f1f4ee; }
 .commerce-seller-shipment-form > .field-label { width: 100%; max-width: 420px; }
-.commerce-seller-shipment-items { display: grid; gap: 2px; color: #556657; font-size: 10px; }
 .commerce-order-items { display: grid; gap: 2px; }
 .commerce-order-items > .commerce-order-item { gap: 0; padding: 0; }
 .commerce-order-items > .commerce-order-item > div:first-child { gap: 2px; }
@@ -962,6 +962,9 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-delivery-details { padding: 10px; background: #f1f4ee; color: #556657; font-size: 10px; line-height: 1.55; }
 .commerce-delivery-details strong { color: #304b39; }
 .commerce-delivery-details span { overflow-wrap: anywhere; }
+.commerce-seller-shipment-form .commerce-delivery-details { font-size: 12px; }
+.commerce-seller-shipment-form .commerce-delivery-details > strong,
+.commerce-seller-shipment-form .commerce-delivery-details > span { font-size: 12px; font-weight: 700; }
 .commerce-seller-payout-groups { display: grid; gap: 8px; }
 .commerce-seller-payout-groups > h4 { margin: 0; font-size: 12px; }
 .commerce-seller-payout-group > ul { display: grid; gap: 3px; margin: 0; padding-left: 18px; }

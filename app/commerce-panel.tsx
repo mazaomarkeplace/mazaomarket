@@ -1386,10 +1386,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
             <span>{shipmentItem.order.buyer_name} · {shipmentItem.order.buyer_phone}</span>
             <span>{shipmentItem.order.delivery_address}, {shipmentItem.order.delivery_district}, {shipmentItem.order.delivery_region}, {shipmentItem.order.delivery_country}</span>
           </div>}
-          <small>Enter one carrier and tracking number for these {pendingShipmentGroup.length} {pendingShipmentGroup.length === 1 ? "item" : "items"} going to the same delivery address.</small>
-          <div className="commerce-seller-shipment-items">
-            {pendingShipmentGroup.map((item) => <span key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</span>)}
-          </div>
+          <small>Enter one carrier and tracking number for the products going to the same delivery address.</small>
           <label className="field-label">Carrier<input className="text-input" value={shipment?.carrier ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [shipmentItem.id]: { carrier: event.target.value, tracking: current[shipmentItem.id]?.tracking ?? "" } }))} /></label>
           <label className="field-label">Tracking number<input className="text-input" value={shipment?.tracking ?? ""} onChange={(event) => setShipping((current) => ({ ...current, [shipmentItem.id]: { carrier: current[shipmentItem.id]?.carrier ?? "", tracking: event.target.value } }))} /></label>
           <button className="button button-dark" type="button" disabled={busy === `dispatch-${shipmentItem.id}` || !shipment?.carrier?.trim() || !shipment?.tracking?.trim()} onClick={() => void perform(`dispatch-${shipmentItem.id}`, "seller_dispatch", { itemId: shipmentItem.id, carrier: shipment?.carrier, trackingNumber: shipment?.tracking })}>{busy === `dispatch-${shipmentItem.id}` ? "Submitting…" : `Submit tracking for ${pendingShipmentGroup.length} ${pendingShipmentGroup.length === 1 ? "item" : "items"}`}</button>
