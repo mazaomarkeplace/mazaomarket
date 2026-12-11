@@ -1426,7 +1426,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
       items.length > 1,
     ));
     const groupKey = firstItem.order?.id ?? firstItem.id;
-    return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}${showShipmentForm ? " commerce-seller-order-group-needs-shipment" : ""}${shippedItem ? " commerce-seller-order-group-shipped" : ""}`} key={`${history ? "history-" : ""}${groupKey}`}>
+    return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}${showShipmentForm ? " commerce-seller-order-group-needs-shipment" : ""}${shippedItem ? " commerce-seller-order-group-shipped" : ""}${payoutDueOrder ? " commerce-seller-order-group-payout-due" : ""}`} key={`${history ? "history-" : ""}${groupKey}`}>
       <summary className="commerce-order-summary">
         <span><strong className="commerce-seller-order-number">Order {firstItem.order?.control_number}</strong><small className="commerce-seller-order-count">{items.length} {items.length === 1 ? "product" : "products"}</small></span>
         <span className={`commerce-order-summary-status${showShipmentForm ? " commerce-shipment-needed-label" : ""}`}>{groupStatus}</span>
@@ -1440,9 +1440,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           : <span className="commerce-disclosure-plus" aria-hidden="true">+</span>}
       </summary>
       <div className="commerce-order-details commerce-seller-order-group-details">
-        {payoutDueOrder
-          ? <div className="commerce-seller-payout-items">{renderedItems}</div>
-          : renderedItems}
+        {renderedItems}
         {shippedItem?.order?.buyer_name && <div className="commerce-delivery-details">
           <strong>Deliver to</strong>
           <span>{shippedItem.order.buyer_name} · {shippedItem.order.buyer_phone}</span>
