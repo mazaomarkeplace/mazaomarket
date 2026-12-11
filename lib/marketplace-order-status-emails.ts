@@ -191,8 +191,8 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
         to: order.buyer_email,
         subject: `A shipment from order ${order.control_number} has been sent`,
         text: hasConfirmedReceipt
-          ? `Hello ${order.buyer_name},\n\nA shipment from order ${order.control_number} has been sent via ${tracking}. You already confirmed receipt. Mazaomarket will separately verify carrier delivery before seller payment proceeds.\n\nMazaomarket`
-          : `Hello ${order.buyer_name},\n\nA shipment from order ${order.control_number} has been sent via ${tracking}. Sign in to My orders to follow tracking. Confirm receipt only if you have the shipment and everything is okay; report any issue before confirming. Mazaomarket separately verifies carrier delivery.\n\nMazaomarket`,
+          ? `Hello ${order.buyer_name},\n\nA shipment from order ${order.control_number} has been sent via ${tracking}. You already confirmed receipt. No further action is needed. Mazaomarket will continue processing seller payment.\n\nMazaomarket`
+          : `Hello ${order.buyer_name},\n\nA shipment from order ${order.control_number} has been sent via ${tracking}. Sign in to My orders to follow tracking. Confirm receipt only if you have the shipment and everything is okay; report any issue before confirming.\n\nMazaomarket`,
       });
     },
     "buyer shipment",

@@ -491,6 +491,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const [freshnessNow, setFreshnessNow] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
+  const [receiptConfirmationItemId, setReceiptConfirmationItemId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<CommercePanelTab>("cart");
   const [autoOpenBuyerOrderId, setAutoOpenBuyerOrderId] = useState<string | null>(null);
   const [buyerOrderToScrollId, setBuyerOrderToScrollId] = useState<string | null>(null);
@@ -1260,7 +1261,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
             </div>
             <div className="commerce-buyer-shipment-carrier">
               <strong>Carrier details</strong>
-              <small className="commerce-buyer-shipment-guidance">Use these details to track your shipment with the carrier.</small>
+              {!items.some((item) => item.buyer_received_at) && <small className="commerce-buyer-shipment-guidance">Use these details to track your shipment with the carrier.</small>}
               <span><strong>Carrier:</strong> <strong>{items[0].shipping_carrier}</strong></span>
               <span><strong>Tracking number:</strong> <strong>{items[0].tracking_number}</strong></span>
             </div>
@@ -1268,12 +1269,10 @@ export default function CommercePanel({ onNotice, onCounters }: {
         {(receiptItem || disputeCandidates.length > 0) && <div className="commerce-item-actions">
           <small className="commerce-buyer-shipment-guidance">After delivery, check the shipment. If everything is correct, select “I received this shipment.” If anything is missing or incorrect, select “Report delivery issue” instead.</small>
           <div className="commerce-delivery-action-buttons">
-            {receiptItem && <button className="button button-dark" type="button" disabled={busy === `receipt-${receiptItem.id}`} onClick={() => void perform(`receipt-${receiptItem.id}`, "confirm_receipt", { itemId: receiptItem.id })}>{busy === `receipt-${receiptItem.id}` ? <span>Confirming receipt…</span> : <span>I received this shipment</span>}</button>}
+            {receiptItem && <button className="button button-dark" type="button" disabled={busy === `receipt-${receiptItem.id}`} onClick={() => setReceiptConfirmationItemId(receiptItem.id)}>{busy === `receipt-${receiptItem.id}` ? <span>Confirming receipt…</span> : <span>I received this shipment</span>}</button>}
             {disputeCandidates.length > 0 && <button className="button button-outline" type="button" aria-expanded={disputeFormOpen} onClick={() => setOpenDisputeForms((current) => ({ ...current, [shipmentGroupKey]: !current[shipmentGroupKey] }))}>{disputeFormOpen ? "Close dispute form" : "Report delivery issue"}</button>}
           </div>
         </div>}
-        {items.some((item) => item.status === "shipped" && item.buyer_received_at) &&
-          <small>You confirmed receipt. Mazaomarket still needs to verify carrier delivery.</small>}
         {disputeFormOpen && disputeCandidates.length > 0 && <div className="commerce-item-actions commerce-dispute-form">
           <label className="field-label">Item to report
             <select className="text-input" value={selectedDisputeItem?.id ?? ""} onChange={(event) => setDisputeItems((current) => ({ ...current, [shipmentGroupKey]: event.target.value }))}>
@@ -1840,8 +1839,22 @@ export default function CommercePanel({ onNotice, onCounters }: {
         </div>
       </div>
     </div>}
-    {!acceptOffer && !declineOffer && <CommerceDialogScrollIndicator />}
-    {(acceptOffer || declineOffer) && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target && busy === "") { setAcceptOffer(null); setDeclineOffer(null); } }}>
+    {!acceptOffer && !declineOffer && !receiptConfirmationItemId && <CommerceDialogScrollIndicator />}
+    {(acceptOffer || declineOffer || receiptConfirmationItemId) && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target && busy === "") { setAcceptOffer(null); setDeclineOffer(null); setReceiptConfirmationItemId(null); } }}>
+      {receiptConfirmationItemId && <div className="dialog-card commerce-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-receipt-title" aria-describedby="confirm-receipt-description">
+        <div className="dialog-kicker">CONFIRM RECEIPT</div>
+        <h2 id="confirm-receipt-title">Confirm receipt of this shipment?</h2>
+        <p id="confirm-receipt-description">Confirm that you received all items in this shipment and everything is correct. If anything is missing or incorrect, cancel and report a delivery issue.</p>
+        <div className="dialog-actions">
+          <button type="button" className="button button-outline" disabled={busy !== ""} onClick={() => setReceiptConfirmationItemId(null)}>Cancel</button>
+          <button type="button" className="button button-dark" disabled={busy !== ""} onClick={() => {
+            const itemId = receiptConfirmationItemId;
+            if (!itemId || busy !== "") return;
+            setReceiptConfirmationItemId(null);
+            void perform(`receipt-${itemId}`, "confirm_receipt", { itemId });
+          }}>Confirm receipt</button>
+        </div>
+      </div>}
       {acceptOffer && <div className="dialog-card commerce-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="accept-offer-title" aria-busy={acceptOfferBusy}>
         <div className="dialog-kicker">CONFIRM PURCHASE</div>
         <h2 id="accept-offer-title">Accept this offer to buy?</h2>

@@ -94,12 +94,10 @@ begin
   end if;
 
   update public.marketplace_order_items as items
-  set status = case when items.status = 'delivered' then 'payout_due' else items.status end,
+  set status = 'payout_due',
+      delivered_at = coalesce(items.delivered_at, now()),
       buyer_received_at = now(),
-      payout_due_at = case
-        when items.status = 'delivered' then coalesce(items.payout_due_at, now())
-        else items.payout_due_at
-      end
+      payout_due_at = coalesce(items.payout_due_at, now())
   where items.order_id = selected_order_id
     and items.seller_id is not distinct from selected_seller_id
     and items.shipping_carrier = selected_carrier
