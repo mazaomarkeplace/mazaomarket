@@ -1362,7 +1362,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
     const groupStatus = showShipmentForm ? "Ship this Order" : itemGroupStatus;
     const sellerTotal = items.reduce((total, item) => total + Number(item.seller_amount), 0);
     const groupKey = firstItem.order?.id ?? firstItem.id;
-    return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}`} key={`${history ? "history-" : ""}${groupKey}`}>
+    return <details className={`commerce-order commerce-seller-order-group${history ? "" : " commerce-seller-order-group-active"}${showShipmentForm ? " commerce-seller-order-group-needs-shipment" : ""}`} key={`${history ? "history-" : ""}${groupKey}`}>
       <summary className="commerce-order-summary">
         <span><strong className="commerce-seller-order-number">Order {firstItem.order?.control_number}</strong><small>{items.length} {items.length === 1 ? "product" : "products"}</small></span>
         <span className={`commerce-order-summary-status${showShipmentForm ? " commerce-shipment-needed-label" : ""}`}>{groupStatus}</span>

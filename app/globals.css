@@ -941,10 +941,12 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-order-item { grid-template-columns: minmax(0, 1fr); gap: 9px; border-bottom: 0; }
 .commerce-order-details-history > .commerce-order-item-history { gap: 4px; padding: 4px 0; }
 .commerce-order-details-history .commerce-order-item > div:first-child { gap: 2px; }
-.commerce-seller-order-group-details { gap: 2px; }
+.commerce-seller-order-group-details { gap: 6px; }
 .commerce-seller-order-group-details > .commerce-seller-order-item { border-color: #e8ede5; background: #fff; }
 .commerce-seller-order-group-details > .commerce-seller-order-item-flat { border: 0; background: transparent; }
 .commerce-seller-order-group-details > .commerce-seller-order-item > .commerce-order-summary { min-height: 48px; }
+.commerce-seller-order-group-needs-shipment > .commerce-order-details { gap: 2px; }
+.commerce-seller-order-group-needs-shipment .commerce-seller-order-item-flat > .commerce-order-details { padding: 2px 0; }
 .commerce-order-summary-status.commerce-shipment-needed-label { background: #fee4e2; color: #b42318; font-weight: 750; }
 .commerce-order-item .commerce-shipment-needed-label { color: #b42318; font-weight: 750; }
 .commerce-seller-shipment-form { width: 100%; margin-top: 6px; padding: 10px; background: #f1f4ee; }
@@ -2192,7 +2194,7 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-order-subsection { padding: 12px; background: #fbfcf9; }
 .admin-commerce-order-details { margin: 0; padding: 12px 14px; border: 0; border-radius: 0; }
 .commerce-order > .commerce-order-details { margin: 0; padding: 0 12px 12px; border: 0; border-top: 1px solid #e2e8df; border-radius: 0; }
-.commerce-seller-order-item-flat > .commerce-order-details { margin: 0; padding: 2px 0; border: 0; border-radius: 0; }
+.commerce-seller-order-item-flat > .commerce-order-details { margin: 0; padding: 8px 0; border: 0; border-radius: 0; }
 .commerce-seller-history-panel { padding: 14px; background: #fff; }
 .admin-shipment-group,
 .admin-payout-group { border-left: 4px solid #718a65; }
