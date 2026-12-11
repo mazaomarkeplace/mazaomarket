@@ -1266,6 +1266,11 @@ export default function CommercePanel({ onNotice, onCounters }: {
               <span><strong>Tracking number:</strong> <strong>{items[0].tracking_number}</strong></span>
             </div>
           </>}
+        {!history && items.some((item) => item.status === "payout_due") && <small className="commerce-payout-note">
+          {disputeCandidates.length > 0
+            ? "Seller payout is pending. No action is needed from you unless you need to report a delivery issue before payout is completed."
+            : "Seller payout is pending. No action is needed from you."}
+        </small>}
         {(receiptItem || disputeCandidates.length > 0) && <div className="commerce-item-actions">
           <small className="commerce-buyer-shipment-guidance">After delivery, check the shipment. If everything is correct, select “I received this shipment.” If anything is missing or incorrect, select “Report delivery issue” instead.</small>
           <div className="commerce-delivery-action-buttons">

@@ -464,6 +464,8 @@ export const publicTranslationPhrases = [
   "Sell produce",
   "Seller listing",
   "Seller payout is pending. If you have a delivery issue, report it before the payout is completed.",
+  "Seller payout is pending. No action is needed from you unless you need to report a delivery issue before payout is completed.",
+  "Seller payout is pending. No action is needed from you.",
   "Seller payout pending",
   "Seller payout reference: {{value1}}",
   "Seller withdrew the offer · closed",
