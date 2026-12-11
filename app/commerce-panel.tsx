@@ -1175,7 +1175,11 @@ export default function CommercePanel({ onNotice, onCounters }: {
     <summary className="commerce-order-summary">
       <span><strong><span className="commerce-order-number">Order {order.control_number}</span></strong></span>
       <span className="commerce-order-summary-status">{history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order)}</span>
-      <strong className="commerce-order-summary-total">{paymentFormAfterItems ? "Pay: " : ""}{amount(order.total_amount, order.currency)}</strong>
+      <strong className={`commerce-order-summary-total${paymentFormAfterItems ? "" : " commerce-order-summary-total-labeled"}`}>
+        {paymentFormAfterItems
+          ? <>Pay: {amount(order.total_amount, order.currency)}</>
+          : <><span className="commerce-order-summary-total-label">Order total</span><span>{amount(order.total_amount, order.currency)}</span></>}
+      </strong>
       {paymentFormAfterItems
         ? <span className="commerce-cart-item-disclosure" aria-hidden="true" />
         : history
@@ -1246,17 +1250,20 @@ export default function CommercePanel({ onNotice, onCounters }: {
           </>
           : <>
             <strong>Shipment details</strong>
+            <small className="commerce-buyer-shipment-guidance">Review the products included in this shipment below.</small>
             <div className="commerce-buyer-shipment-products">
               <strong>Shipped products: {items.length}</strong>
               <ul>{items.map((item) => <li key={item.id}><strong>{item.produce_name}</strong> · <strong>{item.weight} {formatWeightUnit(item.unit)}</strong></li>)}</ul>
             </div>
             <div className="commerce-buyer-shipment-carrier">
               <strong>Carrier details</strong>
+              <small className="commerce-buyer-shipment-guidance">Use these details to track your shipment with the carrier.</small>
               <span>Carrier: <strong>{items[0].shipping_carrier}</strong></span>
               <span>Tracking number: <strong>{items[0].tracking_number}</strong></span>
             </div>
           </>}
         {(receiptItem || disputeCandidates.length > 0) && <div className="commerce-item-actions">
+          <small className="commerce-buyer-shipment-guidance">After delivery, check the shipment. If everything is correct, select “I received this shipment.” If anything is missing or incorrect, select “Report delivery issue” instead.</small>
           <div className="commerce-delivery-action-buttons">
             {receiptItem && <button className="button button-dark" type="button" disabled={busy === `receipt-${receiptItem.id}`} onClick={() => void perform(`receipt-${receiptItem.id}`, "confirm_receipt", { itemId: receiptItem.id })}>{busy === `receipt-${receiptItem.id}` ? <span>Confirming receipt…</span> : <span>I received this shipment</span>}</button>}
             {disputeCandidates.length > 0 && <button className="button button-outline" type="button" aria-expanded={disputeFormOpen} onClick={() => setOpenDisputeForms((current) => ({ ...current, [shipmentGroupKey]: !current[shipmentGroupKey] }))}>{disputeFormOpen ? "Close dispute form" : "Report delivery issue"}</button>}
