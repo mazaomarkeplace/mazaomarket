@@ -797,11 +797,11 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-dialog-scrollbar { display: none; }
 .commerce-dialog-scrollbar-thumb { position: absolute; top: 0; left: 3px; width: calc(100% - 6px); min-height: 44px; border-radius: 999px; background: var(--forest); }
 .commerce-tabs { position: sticky; top: -1px; z-index: 4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 6px; border: 1px solid #dfe5dc; background: #f5f7f2; }
-.commerce-tab { min-width: 0; min-height: 42px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px; border: 1px solid #dfe5dc; border-radius: 3px; background: #fff; color: #647064; font: 650 19px/1 var(--font-body), sans-serif; cursor: pointer; white-space: nowrap; }
+.commerce-tab { min-width: 0; min-height: 42px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px; border: 1px solid #dfe5dc; border-radius: 3px; background: #fff; color: #647064; font: 650 16px/1 var(--font-body), sans-serif; cursor: pointer; white-space: nowrap; }
 .commerce-tab:hover { border-color: #9bb590; background: #fff; color: #304b39; }
 .commerce-tab.is-active { border-color: #789c68; background: #fff; color: #244f3a; box-shadow: 0 2px 6px rgba(48, 75, 57, .07); }
 .commerce-tab:focus-visible { outline: 2px solid #527b46; outline-offset: 1px; }
-.commerce-tab > span { min-width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0 5px; border-radius: 12px; background: #e7ede2; color: #355443; font-size: 19px; line-height: 1; }
+.commerce-tab > span { min-width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0 5px; border-radius: 12px; background: #e7ede2; color: #355443; font-size: 16px; line-height: 1; }
 .commerce-section { display: grid; gap: 12px; }
 .commerce-order-section { padding: 14px; border: 1px solid #dfe5dc; background: #fff; }
 .commerce-section > h3 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-family: var(--font-display), Georgia, serif; font-size: 18px; font-weight: 600; }
@@ -978,6 +978,7 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-buyer-shipment-guidance { color: #556657; font-size: 12px; line-height: 1.4; }
 .commerce-buyer-shipment-products,
 .commerce-buyer-shipment-carrier { display: grid; gap: 2px; }
+.commerce-buyer-shipment-carrier { margin-top: 4px; }
 .commerce-buyer-shipment-products ul { display: grid; gap: 2px; margin: 0; padding-left: 18px; }
 .commerce-buyer-shipment-products li { line-height: 1.35; }
 .commerce-buyer-shipment-details .commerce-item-actions { gap: 4px; }
@@ -1175,7 +1176,7 @@ h1, h2, h3, p { margin-top: 0; }
   .commerce-dialog-scrollbar-thumb { right: 3px; left: 3px; width: auto; }
   .commerce-cart-item-list { max-height: none; overflow: visible; padding-right: 1px; overscroll-behavior: auto; scrollbar-gutter: auto; }
   .commerce-tabs { grid-template-columns: repeat(4, max-content); overflow-x: auto; }
-  .commerce-tab { min-height: 39px; gap: 5px; padding: 6px 5px; font-size: 19px; }
+  .commerce-tab { min-height: 39px; gap: 5px; padding: 6px 5px; font-size: 16px; }
   .commerce-section-heading { align-items: flex-start; }
   .commerce-section-heading p { max-width: 210px; line-height: 1.45; }
   .commerce-order-subsection > h4 { font-size: 11px; }

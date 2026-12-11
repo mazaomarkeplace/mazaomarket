@@ -1262,8 +1262,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
             <div className="commerce-buyer-shipment-carrier">
               <strong>Carrier details</strong>
               <small className="commerce-buyer-shipment-guidance">Use these details to track your shipment with the carrier.</small>
-              <span>Carrier: <strong>{items[0].shipping_carrier}</strong></span>
-              <span>Tracking number: <strong>{items[0].tracking_number}</strong></span>
+              <span><strong>Carrier:</strong> <strong>{items[0].shipping_carrier}</strong></span>
+              <span><strong>Tracking number:</strong> <strong>{items[0].tracking_number}</strong></span>
             </div>
           </>}
         {(receiptItem || disputeCandidates.length > 0) && <div className="commerce-item-actions">
