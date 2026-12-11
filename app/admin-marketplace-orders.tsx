@@ -116,13 +116,32 @@ function itemAwaitingSellerDispatch(item: Pick<Item, "status" | "shipping_carrie
   return item.status === "paid" && (!item.shipping_carrier?.trim() || !item.tracking_number?.trim());
 }
 
+function itemAwaitingDeliveryConfirmation(item: Pick<Item, "status" | "shipping_carrier" | "tracking_number">) {
+  return ["paid", "shipped"].includes(item.status) && Boolean(item.shipping_carrier?.trim()) && Boolean(item.tracking_number?.trim());
+}
+
+function itemAwaitingReceiptConfirmation(item: Pick<Item, "status">) {
+  return item.status === "delivered";
+}
+
+function orderHasDeliveryConfirmation(order: Order) {
+  return order.items.some(itemAwaitingDeliveryConfirmation);
+}
+
+function orderShipmentActionStatuses(order: Order) {
+  return [
+    { key: "awaiting-dispatch", label: "Awaiting dispatch", count: order.items.filter(itemAwaitingSellerDispatch).length },
+    { key: "delivery-confirmation", label: "Delivery confirmation", count: order.items.filter(itemAwaitingDeliveryConfirmation).length },
+    { key: "receipt-confirmation", label: "Receipt confirmation", count: order.items.filter(itemAwaitingReceiptConfirmation).length },
+    { key: "payout-due", label: "Payout due", count: order.items.filter((item) => item.status === "payout_due").length },
+  ].filter((status) => status.count > 0);
+}
+
 function orderQueueLabel(order: Order, filter: OrderFilter, now: number) {
   if (filter === "processing_completed") return "Completed";
   if (filter === "disputes") return "Open dispute";
   if (filter === "refund_due") return "Buyer refund";
-  const hasDeliveryConfirmation = order.items.some((item) =>
-    ["paid", "shipped"].includes(item.status) && item.shipping_carrier?.trim() && item.tracking_number?.trim(),
-  );
+  const hasDeliveryConfirmation = orderHasDeliveryConfirmation(order);
   if (filter === "delivery_due" && hasDeliveryConfirmation) return "Delivery confirmation";
   if (order.payment_status === "payment_submitted" && order.payment_stock_conflict) return "Stock conflict · review required";
   if (order.payment_status === "payment_submitted" && paymentReviewIsOverdue(order, now)) return "Payment verification overdue";
@@ -399,11 +418,29 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
           <span>{canProcessOrders ? `${order.buyer_name}${!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}` : `${order.items.length} task item${order.items.length === 1 ? "" : "s"}`}</span>
           {canProcessOrders && <span>{money(order.total_amount, order.currency)}</span>}
           <span>{new Date(order.created_at).toLocaleDateString()}</span>
-          <span className={`admin-order-status${orderNeedsAdminAttention(order) ? " needs-action" : orderIsCompleted(order) ? " completed" : ""}`}>{orderQueueLabel(order, filter, reviewNow)}</span>
+          {(() => {
+            const actionStatuses = orderShipmentActionStatuses(order);
+            if (actionStatuses.length > 1) {
+              const primaryStatus = orderQueueLabel(order, filter, reviewNow);
+              const primaryStatusIsIncluded = actionStatuses.some((status) =>
+                status.label === primaryStatus ||
+                status.key === "awaiting-dispatch" && primaryStatus === "Paid · awaiting seller to dispatch order",
+              );
+              const statuses = primaryStatusIsIncluded
+                ? actionStatuses
+                : [{ key: "primary", label: primaryStatus, count: null }, ...actionStatuses];
+              return <span className="admin-order-statuses" aria-label="Order item statuses">
+                {statuses.map((status) => <span className="admin-order-status-badge" key={status.key}>
+                  {status.count === null ? status.label : `${status.label} · ${status.count}/${order.items.length}`}
+                </span>)}
+              </span>;
+            }
+            return <span className={`admin-order-status${orderNeedsAdminAttention(order) ? " needs-action" : orderIsCompleted(order) ? " completed" : ""}`}>{orderQueueLabel(order, filter, reviewNow)}</span>;
+          })()}
         </summary>
         <div className="admin-commerce-order-details">
         {canProcessOrders ? <div className="admin-buyer-info">
-          {orderQueueLabel(order, filter, reviewNow) === "Delivery confirmation" ? <>
+          {orderHasDeliveryConfirmation(order) ? <>
             <p><strong>Buyer:</strong> <strong>{order.buyer_name}</strong>{!isStaff && order.buyer_email ? ` · ${order.buyer_email}` : ""}{!isStaff && order.buyer_phone ? ` · ${order.buyer_phone}` : ""}</p>
             <p className="admin-buyer-paid-details"><strong>{order.payment_status === "paid" ? "Buyer paid:" : order.payment_status === "payment_submitted" ? "Payment submitted:" : "Order total:"}</strong> {money(order.total_amount, order.currency)} · Created {new Date(order.created_at).toLocaleString()}</p>
             {order.payment_reference && <p>Buyer payment reference: <strong>{order.payment_reference}</strong>{order.payment_note ? ` · ${order.payment_note}` : ""}</p>}
@@ -512,7 +549,10 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
             group.push(item);
             payoutGroups.set(payoutKey, group);
           }
+          const actionStatuses = orderShipmentActionStatuses(order);
+          const payoutDueCount = actionStatuses.find((status) => status.key === "payout-due")?.count ?? 0;
           return payoutGroups.size > 0 && <div className="admin-payout-groups">
+            {actionStatuses.length > 1 && <strong className="admin-shipment-progress-heading">{`Payout due · ${payoutDueCount} of ${order.items.length} ordered`}</strong>}
             {[...payoutGroups.entries()].map(([payoutKey, items]) => {
               const firstItem = items[0];
               const sellerAmount = items.reduce((total, item) => total + Number(item.seller_amount), 0);

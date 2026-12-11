@@ -30,6 +30,10 @@ type OrderItemEmail = {
 };
 
 type ShipmentProgressEmailItem = {
+  id: string;
+  order_id: string;
+  seller_id: string | null;
+  buyer_received_at: string | null;
   status: string;
   shipping_carrier: string | null;
   tracking_number: string | null;
@@ -83,7 +87,7 @@ async function loadShipmentProgressItems(
   orderId: string,
 ) {
   const { data, error } = await admin.from("marketplace_order_items")
-    .select("status, shipping_carrier, tracking_number, produce_name, weight, unit")
+    .select("id, order_id, seller_id, buyer_received_at, status, shipping_carrier, tracking_number, produce_name, weight, unit")
     .eq("order_id", orderId)
     .order("created_at")
     .limit(1000);
@@ -167,9 +171,49 @@ async function claimAndSendGroups(
   return { sentCount, emailFailures };
 }
 
-function shipmentGroupKey(item: OrderItemEmail) {
+function shipmentGroupKey(item: Pick<OrderItemEmail, "id" | "order_id" | "seller_id" | "shipping_carrier" | "tracking_number">) {
   if (!item.shipping_carrier?.trim() || !item.tracking_number?.trim()) return item.id;
   return JSON.stringify([item.order_id, item.seller_id, item.shipping_carrier, item.tracking_number]);
+}
+
+function shipmentItemDescription(item: Pick<ShipmentProgressEmailItem, "produce_name" | "weight" | "unit" | "shipping_carrier" | "tracking_number">) {
+  const tracking = item.shipping_carrier?.trim() && item.tracking_number?.trim()
+    ? ` · ${item.shipping_carrier} tracking ${item.tracking_number}`
+    : "";
+  return `- ${item.produce_name} · ${item.weight} ${formatWeightUnit(item.unit)}${tracking}`;
+}
+
+function otherShipmentProgressSummary(items: ShipmentProgressEmailItem[], currentGroup: OrderItemEmail[]) {
+  const currentShipmentKeys = new Set(currentGroup.map(shipmentGroupKey));
+  const otherItems = items.filter((item) => !currentShipmentKeys.has(shipmentGroupKey(item)));
+  const hasTracking = (item: ShipmentProgressEmailItem) =>
+    Boolean(item.shipping_carrier?.trim() && item.tracking_number?.trim());
+  const sections = [
+    {
+      label: "Awaiting seller dispatch",
+      items: otherItems.filter((item) => item.status === "paid" && !hasTracking(item)),
+    },
+    {
+      label: "Shipped, awaiting delivery confirmation",
+      items: otherItems.filter((item) => ["paid", "shipped"].includes(item.status) && hasTracking(item)),
+    },
+    {
+      label: "Delivery confirmed, awaiting your receipt confirmation",
+      items: otherItems.filter((item) => item.status === "delivered" && !item.buyer_received_at),
+    },
+    {
+      label: "Payout due",
+      items: otherItems.filter((item) => item.status === "payout_due"),
+    },
+  ];
+  const summary = sections
+    .filter((section) => section.items.length > 0)
+    .flatMap((section) => [
+      `${section.label} (${section.items.length} ${section.items.length === 1 ? "item" : "items"}):`,
+      ...section.items.map(shipmentItemDescription),
+    ])
+    .join("\n");
+  return summary || "No other shipments are awaiting dispatch, delivery/receipt confirmation, or payout.";
 }
 
 export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId?: string; itemId?: string } = {}) {
@@ -257,17 +301,22 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
       const receiptConfirmed = group.some((groupItem) => Boolean(groupItem.buyer_received_at));
       const sellerFavored = group.some((groupItem) => groupItem.dispute_resolution === "seller");
       const payoutDue = group.some((groupItem) => groupItem.status === "payout_due");
+      const otherShipmentProgress = otherShipmentProgressSummary(
+        await loadShipmentProgressItems(admin, item.order_id),
+        group,
+      );
+      const shipmentContents = group.map(shipmentItemDescription).join("\n");
       const text = receiptConfirmed
-        ? `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. You already confirmed receipt, so no further action is needed. Mazaomarket will continue processing the seller payment.\n\nMazaomarket`
+        ? `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. You already confirmed receipt for this shipment, so no further action is needed for it. Mazaomarket will continue processing the seller payment.`
         : sellerFavored
-          ? `Hello ${order.buyer_name},\n\nThe delivery issue for a shipment from order ${order.control_number} was reviewed and resolved in the seller's favor. Seller payout is due. Contact Mazaomarket support if you need more information.\n\nMazaomarket`
+          ? `Hello ${order.buyer_name},\n\nThe delivery issue for a shipment from order ${order.control_number} was reviewed and resolved in the seller's favor. Seller payout for this shipment is due. Contact Mazaomarket support if you need more information.`
           : payoutDue
-            ? `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. The seven-day response period has ended and seller payout is now due. No further action is needed.\n\nMazaomarket`
-            : `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. In My orders, confirm receipt only if you have the shipment and everything is okay. If there is a problem, report it before confirming. If you do not confirm receipt or report an issue, seller payout becomes due seven days after this delivery confirmation.\n\nMazaomarket`;
+            ? `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. The seven-day response period for this shipment has ended and seller payout is now due. No further action is needed for this shipment.`
+            : `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. In My orders, confirm receipt only if you have this shipment and everything is okay. If there is a problem, report it before confirming. If you do not confirm receipt or report an issue, seller payout for this shipment becomes due seven days after this delivery confirmation.`;
       await sendGmailEmail({
         to: order.buyer_email,
-        subject: `Delivery update for order ${order.control_number}`,
-        text,
+        subject: `Delivery update for a shipment from order ${order.control_number}`,
+        text: `${text}\n\nThis update applies only to this shipment:\n${shipmentContents}\n\nOther shipment progress in this order:\n${otherShipmentProgress}\n\nMazaomarket`,
       });
     },
     "buyer delivery",
