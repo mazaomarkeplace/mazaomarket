@@ -227,6 +227,7 @@ export const publicTranslationPhrases = [
   "Enter your username and a valid registered email address.",
   "Enter your username and registered email address.",
   "Enter your username and registered email. If both match an eligible account, we’ll email a secure reset link. We never email passwords.",
+  "Expected payout after delivery is confirmed: {{value1}}",
   "Expired",
   "FAQ",
   "Filter submissions",

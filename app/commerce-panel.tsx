@@ -1379,6 +1379,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
           itemGroupStatus,
           items.length > 1,
         ))}
+        {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-seller-shipment-payout">
+          Expected payout after delivery is confirmed: {amount(sellerTotal, shipmentItem.currency)}
+        </div>}
         {showShipmentForm && shipmentItem && pendingShipmentGroup && <div className="commerce-item-actions commerce-seller-shipment-form">
           <strong>Shipment details</strong>
           <small className="commerce-seller-shipment-instruction">{`Send the ${pendingShipmentGroup.length} ${pendingShipmentGroup.length === 1 ? "product" : "products"} listed above to the delivery address below. After handing them to the carrier, enter the carrier name and tracking number, then submit.`}</small>
