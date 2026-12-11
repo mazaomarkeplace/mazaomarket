@@ -1,7 +1,9 @@
 import "server-only";
 
 import { sendGmailEmail } from "@/lib/gmail";
+import { getMarketplaceShipmentProgress } from "@/lib/marketplace-shipment-progress";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { formatWeightUnit } from "@/lib/weight-units";
 
 type MarketplaceOrder = {
   control_number: string;
@@ -25,6 +27,15 @@ type OrderItemEmail = {
   buyer_received_at: string | null;
   dispute_resolution: string | null;
   order: MarketplaceOrder | MarketplaceOrder[] | null;
+};
+
+type ShipmentProgressEmailItem = {
+  status: string;
+  shipping_carrier: string | null;
+  tracking_number: string | null;
+  produce_name: string;
+  weight: number | string;
+  unit: string;
 };
 
 type ItemEmailColumn = "buyer_shipped_email_sent_at" | "buyer_delivered_email_sent_at" | "payout_due_email_sent_at";
@@ -65,6 +76,19 @@ async function loadPendingItems(
   const { data, error } = await query;
   if (error) throw error;
   return (data ?? []) as OrderItemEmail[];
+}
+
+async function loadShipmentProgressItems(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  orderId: string,
+) {
+  const { data, error } = await admin.from("marketplace_order_items")
+    .select("status, shipping_carrier, tracking_number, produce_name, weight, unit")
+    .eq("order_id", orderId)
+    .order("created_at")
+    .limit(1000);
+  if (error) throw error;
+  return (data ?? []) as ShipmentProgressEmailItem[];
 }
 
 async function claimAndSendGroups(
@@ -187,12 +211,22 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
       if (!order?.buyer_email) throw new Error("The buyer email address is unavailable.");
       const hasConfirmedReceipt = group.some((groupItem) => Boolean(groupItem.buyer_received_at));
       const tracking = `${item.shipping_carrier ?? "the seller's carrier"}${item.tracking_number ? ` (tracking ${item.tracking_number})` : ""}`;
+      const shipmentProgress = getMarketplaceShipmentProgress(await loadShipmentProgressItems(admin, item.order_id));
+      const shipmentContents = [
+        `Items in this shipment (${group.length}):`,
+        ...group.map((groupItem) => `- ${groupItem.produce_name} · ${groupItem.weight} ${formatWeightUnit(groupItem.unit)}`),
+        `Pending shipments (${shipmentProgress.pendingItems.length}):`,
+        ...(shipmentProgress.pendingItems.length
+          ? shipmentProgress.pendingItems.map((pendingItem) => `- ${pendingItem.produce_name} · ${pendingItem.weight} ${formatWeightUnit(pendingItem.unit)}`)
+          : ["No items remain pending shipment."]),
+      ].join("\n");
+      const message = hasConfirmedReceipt
+        ? `A shipment from order ${order.control_number} has been sent via ${tracking}. You already confirmed receipt. No further action is needed. Mazaomarket will continue processing seller payment.`
+        : `A shipment from order ${order.control_number} has been sent via ${tracking}. Sign in to My orders to follow tracking. Confirm receipt only if you have the shipment and everything is okay; report any issue before confirming.`;
       await sendGmailEmail({
         to: order.buyer_email,
         subject: `A shipment from order ${order.control_number} has been sent`,
-        text: hasConfirmedReceipt
-          ? `Hello ${order.buyer_name},\n\nA shipment from order ${order.control_number} has been sent via ${tracking}. You already confirmed receipt. No further action is needed. Mazaomarket will continue processing seller payment.\n\nMazaomarket`
-          : `Hello ${order.buyer_name},\n\nA shipment from order ${order.control_number} has been sent via ${tracking}. Sign in to My orders to follow tracking. Confirm receipt only if you have the shipment and everything is okay; report any issue before confirming.\n\nMazaomarket`,
+        text: `Hello ${order.buyer_name},\n\n${message}\n\n${shipmentContents}\n\nMazaomarket`,
       });
     },
     "buyer shipment",

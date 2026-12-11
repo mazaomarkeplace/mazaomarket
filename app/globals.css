@@ -968,6 +968,7 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-order-items { display: grid; gap: 2px; }
 .commerce-order-items > .commerce-order-item { gap: 0; padding: 0; }
 .commerce-order-items > .commerce-order-item > div:first-child { gap: 2px; }
+.commerce-shipment-progress-heading { color: #304b39; }
 .commerce-payment-form { margin-top: 4px; }
 .commerce-payment-form p { margin: 0; color: #68766a; font-size: 10px; line-height: 1.55; white-space: pre-wrap; }
 .commerce-item-actions, .commerce-delivery-details { display: grid; justify-items: start; gap: 8px; }
@@ -1124,6 +1125,7 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-shipment-groups { display: grid; gap: 8px; }
 .admin-shipment-group { display: grid; justify-items: start; gap: 6px; padding: 11px 12px; border: 1px solid #d6e0d1; border-left: 3px solid #718a65; background: #f5f8f2; color: #455644; font-size: 11px; }
 .admin-shipment-group > strong { color: #304b39; font-size: 12px; }
+.admin-shipment-progress-heading { color: #304b39; font-size: 12px; }
 .admin-shipment-group > span { overflow-wrap: anywhere; }
 .admin-shipment-group > small { color: #69766a; font-size: 10px; }
 .admin-shipment-group > ul { display: grid; gap: 3px; margin: 0; padding-left: 18px; }

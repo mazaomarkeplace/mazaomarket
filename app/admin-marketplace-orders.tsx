@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Paperclip } from "lucide-react";
 
+import { getMarketplaceShipmentProgress } from "@/lib/marketplace-shipment-progress";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import { formatWeightUnit } from "@/lib/weight-units";
 import type { StaffPermission } from "@/lib/staff-permissions";
@@ -119,6 +120,10 @@ function orderQueueLabel(order: Order, filter: OrderFilter, now: number) {
   if (filter === "processing_completed") return "Completed";
   if (filter === "disputes") return "Open dispute";
   if (filter === "refund_due") return "Buyer refund";
+  const hasDeliveryConfirmation = order.items.some((item) =>
+    ["paid", "shipped"].includes(item.status) && item.shipping_carrier?.trim() && item.tracking_number?.trim(),
+  );
+  if (filter === "delivery_due" && hasDeliveryConfirmation) return "Delivery confirmation";
   if (order.payment_status === "payment_submitted" && order.payment_stock_conflict) return "Stock conflict · review required";
   if (order.payment_status === "payment_submitted" && paymentReviewIsOverdue(order, now)) return "Payment verification overdue";
   if (order.payment_status === "payment_submitted") return "Payment verification";
@@ -126,10 +131,9 @@ function orderQueueLabel(order: Order, filter: OrderFilter, now: number) {
   if (order.items.some((item) => item.status === "disputed")) return "Open dispute";
   if (order.items.some((item) => item.status === "payout_due")) return "Payout due";
   if (order.items.some((item) => item.status === "refund_due")) return "Refund due";
+  if (hasDeliveryConfirmation && filter !== "awaiting_dispatch") return "Delivery confirmation";
   if (order.payment_status === "paid" && order.items.some(itemAwaitingSellerDispatch)) return "Paid · awaiting seller to dispatch order";
-  if (order.items.some((item) =>
-    ["paid", "shipped"].includes(item.status) && item.shipping_carrier?.trim() && item.tracking_number?.trim(),
-  )) return "Delivery confirmation";
+  if (hasDeliveryConfirmation) return "Delivery confirmation";
   if (order.items.some((item) => item.status === "delivered")) return "Orders awaiting receipt confirmation";
   if (orderIsCompleted(order)) return "Completed";
   return order.payment_status.replaceAll("_", " ");
@@ -468,7 +472,11 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
             group.push(item);
             shipmentGroups.set(shipmentKey, group);
           }
+          const shipmentProgress = getMarketplaceShipmentProgress(order.items);
+          const showShipmentProgress = shipmentProgress.shippedItems.length > 0 &&
+            shipmentProgress.pendingItems.length > 0;
           return shipmentGroups.size > 0 && <div className="admin-shipment-groups">
+            {showShipmentProgress && <strong className="admin-shipment-progress-heading">{`Shipped items · ${shipmentProgress.shippedItems.length} of ${shipmentProgress.totalItems} ordered`}</strong>}
             {[...shipmentGroups.entries()].map(([shipmentKey, items]) => {
               const firstItem = items[0];
               return <div className="admin-shipment-group" key={shipmentKey}>
@@ -483,6 +491,10 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
                 }}>{busy === `delivered-${firstItem.id}` ? "Confirming delivery…" : `Confirm delivery for all ${items.length} ${items.length === 1 ? "item" : "items"}`}</button>)}
               </div>;
             })}
+            {showShipmentProgress && <div className="admin-shipment-group">
+              <strong>{`Pending shipments · ${shipmentProgress.pendingItems.length} of ${shipmentProgress.totalItems} ordered`}</strong>
+              <ul>{shipmentProgress.pendingItems.map((item) => <li key={item.id}>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</li>)}</ul>
+            </div>}
           </div>;
         })()}
         {canProcessOrders && (() => {

@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import PrivateOfferForm from "./private-offer-form";
 import PayoutMethodDetails from "./payout-method-details";
 import { fetchWithWebsiteSession } from "@/lib/client-website-session";
+import { getMarketplaceShipmentProgress } from "@/lib/marketplace-shipment-progress";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import { convertWeight, formatWeightUnit, isWeightUnit, type WeightUnit } from "@/lib/weight-units";
 
@@ -1119,8 +1120,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
   const renderBuyerOrder = (order: BuyerOrder, history = false, paymentFormAfterItems = false) => {
     const summaryStatusLabel = history ? buyerOrderHistoryLabel(order) : buyerOrderStatusLabel(order);
     const showOrderTotalLabel = !history && !paymentFormAfterItems && summaryStatusLabel === buyerShippedStatusLabel;
+    const orderItems = order.items ?? [];
     const shipmentGroups = new Map<string, OrderItem[]>();
-    for (const item of order.items ?? []) {
+    for (const item of orderItems) {
       if (!item.shipping_carrier?.trim() || !item.tracking_number?.trim()) continue;
       const shipmentGroupKey = item.shipment_group_key ?? item.id;
       const group = shipmentGroups.get(shipmentGroupKey) ?? [];
@@ -1133,6 +1135,24 @@ export default function CommercePanel({ onNotice, onCounters }: {
         for (const item of group) shipmentItemIds.add(item.id);
       }
     }
+    const shipmentProgress = getMarketplaceShipmentProgress(orderItems);
+    const pendingShipmentItems = history ? [] : shipmentProgress.pendingItems;
+    const showShipmentProgress = !history && !paymentFormAfterItems &&
+      shipmentProgress.shippedItems.length > 0 && pendingShipmentItems.length > 0;
+    const pendingShipmentItemIds = new Set(pendingShipmentItems.map((item) => item.id));
+    const remainingItems = orderItems.filter((item) =>
+      !shipmentItemIds.has(item.id) &&
+      (!showShipmentProgress || !pendingShipmentItemIds.has(item.id)),
+    );
+    const renderUnshippedItem = (item: OrderItem) => <div className="commerce-order-item" key={item.id}>
+      <div>
+        <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
+        <small>{orderItemStatusLabel(item)} · Total {amount(item.total_price, item.currency)}</small>
+        {item.status === "payout_due" && (item.buyer_received_at
+          ? <small className="commerce-payout-note">You confirmed receipt. Mazaomarket is arranging the seller’s payment. No further action is needed.</small>
+          : <small className="commerce-warning">Seller payout is pending. If you have a delivery issue, report it before the payout is completed.</small>)}
+      </div>
+    </div>;
 
     const paymentForm = order.payment_status === "awaiting_payment" && <form className="commerce-payment-form"
       ref={order.id === buyerOrderToScrollId ? autoOpenBuyerPaymentFormRef : undefined}
@@ -1225,18 +1245,15 @@ export default function CommercePanel({ onNotice, onCounters }: {
       </section>
       {paymentForm}
     </> : <>
-      {(order.items ?? []).some((item) => !shipmentItemIds.has(item.id)) && <div className="commerce-order-items">
-        {(order.items ?? []).filter((item) => !shipmentItemIds.has(item.id)).map((item) => <div className="commerce-order-item" key={item.id}>
-          <div>
-            <strong>{item.produce_name} · {item.weight} {formatWeightUnit(item.unit)}</strong>
-            <small>{orderItemStatusLabel(item)} · Total {amount(item.total_price, item.currency)}</small>
-            {item.status === "payout_due" && (item.buyer_received_at
-              ? <small className="commerce-payout-note">You confirmed receipt. Mazaomarket is arranging the seller’s payment. No further action is needed.</small>
-              : <small className="commerce-warning">Seller payout is pending. If you have a delivery issue, report it before the payout is completed.</small>)}
-          </div>
-        </div>)}
+      {remainingItems.length > 0 && <div className="commerce-order-items">
+        {remainingItems.map(renderUnshippedItem)}
+      </div>}
+      {showShipmentProgress && <div className="commerce-order-items">
+        <small className="commerce-shipment-progress-heading"><strong>{`Pending shipments · ${pendingShipmentItems.length} of ${shipmentProgress.totalItems} ordered`}</strong></small>
+        {pendingShipmentItems.map(renderUnshippedItem)}
       </div>}
     </>}
+    {showShipmentProgress && <small className="commerce-shipment-progress-heading"><strong>{`Shipped items · ${shipmentProgress.shippedItems.length} of ${shipmentProgress.totalItems} ordered`}</strong></small>}
     {[...shipmentGroups.entries()].map(([shipmentGroupKey, items]) => {
       const receiptItem = items.find((item) =>
         ["shipped", "delivered"].includes(item.status) && !item.buyer_received_at,
