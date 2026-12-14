@@ -2134,7 +2134,7 @@ export default function Marketplace() {
     };
     const refreshSiteContent = async () => {
       try {
-        const response = await fetch("/api/site-content");
+        const response = await fetch("/api/site-content", { cache: "no-store" });
         const result = await readApiObject(response, "Homepage and language settings");
         if (!response.ok) throw new Error(getApiError(result, "Could not load homepage and language settings."));
         const nextWelcomeHeroSettings = parsePublicWelcomeHeroSettings(result.welcomeHeroSettings);
