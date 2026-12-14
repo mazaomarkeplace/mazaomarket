@@ -27,7 +27,7 @@ Configure the Supabase project and run these scripts in order in the Supabase SQ
 8. Run `supabase/subscription-no-renew.sql` after `subscription-control.sql` if setting up a fresh project.
 9. Run `supabase/subscription-payment-proof.sql` after `subscription-control.sql`; if `subscription-no-renew.sql` has been run, apply this migration afterward. It adds private PDF/JPEG/PNG receipt storage (up to 4 MB), payment references, and rejection reasons. It also prevents requesting or approving another subscription while an account has an active or scheduled term. Re-run it after updates. Also run `supabase/marketplace-payment-instructions.sql` before users submit subscription payments.
 10. Run `supabase/certificate-verification.sql`.
-11. Run `supabase/translation-dictionary.sql`.
+11. Run `supabase/translation-dictionary.sql`, then apply `supabase/migrations/20261214092200_seed_swahili_translation_pairs.sql` in the Supabase SQL Editor. It inserts initial Swahili translations for fixed customer-facing phrases without replacing existing translations. The new pairs are active and editable under Admin > English–Swahili translations. Custom homepage headlines and welcome-hero text remain pending until translated.
 12. Run `supabase/homepage-content-settings.sql` to allow admin control of the Swahili switch, rotating homepage phrases, and headline font size. Re-run this idempotent script when applying updates to an existing installation.
 13. Run `supabase/market-hours.sql` after the other scripts so public listing and request views enforce the weekly market schedule.
 14. Run `supabase/live-refresh.sql` to enable Realtime change notifications for public listing and buyer-request updates.
