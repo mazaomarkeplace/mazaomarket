@@ -767,25 +767,25 @@ export default function CommercePanel({ onNotice, onCounters }: {
         if (typeof orderId !== "string" || !orderId) {
           throw new Error("Your private order was created, but its details could not be opened. Refresh your Cart or Buying orders.");
         }
-        const paymentStatus = result.order.payment_status;
         setSelectedPrivateThreadId(null);
         setBuyerOrderSearch("");
         setBuyerStatusFilter("all");
         setBuyerActivePage(1);
         setAutoOpenBuyerOrderId(orderId);
         setBuyerOrderToScrollId(orderId);
-        setActiveTab(paymentStatus === "awaiting_payment" ? "cart" : "buying");
+        setActiveTab("cart");
       }
       await refresh();
       if (values.action === "checkout_offer") {
         const orderNumber = result.order.control_number ?? "Private order";
-        if (result.order.payment_status === "awaiting_payment" && result.order.payment_deadline) {
+        const paymentReady = result.order.payment_status === "awaiting_payment";
+        if (paymentReady && result.order.payment_deadline) {
           const paymentDeadline = new Date(result.order.payment_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" });
           onNotice(`Private order ${orderNumber} is open in Cart. Submit payment by ${paymentDeadline} Tanzania time.`);
-        } else if (result.order.payment_status === "awaiting_payment") {
+        } else if (paymentReady) {
           onNotice(`Private order ${orderNumber} is open in Cart. Complete payment using the form shown.`);
         } else {
-          onNotice(`Private order ${orderNumber} is open in Buying orders. The seller must confirm availability before you can pay.`);
+          onNotice(`Private order ${orderNumber} is open in Cart, but payment is not available yet. Refresh your Cart or contact support.`);
         }
       } else if (values.action === "decide_offer") {
         if (values.agree) {
