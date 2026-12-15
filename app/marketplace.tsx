@@ -153,7 +153,7 @@ type Dialog = "create" | "signin" | "forgot-password" | "account-details-require
 
 function parseEstimatedDeliveryDays(value: unknown): EstimatedDeliveryDays {
   const days = Number(value);
-  return days === 1 || days === 2 || days === 3 ? days : 3;
+  return days === 1 || days === 2 || days === 3 ? days : 1;
 }
 
 function parseWebsiteAccountType(value: unknown): WebsiteAccountType | null {
@@ -2815,7 +2815,7 @@ export default function Marketplace() {
               id: item.id, produce: item.produce, color: item.color, comment: item.comment, other_details: item.other_details, weight: item.weight,
               available_weight: item.available_weight, minimum_purchase_weight: item.minimum_purchase_weight,
               minimum_purchase_unit: item.minimum_purchase_unit ?? item.unit,
-              estimated_delivery_days: item.estimated_delivery_days ?? 3, unit: item.unit,
+              estimated_delivery_days: item.estimated_delivery_days ?? 1, unit: item.unit,
               seller_price: item.seller_price,
               platform_fee_rate: item.platform_fee_rate, platform_fee_amount: item.platform_fee_amount, price: item.price,
               currency: item.currency, location: item.location, image: item.image, can_manage: true,
@@ -4611,7 +4611,7 @@ export default function Marketplace() {
     const minimumPurchaseUnit = form.get("minimum_purchase_unit");
     const estimatedDeliveryDaysValue = form.get("estimated_delivery_days");
     if (estimatedDeliveryDaysValue !== "1" && estimatedDeliveryDaysValue !== "2" && estimatedDeliveryDaysValue !== "3") {
-      setNotice("Select an estimated delivery time of 1, 2, or 3 calendar days.");
+      setNotice("Select a dispatch time of 1, 2, or 3 calendar days.");
       return;
     }
     const estimatedDeliveryDays = Number(estimatedDeliveryDaysValue) as EstimatedDeliveryDays;
@@ -5271,7 +5271,7 @@ export default function Marketplace() {
     const file = form.get("image");
     const estimatedDeliveryDaysValue = form.get("estimated_delivery_days");
     if (estimatedDeliveryDaysValue !== "1" && estimatedDeliveryDaysValue !== "2" && estimatedDeliveryDaysValue !== "3") {
-      setNotice("Select an estimated delivery time of 1, 2, or 3 calendar days.");
+      setNotice("Select a dispatch time of 1, 2, or 3 calendar days.");
       return;
     }
     const estimatedDeliveryDays = Number(estimatedDeliveryDaysValue) as EstimatedDeliveryDays;
@@ -6957,7 +6957,7 @@ export default function Marketplace() {
         return <>
           <div className="dialog-kicker">PRODUCT DETAILS</div>
           <h2 id="dialog-title">Product details</h2>
-          <p className="dialog-copy">Product information and estimated arrival after payment confirmation.</p>
+          <p className="dialog-copy">Product information and dispatch time.</p>
           <dl className="marketplace-product-details" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>
             <div><dt>Product name</dt><dd data-no-translate>{listingDetailsSeller.produce}</dd></div>
             {listingDetailsSeller.color && <div><dt>Variety</dt><dd data-no-translate>{listingDetailsSeller.color}</dd></div>}
@@ -6966,7 +6966,7 @@ export default function Marketplace() {
             <div><dt>Minimum order allowed to purchase</dt><dd>{minimumWeight} {formatWeightUnit(minimumUnit)}</dd></div>
             <div><dt>Price per {formatWeightUnit(listingDetailsSeller.unit)}</dt><dd>{money(listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
             <div><dt>Product is located in</dt><dd data-no-translate>{listingDetailsSeller.location}</dd></div>
-            <div><dt>Estimated arrival</dt><dd>Within {deliveryDays} calendar {deliveryDays === 1 ? "day" : "days"} after payment is confirmed</dd></div>
+            <div><dt>Dispatch time</dt><dd>Within {deliveryDays} calendar {deliveryDays === 1 ? "day" : "days"} after receiving the order</dd></div>
             {listingDetailsSeller.other_details && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsSeller.other_details}</dd></div>}
           </dl>
         </>;
@@ -7030,7 +7030,8 @@ export default function Marketplace() {
             <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.minimum_purchase_weight ?? "1"} required />
             <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingMarketPost.minimum_purchase_unit ?? editingMarketPost.unit} options={sellerMinimumUnitOptions} />
           </div>
-          <SelectField label="Estimated delivery time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingMarketPost.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
+          <SelectField label="Dispatch time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingMarketPost.estimated_delivery_days ?? 1)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
+          <p className="form-footnote">How long you need to prepare and send the order after receiving it.</p>
           <div className="field-row">
             <Field label="Variety (optional)" name="color" defaultValue={editingMarketPost.color ?? ""} maxLength={60} />
             <Field label="Grade (optional)" name="comment" defaultValue={editingMarketPost.comment ?? ""} maxLength={100} />
@@ -7207,7 +7208,8 @@ export default function Marketplace() {
               defaultValue={editingSeller?.minimum_purchase_weight ?? (editingSeller ? String(Math.min(Number(editingSeller.weight), 1)) : "")} required />
             <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingSeller?.minimum_purchase_unit ?? editingSeller?.unit ?? sellerStockUnit} options={sellerMinimumUnitOptions} />
           </div>
-          <SelectField label="Estimated delivery time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingSeller?.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
+          <SelectField label="Dispatch time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingSeller?.estimated_delivery_days ?? 1)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
+          <p className="form-footnote">How long you need to prepare and send the order after receiving it.</p>
           {editingSeller && !isWeightUnit(editingSeller.unit) && <p className="form-footnote">This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
           <div className="field-row seller-pricing-row">
             <Field label={`Your price per ${sellerPriceUnit === "kg" ? "kg" : "ton"}`} name="price" type="number" min="0.000001" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />

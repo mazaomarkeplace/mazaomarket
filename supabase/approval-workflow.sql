@@ -131,7 +131,7 @@ alter table public.listings
   add column if not exists platform_fee_amount numeric not null default 0,
   add column if not exists status text not null default 'pending',
   add column if not exists other_details text,
-  add column if not exists estimated_delivery_days smallint not null default 3,
+  add column if not exists estimated_delivery_days smallint not null default 1,
   add column if not exists review_message text,
   add column if not exists reviewed_by uuid references public.profiles (id),
   add column if not exists reviewed_at timestamptz;

@@ -20,7 +20,7 @@ alter table public.listings
   add column if not exists available_weight numeric,
   add column if not exists minimum_purchase_weight numeric,
   add column if not exists minimum_purchase_unit text,
-  add column if not exists estimated_delivery_days smallint not null default 3,
+  add column if not exists estimated_delivery_days smallint not null default 1,
   add column if not exists other_details text;
 
 alter table public.listings

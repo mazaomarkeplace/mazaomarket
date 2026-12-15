@@ -417,7 +417,7 @@ export async function POST(request: Request) {
       ? unitInput
       : text(values, "minimum_purchase_unit", 10);
     const estimatedDeliveryDaysValue = values.estimated_delivery_days;
-    const estimatedDeliveryDaysChoice = estimatedDeliveryDaysValue == null ? 3 : parseEstimatedDeliveryDaysChoice(estimatedDeliveryDaysValue);
+    const estimatedDeliveryDaysChoice = estimatedDeliveryDaysValue == null ? 1 : parseEstimatedDeliveryDaysChoice(estimatedDeliveryDaysValue);
     const normalizedWeight = weightInput !== null && isWeightUnit(unitInput) ? normalizeWeight(weightInput, unitInput) : null;
     const normalizedMinimumPurchase = minimumPurchaseWeightInput !== null && isWeightUnit(minimumPurchaseUnitInput)
       ? normalizeWeight(minimumPurchaseWeightInput, minimumPurchaseUnitInput)

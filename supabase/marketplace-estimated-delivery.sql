@@ -5,11 +5,11 @@ alter table public.listings
   add column if not exists other_details text;
 
 update public.listings
-set estimated_delivery_days = 3
+set estimated_delivery_days = 1
 where estimated_delivery_days is null;
 
 alter table public.listings
-  alter column estimated_delivery_days set default 3,
+  alter column estimated_delivery_days set default 1,
   alter column estimated_delivery_days set not null;
 
 alter table public.listings
@@ -127,7 +127,7 @@ declare
   result jsonb;
 begin
   if p_estimated_delivery_days is null or p_estimated_delivery_days not in (1, 2, 3) then
-    raise exception 'Estimated arrival must be 1, 2, or 3 calendar days.'
+    raise exception 'Dispatch time must be 1, 2, or 3 calendar days.'
       using errcode = '22023';
   end if;
 
