@@ -205,6 +205,16 @@ function getBuyerContactDetails(profile: WebsiteAccountProfile): BuyerContactDet
   };
 }
 
+function formatBuyerLocation(location: string) {
+  const seen = new Set<string>();
+  return location.split(",").map((part) => part.trim()).filter((part) => {
+    const key = part.replace(/\s+/g, " ").toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join(", ");
+}
+
 const SELLERS_STORAGE_KEY = "mazaomarket:sellers:v1";
 const BUYERS_STORAGE_KEY = "mazaomarket:buyers:v1";
 const USER_STORAGE_KEY = "mazaomarket:user:v1";
@@ -6922,7 +6932,7 @@ export default function Marketplace() {
           const accountTypeBadge = getMarketplaceAccountTypeBadge(request.account_type);
           const unitOffer = getBuyerOfferPerUnit(request);
           return <article className="buyer-card" key={request.id} style={getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer)}>
-            <div className={accountTypeBadge ? "buyer-card-top has-account-type-pill" : "buyer-card-top"}><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location")} data-no-translate>{request.location}</span>{accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}</div>
+            <div className={accountTypeBadge ? "buyer-card-top has-account-type-pill" : "buyer-card-top"}><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location")} data-no-translate>{formatBuyerLocation(request.location)}</span>{accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}</div>
             <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "produceName")} data-no-translate>{request.produce}</span></h3>
             <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityValue")} data-no-translate>{request.weight} {formatWeightUnit(request.unit)}</strong></div>{request.color && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "varietyLabel")}>VARIETY</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "varietyValue")} data-no-translate>{request.color}</strong></div>}{request.shape.trim() && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "otherDetailsLabel")}>OTHER DETAILS</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "otherDetailsValue")} title={`Other details: ${request.shape}`} data-no-translate>{request.shape}</strong></div>}{request.quality && request.quality !== "Not specified" && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "gradeLabel")}>GRADE</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "gradeValue")} data-no-translate>{request.quality}</strong></div>}</div>
             <div className="buyer-card-bottom">
