@@ -1575,9 +1575,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
               <h4>Items to order</h4>
               <span>{filteredCartItems.length} shown · {data.cartItems.length} total</span>
             </div>
-            <div className="commerce-collection-tools">
-              <label className="commerce-order-search">Search cart<input className="text-input" type="search" value={cartSearch} placeholder="Product name" onChange={(event) => setCartSearch(event.target.value)} /></label>
-              <label className="commerce-order-filter">Market status<select className="text-input" value={cartStatusFilter} onChange={(event) => setCartStatusFilter(event.target.value)}><option value="all">All items</option><option value="listed">Currently listed</option><option value="unavailable">Unavailable</option></select></label>
+            <div className="commerce-order-tools commerce-order-tools-compact">
+              <label className="commerce-order-search commerce-order-search-compact">
+                <Search size={16} aria-hidden="true" />
+                <input className="text-input" aria-label="Search cart" type="search" value={cartSearch} placeholder="Product name" onChange={(event) => setCartSearch(event.target.value)} />
+              </label>
+              <label className="commerce-order-filter commerce-order-filter-compact"><select className="text-input" aria-label="Filter cart by market status" value={cartStatusFilter} onChange={(event) => setCartStatusFilter(event.target.value)}><option value="all">All items</option><option value="listed">Currently listed</option><option value="unavailable">Unavailable</option></select></label>
             </div>
             <div className="commerce-cart-item-list" aria-label="Items in your cart">
               {filteredCartItems.map((item) => {
@@ -1722,7 +1725,6 @@ export default function CommercePanel({ onNotice, onCounters }: {
             {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount} cart {staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.</p>}
             {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
-              <p className="commerce-note">Buy now submits all {data.cartItems.length} cart items in one order. The listings are temporarily reserved while sellers confirm availability, which may take up to 6 hours. Items marked unavailable are excluded from payment; items without a seller response by the deadline are cancelled and released back to the market. Once sellers have responded, you can pay for the confirmed items within the 2-hour payment window.</p>
               <label className="field-label">Your name (Buyer)<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>
               <label className="field-label">Phone number<input className="text-input" required maxLength={40} value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} /></label>
               <div className="field-row">
