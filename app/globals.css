@@ -857,7 +857,7 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-private-group-heading { min-height: 54px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 9px; padding: 9px 12px; list-style: none; cursor: pointer; }
 .commerce-private-group-heading::-webkit-details-marker { display: none; }
 .commerce-private-group-heading > span:first-child { display: grid; gap: 3px; }
-.commerce-private-group-heading strong { color: #355443; font-size: 12px; }
+.commerce-private-group-heading strong { color: #355443; font-size: 16px; font-weight: 700; }
 .commerce-private-group-heading small { color: #788277; font-size: 9px; }
 .commerce-private-group-count { min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #edf1e9; color: #355443; font-size: 9px; font-weight: 800; }
 .commerce-private-role-group[open] > .commerce-private-group-heading { border-bottom: 1px solid #e2e8df; }
@@ -875,6 +875,7 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-private-card-seller { font-size: 11px; }
 .commerce-private-card-price { color: #244f3a; font-size: 11px; font-weight: 800; }
 .commerce-private-card-meta, .commerce-private-card-status { color: #69766a; font-size: 9px; }
+.commerce-private-card-status-declined, .commerce-order-heading .commerce-private-offer-status-declined { color: #c62828; font-weight: 700; }
 .commerce-private-card-action { width: fit-content; margin-top: 2px; color: #355f3c; font-size: 9px; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
 .commerce-private-dialog { width: min(760px, 100%); }
 .commerce-private-dialog .commerce-private-offer { max-height: 60vh; overflow: hidden; }
