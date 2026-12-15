@@ -194,7 +194,7 @@ begin
     or p_weight is null or p_weight <= 0
     or p_unit not in ('kg', 'tons', 'bags')
     or p_color is null or length(trim(p_color)) not between 1 and 100
-    or p_shape not in ('Processed', 'Unprocessed')
+    or p_shape is null or char_length(trim(p_shape)) > 500
     or p_quality is null or length(trim(p_quality)) not between 1 and 200
     or p_image_path is null or length(p_image_path) > 500
     or p_country is null or length(trim(p_country)) not between 1 and 100

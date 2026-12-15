@@ -80,7 +80,7 @@ begin
     where char_length(shape) > 200
   ) or exists (
     select 1 from public.marketplace_private_offers
-    where shape not in ('Cut', 'Uncut', 'Processed', 'Unprocessed')
+    where char_length(shape) > 500
   ) or exists (
     select 1 from public.marketplace_order_items
     where produce_shape not in ('Cut', 'Uncut', 'Processed', 'Unprocessed')
@@ -143,7 +143,7 @@ alter table public.marketplace_private_offers
   add constraint marketplace_private_offers_unit_check check (unit in ('kg', 'tons', 'bags')),
   add constraint marketplace_private_offers_package_weight_unit_check
     check (package_weight_unit is null or package_weight_unit = 'kg'),
-  add constraint marketplace_private_offers_shape_check check (shape in ('Processed', 'Unprocessed')),
+  add constraint marketplace_private_offers_shape_check check (char_length(shape) <= 500),
   add constraint marketplace_private_offers_check check (
     (listing_type = 'single'
       and smallest_package_weight is null

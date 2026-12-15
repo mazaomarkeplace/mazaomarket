@@ -7,10 +7,10 @@ import type { WeightUnit } from "@/lib/weight-units";
 
 type Currency = "TZS" | "USD";
 type Unit = WeightUnit;
-type Processing = "Processed" | "Unprocessed";
 
 export type PrivateOfferDetails = {
   requestId: number;
+  requestProduceName: string;
   threadId: string | null;
   feeRate: number;
   usdEnabled: boolean;
@@ -24,7 +24,7 @@ export type FinalizedOfferDetails = {
   weight: number;
   unit: Unit;
   color: string;
-  shape: Processing;
+  shape: string;
   quality: string;
   country: string;
   region: string;
@@ -81,7 +81,7 @@ export function FinalizePrivateOfferForm({
       weight: Number(values.get("weight")),
       unit: String(values.get("unit") ?? ""),
       color: String(values.get("color") ?? ""),
-      shape: String(values.get("shape") ?? "Unprocessed") as Processing,
+      shape: String(values.get("shape") ?? ""),
       quality: String(values.get("quality") ?? "").trim() || "Not specified",
       country: String(values.get("country") ?? ""),
       region: String(values.get("region") ?? ""),
@@ -97,8 +97,8 @@ export function FinalizePrivateOfferForm({
     <div className="form-row">
       <label>Variety (optional)<input name="color" maxLength={100} defaultValue={offer.color} /></label>
       <label>Grade (optional)<input name="quality" maxLength={200} defaultValue={offer.quality === "Not specified" ? "" : offer.quality} /></label>
-      <label>Processing<select name="shape" defaultValue={offer.shape}><option value="Unprocessed">Unprocessed</option><option value="Processed">Processed</option></select></label>
     </div>
+    <label>Other details<textarea name="shape" maxLength={500} rows={3} defaultValue={offer.shape} /></label>
     <div className="form-row">
       <label>Country<input name="country" required maxLength={100} defaultValue={offer.country} /></label>
       <label>Region<input name="region" required maxLength={100} defaultValue={offer.region} /></label>
@@ -111,6 +111,7 @@ export function FinalizePrivateOfferForm({
 
 export default function PrivateOfferForm({
   requestId,
+  requestProduceName,
   threadId,
   feeRate,
   usdEnabled,
@@ -171,7 +172,7 @@ export default function PrivateOfferForm({
 
   return (
     <form className="account-form private-offer-form" onSubmit={submit}>
-      <label>Product name<input name="produceName" required maxLength={120} /></label>
+      <label>Product name<input name="produceName" required maxLength={120} defaultValue={requestProduceName} /></label>
       <div className="form-row">
         <label>Weight<input name="weight" type="number" min="0.001" step="any" required /></label>
         <label>Unit<select name="unit" defaultValue="kg"><option value="kg">Kilograms (kg)</option><option value="tons">Tons (t)</option></select></label>
@@ -179,10 +180,10 @@ export default function PrivateOfferForm({
       <div className="form-row">
         <label>Variety (optional)<input name="color" maxLength={100} /></label>
         <label>Grade (optional)<input name="quality" maxLength={200} /></label>
-        <label>Processing<select name="shape" defaultValue="Unprocessed"><option value="Unprocessed">Unprocessed</option><option value="Processed">Processed</option></select></label>
       </div>
+      <label>Other details<textarea name="shape" maxLength={500} rows={3} placeholder="Add any other product information" /></label>
       <div className="form-row">
-        <label>Country<input name="country" required maxLength={100} /></label>
+        <label>Country<input name="country" required maxLength={100} defaultValue="Tanzania" /></label>
         <label>Region<input name="region" required maxLength={100} /></label>
         <label>District<input name="district" required maxLength={100} /></label>
       </div>
@@ -198,7 +199,6 @@ export default function PrivateOfferForm({
       </div>
       {price && <p className="private-offer-price-preview">
         Your price: <strong>{formatAmount(price.sellerPrice)}</strong>
-        <span> · Mazaomarket fee: {formatAmount(price.platformFeeAmount)} · Buyer total: {formatAmount(price.marketPrice)}.</span>
       </p>}
       <button className="button button-dark" type="submit" disabled={submitting || preparingPhoto}>{preparingPhoto ? "Preparing photo…" : submitting ? "Sending offer…" : "Send private offer"}</button>
     </form>

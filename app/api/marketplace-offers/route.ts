@@ -231,13 +231,12 @@ export async function POST(request: Request) {
       const weight = numeric(body.weight);
       const sellerAmount = numeric(body.sellerAmount);
       const unit = text(body.unit, 20);
-      const processing = text(body.shape, 20);
+      const otherDetails = text(body.shape, 500);
       const imageData = typeof body.imageData === "string" ? body.imageData : "";
       const imageMatch = /^data:image\/jpeg;base64,([A-Za-z\d+/=]+)$/.exec(imageData);
       if (!Number.isSafeInteger(requestId) || requestId < 1 || (threadId !== null && !uuidPattern.test(threadId))
         || weight === null || sellerAmount === null || !imageMatch || imageMatch[1].length > 7_000_000
-        || !isWeightUnit(unit)
-        || !["Processed", "Unprocessed"].includes(processing ?? "")) {
+        || !isWeightUnit(unit)) {
         return NextResponse.json({ error: "Enter valid product details and price, and attach a product photo." }, { status: 400 });
       }
       const imageBytes = Buffer.from(imageMatch[1], "base64");
@@ -262,7 +261,7 @@ export async function POST(request: Request) {
         p_largest_package_weight: null,
         p_package_weight_unit: null,
         p_color: text(body.color, 100) || "Not specified",
-        p_shape: processing,
+        p_shape: otherDetails,
         p_quality: text(body.quality, 200) || "Not specified",
         p_image_path: imagePath,
         p_country: text(body.country, 100),
@@ -343,9 +342,8 @@ export async function POST(request: Request) {
       if (!uuidPattern.test(offerId)) return NextResponse.json({ error: "Choose a valid private offer." }, { status: 400 });
       const weight = numeric(body.weight);
       const unit = text(body.unit, 20);
-      const processing = text(body.shape, 20);
-      if (weight === null || !isWeightUnit(unit)
-        || !["Processed", "Unprocessed"].includes(processing ?? "")) {
+      const otherDetails = text(body.shape, 500);
+      if (weight === null || !isWeightUnit(unit)) {
         return NextResponse.json({ error: "Enter valid final product details." }, { status: 400 });
       }
       const { error } = await admin.rpc("confirm_marketplace_private_offer", {
@@ -359,7 +357,7 @@ export async function POST(request: Request) {
         p_largest_package_weight: null,
         p_package_weight_unit: null,
         p_color: text(body.color, 100),
-        p_shape: processing,
+        p_shape: otherDetails,
         p_quality: text(body.quality, 200),
         p_country: text(body.country, 100),
         p_region: text(body.region, 100),

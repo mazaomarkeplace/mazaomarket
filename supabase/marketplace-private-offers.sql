@@ -37,7 +37,7 @@ create table if not exists public.marketplace_private_offers (
   largest_package_weight numeric,
   package_weight_unit text check (package_weight_unit = 'kg'),
   color text not null,
-  shape text not null check (shape in ('Processed', 'Unprocessed')),
+  shape text not null check (char_length(shape) <= 500),
   quality text not null,
   image_path text not null,
   decline_reason text,
@@ -84,6 +84,11 @@ alter table public.marketplace_private_offers
 
 alter table public.marketplace_private_offers
   alter column availability_confirmed_at set default now();
+
+alter table public.marketplace_private_offers
+  drop constraint if exists marketplace_private_offers_shape_check;
+alter table public.marketplace_private_offers
+  add constraint marketplace_private_offers_shape_check check (char_length(shape) <= 500);
 
 create index if not exists marketplace_private_offer_threads_buyer_state_idx
   on public.marketplace_private_offer_threads (buyer_id, state, updated_at desc);
@@ -288,8 +293,10 @@ as
 select request.id, request.produce_name, request.weight, request.unit, request.color,
   request.shape, request.quality, request.offer, request.currency, request.location,
   request.status, request.created_at, request.is_active,
-  (request.website_user_id is not null) as offer_enabled
+  (request.website_user_id is not null) as offer_enabled,
+  account.account_type
 from public.buy_requests as request
+left join public.website_accounts as account on account.id = request.website_user_id
 where private.is_market_open()
   and request.status = 'approved'
   and request.is_active = true
@@ -339,7 +346,7 @@ begin
     or p_weight is null or p_weight <= 0
     or p_unit not in ('kg', 'tons', 'bags')
     or p_color is null or length(trim(p_color)) not between 1 and 100
-    or p_shape not in ('Processed', 'Unprocessed')
+    or p_shape is null or char_length(trim(p_shape)) > 500
     or p_quality is null or length(trim(p_quality)) not between 1 and 200
     or p_image_path is null or length(p_image_path) > 500
     or p_country is null or length(trim(p_country)) not between 1 and 100
@@ -690,7 +697,7 @@ begin
     or p_weight is null or p_weight <= 0
     or p_unit not in ('kg', 'tons', 'bags')
     or p_color is null or length(trim(p_color)) not between 1 and 100
-    or p_shape not in ('Processed', 'Unprocessed')
+    or p_shape is null or char_length(trim(p_shape)) > 500
     or p_quality is null or length(trim(p_quality)) not between 1 and 200
     or p_country is null or length(trim(p_country)) not between 1 and 100
     or p_region is null or length(trim(p_region)) not between 1 and 100
