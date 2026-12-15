@@ -7030,8 +7030,10 @@ export default function Marketplace() {
             <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.minimum_purchase_weight ?? "1"} required />
             <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingMarketPost.minimum_purchase_unit ?? editingMarketPost.unit} options={sellerMinimumUnitOptions} />
           </div>
-          <SelectField label="Dispatch time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingMarketPost.estimated_delivery_days ?? 1)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} showPlaceholder={false} />
-          <p className="form-footnote">How long you need to prepare and send the order after receiving it.</p>
+          <div className="dispatch-time-field">
+            <SelectField label="Dispatch time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingMarketPost.estimated_delivery_days ?? 1)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} showPlaceholder={false} />
+            <p className="dispatch-time-help">How many calendar days you need to prepare and send the order after receiving it.</p>
+          </div>
           <div className="field-row">
             <Field label="Variety (optional)" name="color" defaultValue={editingMarketPost.color ?? ""} maxLength={60} />
             <Field label="Grade (optional)" name="comment" defaultValue={editingMarketPost.comment ?? ""} maxLength={100} />
@@ -7208,8 +7210,10 @@ export default function Marketplace() {
               defaultValue={editingSeller?.minimum_purchase_weight ?? (editingSeller ? String(Math.min(Number(editingSeller.weight), 1)) : "")} required />
             <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingSeller?.minimum_purchase_unit ?? editingSeller?.unit ?? sellerStockUnit} options={sellerMinimumUnitOptions} />
           </div>
-          <SelectField label="Dispatch time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingSeller?.estimated_delivery_days ?? 1)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} showPlaceholder={false} />
-          <p className="form-footnote">How long you need to prepare and send the order after receiving it.</p>
+          <div className="dispatch-time-field">
+            <SelectField label="Dispatch time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingSeller?.estimated_delivery_days ?? 1)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} showPlaceholder={false} />
+            <p className="dispatch-time-help">How many calendar days you need to prepare and send the order after receiving it.</p>
+          </div>
           {editingSeller && !isWeightUnit(editingSeller.unit) && <p className="form-footnote">This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
           <div className="field-row seller-pricing-row">
             <Field label={`Your price per ${sellerPriceUnit === "kg" ? "kg" : "ton"}`} name="price" type="number" min="0.000001" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />

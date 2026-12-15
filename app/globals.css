@@ -1394,6 +1394,8 @@ h1, h2, h3, p { margin-top: 0; }
   .marketplace-product-details dt, .marketplace-product-details dd { font-size: var(--marketplace-card-element-phone-size, 10px); }
 }
 .form-stack { display: grid; gap: 14px; }
+.dispatch-time-field { display: grid; gap: 5px; }
+.dispatch-time-help { margin: 0; padding-left: 1px; color: #647363; font-size: 9px; line-height: 1.45; }
 .form-scroll { padding: 1px 3px 20px 0; }
 .create-account-form { padding-bottom: 4px; }
 .account-type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
