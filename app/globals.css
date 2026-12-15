@@ -1302,7 +1302,7 @@ h1, h2, h3, p { margin-top: 0; }
 .buyer-card-top, .buyer-card-bottom { display: flex; align-items: center; justify-content: space-between; }
 .buyer-card-top.has-account-type-pill { gap: 8px; }
 .wanted-tag { display: flex; align-items: center; gap: 4px; color: var(--lime); font-size: 8px; font-weight: 700; }
-.buyer-location { max-width: 120px; overflow: hidden; color: #a9b9ae; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.buyer-location { min-width: 0; flex: 1 1 0; color: #a9b9ae; font-size: 9px; line-height: 1.3; overflow-wrap: anywhere; }
 .buyer-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 13px; font-family: var(--font-display), Georgia, serif; font-size: 21px; font-weight: 500; }
 .buyer-shape { padding: 4px 7px; border: 1px solid #5c796b; color: #c8d8c9; font-family: var(--font-body), sans-serif; font-size: 8px; }
 .buyer-specs { display: flex; flex-wrap: wrap; align-items: center; row-gap: 8px; padding: 10px 0 12px; border-top: 1px solid #ffffff1c; border-bottom: 1px solid #ffffff1c; }
