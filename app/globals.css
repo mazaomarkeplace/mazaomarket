@@ -877,7 +877,10 @@ h1, h2, h3, p { margin-top: 0; }
 .commerce-private-card-meta, .commerce-private-card-status { color: #69766a; font-size: 9px; }
 .commerce-private-card-status-declined, .commerce-order-heading .commerce-private-offer-status-declined { color: #c62828; font-weight: 700; }
 .commerce-private-card-action { width: fit-content; margin-top: 2px; color: #355f3c; font-size: 9px; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
-.commerce-private-dialog { width: min(760px, 100%); }
+.dialog-panel.commerce-private-dialog { width: min(980px, calc(100vw - 32px)); padding: 28px 32px; }
+.modal-backdrop.commerce-private-dialog-backdrop { z-index: 21; }
+.commerce-private-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.commerce-private-dialog-header .dialog-close { position: static; flex: 0 0 34px; }
 .commerce-private-dialog .commerce-private-offer { max-height: 60vh; overflow: hidden; }
 .commerce-private-offer-scroll-shell { position: relative; min-height: 0; }
 .commerce-private-offer-scroll { min-height: 0; max-height: calc(60vh - 24px); overflow-y: scroll; padding-right: 10px; overscroll-behavior: contain; scrollbar-color: var(--forest) #e6eddf; scrollbar-width: thin; }
@@ -1183,8 +1186,10 @@ h1, h2, h3, p { margin-top: 0; }
 .payout-method-primary input { accent-color: var(--forest); }
 .payout-method-add { justify-self: start; }
 @media (max-width: 560px) {
-  .dialog-panel:has(.commerce-panel) { width: 100%; padding: 27px 42px 28px 17px; scrollbar-width: none; }
-  .dialog-panel:has(.commerce-panel)::-webkit-scrollbar { display: none; }
+  .dialog-panel:has(.commerce-panel),
+  .dialog-panel.commerce-private-dialog { width: 100%; padding: 27px 42px 28px 17px; scrollbar-width: none; }
+  .dialog-panel:has(.commerce-panel)::-webkit-scrollbar,
+  .dialog-panel.commerce-private-dialog::-webkit-scrollbar { display: none; }
   .commerce-dialog-scrollbar { position: fixed; z-index: 10; top: max(68px, env(safe-area-inset-top)); right: 3px; bottom: max(14px, env(safe-area-inset-bottom)); width: 34px; display: block; border: 1px solid #cbd8c5; border-radius: 999px; background: #e6eddf; touch-action: none; user-select: none; visibility: hidden; }
   .commerce-dialog-scrollbar[data-visible="true"] { visibility: visible; }
   .commerce-dialog-scrollbar:focus-visible { outline: 2px solid #58805e; outline-offset: 2px; }

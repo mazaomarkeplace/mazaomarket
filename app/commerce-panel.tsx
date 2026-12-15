@@ -1846,9 +1846,12 @@ export default function CommercePanel({ onNotice, onCounters }: {
         {sellerHistoryHasMore && <button className="button button-outline commerce-history-more" type="button" disabled={historyLoading !== ""} onClick={() => void loadOlderHistory("seller")}>{historyLoading === "seller" ? "Loading…" : "Load older orders"}</button>}
       </details>
     </>}
-    {selectedPrivateThread && !acceptOffer && !declineOffer && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setSelectedPrivateThreadId(null); }}>
-      <div className="dialog-card commerce-private-dialog" role="dialog" aria-modal="true" aria-labelledby="private-thread-title">
-        <div className="dialog-kicker">{selectedPrivateThread.side === "buyer" ? "OFFERS AS BUYER" : "OFFERS AS SELLER"}</div>
+    {selectedPrivateThread && !acceptOffer && !declineOffer && <div className="modal-backdrop commerce-private-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setSelectedPrivateThreadId(null); }}>
+      <section className="dialog-panel commerce-private-dialog" role="dialog" aria-modal="true" aria-labelledby="private-thread-title">
+        <div className="commerce-private-dialog-header">
+          <div className="dialog-kicker">{selectedPrivateThread.side === "buyer" ? "OFFERS AS BUYER" : "OFFERS AS SELLER"}</div>
+          <button className="dialog-close" type="button" aria-label="Close offer panel" onClick={() => setSelectedPrivateThreadId(null)}><X size={19} /></button>
+        </div>
         <h2 id="private-thread-title">{selectedPrivateThread.request?.produce_name ?? "Private produce offer"} · Request #{selectedPrivateThread.request_id}</h2>
         {selectedPrivateThread.offers.map((offer) => <PrivateOfferScrollPanel key={offer.id}>
           <div className="commerce-order-heading"><strong>Offer {offer.attempt_number} · {offer.produce_name}</strong><span className={selectedPrivateThread.side === "seller" && offer.status === "declined" ? "commerce-private-offer-status-declined" : undefined}>{privateOfferStatusLabel(offer.status, selectedPrivateThread.side, selectedPrivateThread.close_reason)}</span></div>
@@ -1887,7 +1890,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           }}>{cancelAcceptanceBusy ? "Cancelling…" : "Cancel accepted offer"}</button>
         </form>}
         {selectedPrivateThread.side === "seller" && selectedPrivateThread.state === "open" && ["declined", "closed"].includes(selectedPrivateThread.offers[selectedPrivateThread.offers.length - 1]?.status ?? "") && selectedPrivateThread.attempt_count < 3 && selectedPrivateThread.request && data.privateOffers.feeRate !== null && <div className="commerce-revised-offer"><h4>{selectedPrivateThread.offers[selectedPrivateThread.offers.length - 1]?.status === "closed" ? "Send a new offer" : "Send a revised offer"} ({selectedPrivateThread.attempt_count}/3 used)</h4><PrivateOfferForm requestId={selectedPrivateThread.request_id} requestProduceName={selectedPrivateThread.request.produce_name} threadId={selectedPrivateThread.id} feeRate={data.privateOffers.feeRate} usdEnabled={data.privateOffers.usdEnabled} defaultCurrency={data.privateOffers.usdEnabled ? selectedPrivateThread.request.currency : "TZS"} submitting={busy === `revise-offer-${selectedPrivateThread.id}`} onSubmit={(details) => void performPrivateOffer(`revise-offer-${selectedPrivateThread.id}`, details)} /></div>}
-        <div className="dialog-actions">
+        {(selectedPrivateThread.state === "open" || selectedPrivateThread.state === "closed") && <div className="dialog-actions">
           {selectedPrivateThread.state === "open" && <button className="button button-outline" type="button" disabled={busy !== ""} onClick={() => {
             const isSeller = selectedPrivateThread.side === "seller";
             if (window.confirm(isSeller
@@ -1897,9 +1900,8 @@ export default function CommercePanel({ onNotice, onCounters }: {
             }
           }}>{selectedPrivateThread.side === "seller" ? "Withdraw offer" : "Close offer"}</button>}
           {selectedPrivateThread.state === "closed" && <button className="button button-outline" type="button" disabled={busy !== ""} onClick={() => { if (window.confirm("Delete this closed private offer from your view?")) void performPrivateOffer(`delete-offer-${selectedPrivateThread.id}`, { action: "delete_closed_offer_thread", threadId: selectedPrivateThread.id }); }}>Delete closed offer</button>}
-          <button className="button button-dark" type="button" disabled={busy !== ""} onClick={() => setSelectedPrivateThreadId(null)}>Close panel</button>
-        </div>
-      </div>
+        </div>}
+      </section>
     </div>}
     {!acceptOffer && !declineOffer && !receiptConfirmationItemId && <CommerceDialogScrollIndicator />}
     {(acceptOffer || declineOffer || receiptConfirmationItemId) && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target && busy === "") { setAcceptOffer(null); setDeclineOffer(null); setReceiptConfirmationItemId(null); } }}>
