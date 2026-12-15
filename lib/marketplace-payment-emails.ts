@@ -107,8 +107,8 @@ export async function sendPendingMarketplacePaymentEmails(orderId?: string) {
       await sendGmailEmail({
         to: order.buyer_email,
         subject: `Payment verified for order ${order.control_number}`,
-        text: `Hello ${order.buyer_name},\n\nYour payment for order ${order.control_number} has been verified. Sellers have been asked to dispatch your available produce. Follow shipping information in My orders.\n\nMazaomarket`,
-        html: `<p>Hello ${escapeHtml(order.buyer_name)},</p><p>Your payment for order <strong>${escapeHtml(order.control_number)}</strong> has been verified. Sellers have been asked to dispatch your available produce. Follow shipping information in My orders.</p><p>Mazaomarket</p>`,
+        text: `Hello ${order.buyer_name},\n\nYour payment for order ${order.control_number} has been verified. Sellers have been asked to dispatch your available produce. Follow shipping information in Orders and Cart > Buying.\n\nMazaomarket`,
+        html: `<p>Hello ${escapeHtml(order.buyer_name)},</p><p>Your payment for order <strong>${escapeHtml(order.control_number)}</strong> has been verified. Sellers have been asked to dispatch your available produce. Follow shipping information in <strong>Orders and Cart → Buying</strong>.</p><p>Mazaomarket</p>`,
       });
       const { error: sentError } = await admin.from("marketplace_orders")
         .update({

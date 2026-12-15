@@ -85,7 +85,7 @@ export async function GET(request: Request) {
         await sendGmailEmail({
           to: buyer.email,
           subject: `New private produce offer from ${seller?.username ?? "a Mazaomarket seller"}`,
-          text: `Hello ${buyer.display_name ?? "buyer"},\n\n${seller?.username ?? "A seller"} has sent you a private offer for ${offer.produce_name}. The total price is ${offer.currency} ${Number(offer.total_price).toLocaleString("en-US")}.\n\nSign in to review the product details and quality certificate (if provided), then accept or decline the offer. Accepting does not charge you; you will still confirm checkout details and submit payment proof for admin verification.\n\n${signInUrl.toString()}\n\nMazaomarket`,
+          text: `Hello ${buyer.display_name ?? "buyer"},\n\n${seller?.username ?? "A seller"} has sent you a private offer for ${offer.produce_name}. The total price is ${offer.currency} ${Number(offer.total_price).toLocaleString("en-US")}.\n\nSign in and open Orders and Cart > Offers to review the product details and quality certificate (if provided), then accept or decline the offer. Accepting does not charge you; follow the checkout steps to create the order, then submit payment proof for verification from Orders and Cart > Buying.\n\n${signInUrl.toString()}\n\nMazaomarket`,
         });
         const { error: sentUpdateError } = await admin.from("marketplace_private_offers")
           .update({
@@ -182,7 +182,7 @@ export async function GET(request: Request) {
         ? "The seller confirmed that this product is unavailable, so it has been removed from the public market."
         : "The seller did not respond before the deadline. This item has been cancelled for you and released back to the market for other buyers.";
       const orderNextStep = order.payment_status === "awaiting_payment"
-        ? "You can proceed with payment for the other confirmed items shown in My orders."
+        ? "You can proceed with payment for the other confirmed items in Orders and Cart > Cart."
         : order.payment_status === "cancelled"
           ? "No items in this order were confirmed, so the order is cancelled."
           : "Any other items in this order will be updated as their sellers respond.";
@@ -190,7 +190,7 @@ export async function GET(request: Request) {
         await sendGmailEmail({
           to: order.buyer_email,
           subject: `Availability update for ${item.produce_name} · order ${order.control_number}`,
-          text: `Hello ${order.buyer_name},\n\n${statusText}\n\nNo payment is due for this item. ${orderNextStep}\n\nView your order history in My orders.\n\nMazaomarket`,
+          text: `Hello ${order.buyer_name},\n\n${statusText}\n\nNo payment is due for this item. ${orderNextStep}\n\nView your order history in Orders and Cart > Buying.\n\nMazaomarket`,
         });
         const { error: sentUpdateError } = await admin.from("marketplace_order_items")
           .update({
@@ -222,11 +222,11 @@ export async function GET(request: Request) {
       try {
         const paymentDeadline = order.payment_deadline
           ? new Date(order.payment_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
-          : "the deadline shown in My orders";
+          : "the deadline shown in Orders and Cart > Cart";
         await sendGmailEmail({
           to: order.buyer_email,
           subject: `Your order ${order.control_number} is ready for payment`,
-          text: `Hello ${order.buyer_name},\n\nOrder ${order.control_number} is ready for payment. Its items are reserved until ${paymentDeadline} Tanzania time. Sign in to My orders and submit your payment reference before then.\n\nMazaomarket`,
+          text: `Hello ${order.buyer_name},\n\nOrder ${order.control_number} is ready for payment. Its items are reserved until ${paymentDeadline} Tanzania time. Sign in and open Orders and Cart > Cart to submit your payment reference before then.\n\nMazaomarket`,
         });
         const { error } = await admin.from("marketplace_orders")
           .update({ payment_ready_email_sent_at: new Date().toISOString() }).eq("id", order.id).is("payment_ready_email_sent_at", null);

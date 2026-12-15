@@ -248,7 +248,7 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
       ].join("\n");
       const message = hasConfirmedReceipt
         ? `A shipment from order ${order.control_number} has been sent via ${tracking}. You already confirmed receipt. No further action is needed. Mazaomarket will continue processing seller payment.`
-        : `A shipment from order ${order.control_number} has been sent via ${tracking}. Sign in to My orders to follow tracking. Confirm receipt only if you have the shipment and everything is okay; report any issue before confirming.`;
+        : `A shipment from order ${order.control_number} has been sent via ${tracking}. Sign in and open Orders and Cart > Buying to follow tracking. Confirm receipt only if you have the shipment and everything is okay; report any issue before confirming.`;
       await sendGmailEmail({
         to: order.buyer_email,
         subject: `A shipment from order ${order.control_number} has been sent`,
@@ -294,7 +294,7 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
           ? `Hello ${order.buyer_name},\n\nThe delivery issue for a shipment from order ${order.control_number} was reviewed and resolved in the seller's favor. Seller payout for this shipment is due. Contact Mazaomarket support if you need more information.`
           : payoutDue
             ? `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. The seven-day response period for this shipment has ended and seller payout is now due. No further action is needed for this shipment.`
-            : `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. In My orders, confirm receipt only if you have this shipment and everything is okay. If there is a problem, report it before confirming. If you do not confirm receipt or report an issue, seller payout for this shipment becomes due seven days after this delivery confirmation.`;
+            : `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. In Orders and Cart > Buying, confirm receipt only if you have this shipment and everything is okay. If there is a problem, report it before confirming. If you do not confirm receipt or report an issue, seller payout for this shipment becomes due seven days after this delivery confirmation.`;
       await sendGmailEmail({
         to: order.buyer_email,
         subject: `Delivery update for a shipment from order ${order.control_number}`,

@@ -84,7 +84,7 @@ export async function sendPendingSellerAvailabilityEmails(orderId?: string) {
     const order = Array.isArray(firstItem.order) ? firstItem.order[0] : firstItem.order;
     const responseDeadline = order?.seller_response_deadline
       ? new Date(order.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
-      : "the deadline shown in My orders";
+      : "the deadline shown in Orders and Cart > Selling";
     const orderItemsText = claimedSellerItems.map((item) =>
       `- ${item.produce_name}: ${item.weight} ${item.unit} - ${item.currency} ${Number(item.total_price).toLocaleString("en-US")}`,
     ).join("\n");
