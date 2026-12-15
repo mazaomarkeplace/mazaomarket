@@ -188,32 +188,14 @@ function otherShipmentProgressSummary(items: ShipmentProgressEmailItem[], curren
   const otherItems = items.filter((item) => !currentShipmentKeys.has(shipmentGroupKey(item)));
   const hasTracking = (item: ShipmentProgressEmailItem) =>
     Boolean(item.shipping_carrier?.trim() && item.tracking_number?.trim());
-  const sections = [
-    {
-      label: "Awaiting seller dispatch",
-      items: otherItems.filter((item) => item.status === "paid" && !hasTracking(item)),
-    },
-    {
-      label: "Shipped, awaiting delivery confirmation",
-      items: otherItems.filter((item) => ["paid", "shipped"].includes(item.status) && hasTracking(item)),
-    },
-    {
-      label: "Delivery confirmed, awaiting your receipt confirmation",
-      items: otherItems.filter((item) => item.status === "delivered" && !item.buyer_received_at),
-    },
-    {
-      label: "Payout due",
-      items: otherItems.filter((item) => item.status === "payout_due"),
-    },
-  ];
-  const summary = sections
-    .filter((section) => section.items.length > 0)
-    .flatMap((section) => [
-      `${section.label} (${section.items.length} ${section.items.length === 1 ? "item" : "items"}):`,
-      ...section.items.map(shipmentItemDescription),
-    ])
-    .join("\n");
-  return summary || "No other shipments are awaiting dispatch, delivery/receipt confirmation, or payout.";
+  const awaitingDeliveryConfirmation = otherItems.filter(
+    (item) => ["paid", "shipped"].includes(item.status) && hasTracking(item),
+  );
+  const count = awaitingDeliveryConfirmation.length;
+  return [
+    `Shipped, awaiting delivery confirmation (${count} ${count === 1 ? "item" : "items"}):`,
+    ...(count ? awaitingDeliveryConfirmation.map(shipmentItemDescription) : ["None."]),
+  ].join("\n");
 }
 
 export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId?: string; itemId?: string } = {}) {
