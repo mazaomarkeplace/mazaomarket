@@ -1721,7 +1721,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
                 <strong>{item.listing ? `${getCartQuantity(item)} ${formatWeightUnit(item.listing.unit)} · ${amount(getCartQuantity(item) * Number(item.listing.price), item.listing.currency)}` : "Unavailable"}</strong>
               </li>)}
             </ul>
-            <p className="commerce-total">Cart total ({data.cartItems.length} {data.cartItems.length === 1 ? "item" : "items"}) <strong>{amount(total, cartCurrency)}</strong></p>
+            <p className="commerce-total"><strong>Cart total ({data.cartItems.length} {data.cartItems.length === 1 ? "item" : "items"})</strong> <strong className="commerce-cart-total-value">{amount(total, cartCurrency)}</strong></p>
             {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount} cart {staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.</p>}
             {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
