@@ -4611,7 +4611,7 @@ export default function Marketplace() {
     const minimumPurchaseUnit = form.get("minimum_purchase_unit");
     const estimatedDeliveryDaysValue = form.get("estimated_delivery_days");
     if (estimatedDeliveryDaysValue !== "1" && estimatedDeliveryDaysValue !== "2" && estimatedDeliveryDaysValue !== "3") {
-      setNotice("Select an estimated arrival time of 1, 2, or 3 calendar days.");
+      setNotice("Select an estimated delivery time of 1, 2, or 3 calendar days.");
       return;
     }
     const estimatedDeliveryDays = Number(estimatedDeliveryDaysValue) as EstimatedDeliveryDays;
@@ -5271,7 +5271,7 @@ export default function Marketplace() {
     const file = form.get("image");
     const estimatedDeliveryDaysValue = form.get("estimated_delivery_days");
     if (estimatedDeliveryDaysValue !== "1" && estimatedDeliveryDaysValue !== "2" && estimatedDeliveryDaysValue !== "3") {
-      setNotice("Select an estimated arrival time of 1, 2, or 3 calendar days.");
+      setNotice("Select an estimated delivery time of 1, 2, or 3 calendar days.");
       return;
     }
     const estimatedDeliveryDays = Number(estimatedDeliveryDaysValue) as EstimatedDeliveryDays;
@@ -7030,7 +7030,7 @@ export default function Marketplace() {
             <Field label="Minimum purchase quantity" name="minimum_purchase_weight" type="number" min="0.000001" step="any" defaultValue={editingMarketPost.minimum_purchase_weight ?? "1"} required />
             <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingMarketPost.minimum_purchase_unit ?? editingMarketPost.unit} options={sellerMinimumUnitOptions} />
           </div>
-          <SelectField label="Estimated arrival after payment confirmation (calendar days)" name="estimated_delivery_days" defaultValue={String(editingMarketPost.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
+          <SelectField label="Estimated delivery time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingMarketPost.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
           <div className="field-row">
             <Field label="Variety (optional)" name="color" defaultValue={editingMarketPost.color ?? ""} maxLength={60} />
             <Field label="Grade (optional)" name="comment" defaultValue={editingMarketPost.comment ?? ""} maxLength={100} />
@@ -7207,7 +7207,7 @@ export default function Marketplace() {
               defaultValue={editingSeller?.minimum_purchase_weight ?? (editingSeller ? String(Math.min(Number(editingSeller.weight), 1)) : "")} required />
             <SelectField label="Unit" name="minimum_purchase_unit" defaultValue={editingSeller?.minimum_purchase_unit ?? editingSeller?.unit ?? sellerStockUnit} options={sellerMinimumUnitOptions} />
           </div>
-          <SelectField label="Estimated arrival after payment confirmation (calendar days)" name="estimated_delivery_days" defaultValue={String(editingSeller?.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
+          <SelectField label="Estimated delivery time (calendar days)" name="estimated_delivery_days" defaultValue={String(editingSeller?.estimated_delivery_days ?? 3)} options={[["1", "1 calendar day"], ["2", "2 calendar days"], ["3", "3 calendar days"]]} />
           {editingSeller && !isWeightUnit(editingSeller.unit) && <p className="form-footnote">This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.</p>}
           <div className="field-row seller-pricing-row">
             <Field label={`Your price per ${sellerPriceUnit === "kg" ? "kg" : "ton"}`} name="price" type="number" min="0.000001" step="any" defaultValue={editingSeller?.seller_price ?? editingSeller?.price ?? ""} required />
