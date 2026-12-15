@@ -340,8 +340,8 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
       await sendGmailEmail({
         to: sellerEmail,
         subject: `Your payout is due for order ${order.control_number}`,
-        text: `Your payout for the following items in order ${order.control_number} is due:\n${lines.join("\n")}\n\nTotal payout due (excluding the Mazaomarket fee): ${totalsText}\n\nThe administrator will transfer it outside the app and record the transaction reference.\n\nMazaomarket`,
-        html: `<p>Your payout for the following items in order <strong>${escapeHtml(order.control_number)}</strong> is due:</p><ul>${group.map((groupItem) => `<li>${escapeHtml(groupItem.produce_name)} (${escapeHtml(String(groupItem.weight))} ${escapeHtml(groupItem.unit)}): ${escapeHtml(groupItem.currency)} ${Number(groupItem.seller_amount).toLocaleString("en-US")}</li>`).join("")}</ul><p><strong>Total payout due (excluding the Mazaomarket fee):</strong> ${escapeHtml(totalsText)}</p><p>The administrator will transfer it outside the app and record the transaction reference.</p><p>Mazaomarket</p>`,
+        text: `Your payout for the following items in order ${order.control_number} is due:\n${lines.join("\n")}\n\nTotal payout due: ${totalsText}\n\nThe administrator will transfer it to your primary account and record the transaction reference.\n\nMazaomarket`,
+        html: `<p>Your payout for the following items in order <strong>${escapeHtml(order.control_number)}</strong> is due:</p><ul>${group.map((groupItem) => `<li>${escapeHtml(groupItem.produce_name)} (${escapeHtml(String(groupItem.weight))} ${escapeHtml(groupItem.unit)}): ${escapeHtml(groupItem.currency)} ${Number(groupItem.seller_amount).toLocaleString("en-US")}</li>`).join("")}</ul><p><strong>Total payout due:</strong> ${escapeHtml(totalsText)}</p><p>The administrator will transfer it to your primary account and record the transaction reference.</p><p>Mazaomarket</p>`,
       });
     },
     "seller payout due",
