@@ -6971,7 +6971,7 @@ export default function Marketplace() {
         <p className="dialog-copy">Enter the missing details below to continue using Mazaomarket.</p>
         <form className="form-stack" onSubmit={completeWebsiteAccountDetails}>
           {websitePersonalDetailsRequired && <>
-            <Field label="Middle name" name="middleName" required maxLength={100} autoComplete="additional-name" />
+            <Field label="Middle name" name="middleName" maxLength={100} autoComplete="additional-name" />
             <label className="field-label">Sex
               <select className="text-input" name="sex" required defaultValue="">
                 <option value="" disabled>Choose an option</option>
@@ -7097,7 +7097,7 @@ export default function Marketplace() {
                 <form className="form-stack form-scroll create-account-form" onSubmit={createAccount}>
                   {registrationAccountType !== "company"
                     ? <>
-                      <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Middle name" name="middleName" required maxLength={100} autoComplete="additional-name" /></div>
+                      <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Middle name" name="middleName" maxLength={100} autoComplete="additional-name" /></div>
                       <Field label="Surname" name="surname" required autoComplete="family-name" />
                       <label className="field-label">Sex
                         <select className="text-input" name="sex" required defaultValue="">

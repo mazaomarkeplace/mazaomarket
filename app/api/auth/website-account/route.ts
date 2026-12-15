@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const validIdentity = accountType === "company"
     ? Boolean(companyName && companyName.length <= 160 && companyRegistrationNumber && companyRegistrationNumber.length <= 100
       && companyRepresentativeName && companyRepresentativeName.length <= 120)
-    : Boolean(firstName && middleName && surname && firstName.length <= 100 && middleName.length <= 100 && surname.length <= 100 &&
+    : Boolean(firstName && surname && firstName.length <= 100 && middleName.length <= 100 && surname.length <= 100 &&
       ["male", "female", "prefer_not_to_say"].includes(sex) && isTanzaniaNinFormat(nin));
   if (!validIdentity || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254 || !phone || phone.length > 40 ||
     !deliveryCountry || deliveryCountry.length > 100 || !deliveryRegion || deliveryRegion.length > 100 ||
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Account creation is suspended for now. Please try again later." }, { status: 403 });
     }
     const passwordHash = await hashWebsitePassword(password);
-    const displayName = accountType === "company" ? companyName : `${firstName} ${middleName} ${surname}`;
+    const displayName = accountType === "company" ? companyName : [firstName, middleName, surname].filter(Boolean).join(" ");
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const username = generateWebsiteAccountUsername();
       const { data, error } = await admin.from("website_accounts").insert({
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
         company_registration_number: accountType === "company" ? companyRegistrationNumber : null,
         company_representative_name: accountType === "company" ? companyRepresentativeName : null,
         nin: accountType !== "company" ? nin : null,
-        middle_name: accountType !== "company" ? middleName : null,
+        middle_name: accountType !== "company" && middleName ? middleName : null,
         sex: accountType !== "company" ? sex : null,
         delivery_country: deliveryCountry,
         delivery_region: deliveryRegion,

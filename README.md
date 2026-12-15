@@ -20,7 +20,7 @@ Configure the Supabase project and run these scripts in order in the Supabase SQ
 1. Copy `.env.example` to `.env.local`.
 2. Add your Supabase project URL and keys.
 3. Run `supabase/schema.sql`.
-4. Run `supabase/approval-workflow.sql`. For existing installations, also apply `supabase/migrations/20261215074300_website_account_middle_name_and_sex.sql` in the Supabase SQL Editor; existing Farmer/Producer and Individual Trader accounts will be prompted to add these details after signing in.
+4. Run `supabase/approval-workflow.sql`. For existing installations, also apply `supabase/migrations/20261215074300_website_account_middle_name_and_sex.sql` in the Supabase SQL Editor; existing Farmer/Producer and Individual Trader accounts will be prompted to provide their sex after signing in. Middle name is recorded when provided but may be left blank.
 5. Run `supabase/currency-control.sql` to add or upgrade the marketplace currency setting.
 6. Run `supabase/platform-pricing.sql` to enable the admin-managed produce listing fee.
 7. Run `supabase/subscription-control.sql` to add account subscription plans and marketplace visibility controls.

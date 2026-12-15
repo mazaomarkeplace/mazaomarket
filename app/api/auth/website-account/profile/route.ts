@@ -34,10 +34,12 @@ export async function POST(request: Request) {
     const update: Record<string, string> = {};
     if (!account.middle_name?.trim()) {
       const middleName = typeof values.middleName === "string" ? values.middleName.trim() : "";
-      if (!middleName || middleName.length > 100) {
-        return NextResponse.json({ error: "Enter your middle name." }, { status: 400 });
+      if (middleName.length > 100) {
+        return NextResponse.json({ error: "Keep your middle name to 100 characters or fewer." }, { status: 400 });
       }
-      update.middle_name = middleName;
+      if (middleName) {
+        update.middle_name = middleName;
+      }
     }
     if (!account.sex) {
       const sex = values.sex;
