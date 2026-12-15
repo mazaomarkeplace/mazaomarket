@@ -5605,6 +5605,7 @@ export default function Marketplace() {
   const buyerProfile = role === "user" && websiteAccountProfile?.id === userId ? websiteAccountProfile : null;
   const buyerProfileContact = buyerProfile ? getBuyerContactDetails(buyerProfile) : null;
   const canUseBuyerAccountDetails = Boolean(isSupabaseConfigured && role === "user" && buyerProfileContact);
+  const buyerContactReadOnly = canUseBuyerAccountDetails && buyerContactSource === "account";
   const buyerContactDefaults = buyerContactSource === "account" && !editingBuyer ? buyerProfileContact : null;
   const updateBuyerContactFields = (form: HTMLFormElement, details: BuyerContactDetails) => {
     for (const [name, value] of Object.entries(details)) {
@@ -7278,12 +7279,12 @@ export default function Marketplace() {
               <span><strong>Enter different details</strong><small>Provide another name, location, email, or phone number.</small></span>
             </label>
           </fieldset>}
-          {canUseBuyerAccountDetails && buyerContactSource === "account" && <p className="form-footnote">Review these details and fill in any missing information before posting.</p>}
-          <Field label="Buyer name" name="buyer" defaultValue={editingBuyer?.buyer ?? buyerContactDefaults?.buyer ?? ""} required />
-          <Field label="Location" name="location" placeholder="City, region" defaultValue={editingBuyer?.location ?? buyerContactDefaults?.location ?? ""} required />
+          {buyerContactReadOnly && <p className="form-footnote">These account details are read-only. Choose Enter different details to edit them.</p>}
+          <Field label="Buyer name" name="buyer" defaultValue={editingBuyer?.buyer ?? buyerContactDefaults?.buyer ?? ""} required readOnly={buyerContactReadOnly} />
+          <Field label="Location" name="location" placeholder="City, region" defaultValue={editingBuyer?.location ?? buyerContactDefaults?.location ?? ""} required readOnly={buyerContactReadOnly} />
           <div className="field-row">
-            <Field label="Email address" name="email" type="email" defaultValue={editingBuyer?.email ?? buyerContactDefaults?.email ?? ""} required />
-            <Field label="Phone number" name="phone" type="tel" defaultValue={editingBuyer?.phone ?? buyerContactDefaults?.phone ?? ""} required />
+            <Field label="Email address" name="email" type="email" defaultValue={editingBuyer?.email ?? buyerContactDefaults?.email ?? ""} required readOnly={buyerContactReadOnly} />
+            <Field label="Phone number" name="phone" type="tel" defaultValue={editingBuyer?.phone ?? buyerContactDefaults?.phone ?? ""} required readOnly={buyerContactReadOnly} />
           </div>
           <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("buyer-submit")}>{busyActions.has("buyer-submit") ? (autoPublishSubmissions ? "Posting…" : editingBuyer ? "Updating request…" : "Submitting request…") : autoPublishSubmissions ? "Post on Market" : editingBuyer ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
           {editingBuyer && <button className="button button-outline form-submit" type="button" disabled={busyActions.has("buyer-submit")} onClick={() => { setEditingSubmission(null); setDialog("submissions"); }}>Cancel</button>}
@@ -7523,14 +7524,15 @@ export default function Marketplace() {
   </main>;
 }
 
-function Field(props: { label: string; name: string; type?: string; required?: boolean; placeholder?: string; autoComplete?: string; min?: string; step?: string; minLength?: number; maxLength?: number; pattern?: string; defaultValue?: string }) {
+function Field(props: { label: string; name: string; type?: string; required?: boolean; placeholder?: string; autoComplete?: string; min?: string; step?: string; minLength?: number; maxLength?: number; pattern?: string; defaultValue?: string; readOnly?: boolean }) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const { label, ...inputProps } = props;
+  const inputClassName = inputProps.readOnly ? "text-input buyer-contact-readonly" : "text-input";
   if (inputProps.type !== "password") {
-    return <label className="field-label">{label}<input className="text-input" {...inputProps} /></label>;
+    return <label className="field-label">{label}<input className={inputClassName} {...inputProps} /></label>;
   }
 
-  return <label className="field-label">{label}<span className="password-input-wrap"><input className="text-input" {...inputProps} type={passwordVisible ? "text" : "password"} /><button className="password-visibility" type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button></span></label>;
+  return <label className="field-label">{label}<span className="password-input-wrap"><input className={inputClassName} {...inputProps} type={passwordVisible ? "text" : "password"} /><button className="password-visibility" type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button></span></label>;
 }
 
 function SelectField({ label, name, options, defaultValue = "", onChange, showPlaceholder = true }: { label: string; name: string; options: [string, string][]; defaultValue?: string; onChange?: (value: string, form: HTMLFormElement | null) => void; showPlaceholder?: boolean }) {
