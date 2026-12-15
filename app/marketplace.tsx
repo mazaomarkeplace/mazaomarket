@@ -1964,7 +1964,9 @@ export default function Marketplace() {
         if (!response.ok) throw new Error(result.error ?? "Could not send your private offer.");
         setDialog(null);
         setPrivateOfferRequest(null);
-        setNotice("Private offer sent. The buyer can review it in their account.");
+        setNotice(result.emailSent
+          ? "Private offer sent, and the buyer was notified by email."
+          : "Private offer sent. The buyer’s email notification is queued for delivery or automatic retry.");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not send your private offer.");
       }

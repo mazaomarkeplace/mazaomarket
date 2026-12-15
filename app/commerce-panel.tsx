@@ -439,6 +439,10 @@ function offerDifference(requestOffer: string | number, sellerOffer: string | nu
     : `Seller offer is ${absoluteDifference} lower than your request.`;
 }
 
+function privateOfferAmountForSide(offer: Pick<PrivateOffer, "seller_amount" | "total_price">, side: "buyer" | "seller") {
+  return side === "seller" ? offer.seller_amount ?? offer.total_price : offer.total_price;
+}
+
 const completedOrderItemStatuses = new Set(["unavailable", "payout_paid", "refunded", "expired", "cancelled"]);
 
 function isBuyerOrderHistory(order: BuyerOrder) {
@@ -849,7 +853,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
       } else if (values.action === "clear_closed_offer_threads") {
         onNotice("All closed private offers were cleared from your view.");
       } else {
-        onNotice("Private offer sent. The buyer can review it in their account.");
+        onNotice(result.emailSent
+          ? "Private offer sent, and the buyer was notified by email."
+          : "Private offer sent. The buyer’s email notification is queued for delivery or automatic retry.");
       }
       return true;
     } catch (error) {
@@ -1559,7 +1565,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
             {visibleSellerPrivateThreads.map((thread) => { const latest = thread.offers[thread.offers.length - 1]; const remaining = Math.max(0, 3 - thread.attempt_count); return <button type="button" className="commerce-private-card" key={thread.id} onClick={() => setSelectedPrivateThreadId(thread.id)}>
               {latest?.signed_image_url ? <Image className="commerce-private-card-image" src={latest.signed_image_url} alt={`${latest.produce_name} private offer`} width={90} height={90} unoptimized /> : <span className="commerce-private-card-image-placeholder" aria-hidden="true">M</span>}
               <span className="commerce-private-card-main"><span className="commerce-private-card-role">Seller · Request #{thread.request_id}</span><strong>{latest?.produce_name ?? thread.request?.produce_name ?? "Private offer"}</strong><span>Buyer request</span><span className="commerce-private-card-action">View request vs. offer comparison →</span></span>
-              <span className="commerce-private-card-side">{latest && <span className="commerce-private-card-price">{amount(latest.total_price, latest.currency)}</span>}<span className="commerce-private-card-status">{privateOfferStatusLabel(latest?.status ?? thread.state, "seller", thread.close_reason, thread.state)}</span>{latest?.status === "awaiting_buyer_checkout" && latest.checkout_deadline && <span className="commerce-private-card-meta">Checkout deadline: {new Date(latest.checkout_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</span>}<span className="commerce-private-card-meta">Attempt {thread.attempt_count}/3 · {remaining} remaining</span></span>
+              <span className="commerce-private-card-side">{latest && <span className="commerce-private-card-price">{amount(privateOfferAmountForSide(latest, "seller"), latest.currency)}</span>}<span className="commerce-private-card-status">{privateOfferStatusLabel(latest?.status ?? thread.state, "seller", thread.close_reason, thread.state)}</span>{latest?.status === "awaiting_buyer_checkout" && latest.checkout_deadline && <span className="commerce-private-card-meta">Checkout deadline: {new Date(latest.checkout_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</span>}<span className="commerce-private-card-meta">Attempt {thread.attempt_count}/3 · {remaining} remaining</span></span>
             </button>; })}
           </div>
           {!visibleSellerPrivateThreads.length && <p className="commerce-note">No offers sent as a seller match the current filter.</p>}
@@ -1851,13 +1857,13 @@ export default function CommercePanel({ onNotice, onCounters }: {
             ? <div className="private-offer-comparison">
                 {selectedPrivateThread.side === "buyer"
                   ? <div className="private-offer-compare-column"><span className="private-offer-compare-title">Your original request</span><strong>{selectedPrivateThread.request.produce_name}</strong><span>{selectedPrivateThread.request.weight} {formatWeightUnit(selectedPrivateThread.request.unit)}</span><span>{produceDetails(selectedPrivateThread.request.color, selectedPrivateThread.request.quality)}</span><span>Location: {selectedPrivateThread.request.location}</span><strong className="private-offer-request-price">Your requested offer: {amount(selectedPrivateThread.request.offer, selectedPrivateThread.request.currency)}</strong></div>
-                  : <div className="private-offer-compare-column"><span className="private-offer-compare-title">Your offer</span><strong>{offer.produce_name}</strong><span>{offer.weight} {formatWeightUnit(offer.unit)}</span><span>{produceDetails(offer.color, offer.quality)}</span><span>Location: {offer.district}, {offer.region}, {offer.country}</span><strong className="private-offer-total-price">Seller’s offer — buyer should pay a total of: {amount(offer.total_price, offer.currency)}</strong></div>}
+                  : <div className="private-offer-compare-column"><span className="private-offer-compare-title">Your offer</span><strong>{offer.produce_name}</strong><span>{offer.weight} {formatWeightUnit(offer.unit)}</span><span>{produceDetails(offer.color, offer.quality)}</span><span>Location: {offer.district}, {offer.region}, {offer.country}</span><strong className="private-offer-total-price">Your price: {amount(privateOfferAmountForSide(offer, "seller"), offer.currency)}</strong></div>}
                 {selectedPrivateThread.side === "buyer"
                   ? <div className="private-offer-compare-column"><span className="private-offer-compare-title">Seller’s offer</span><strong>{offer.produce_name}</strong><span>{offer.weight} {formatWeightUnit(offer.unit)}</span><span>{produceDetails(offer.color, offer.quality)}</span><span>Location: {offer.district}, {offer.region}, {offer.country}</span><strong className="private-offer-total-price">Seller’s offer — buyer should pay a total of: {amount(offer.total_price, offer.currency)}</strong></div>
                   : <div className="private-offer-compare-column"><span className="private-offer-compare-title">Buyer’s original request</span><strong>{selectedPrivateThread.request.produce_name}</strong><span>{selectedPrivateThread.request.weight} {formatWeightUnit(selectedPrivateThread.request.unit)}</span><span>{produceDetails(selectedPrivateThread.request.color, selectedPrivateThread.request.quality)}</span><span>Location: {selectedPrivateThread.request.location}</span><strong className="private-offer-request-price">Buyer’s requested offer: {amount(selectedPrivateThread.request.offer, selectedPrivateThread.request.currency)}</strong></div>}
-                {selectedPrivateThread.request.currency === offer.currency && <p className="private-offer-difference">{offerDifference(selectedPrivateThread.request.offer, offer.total_price, offer.currency, selectedPrivateThread.side)}</p>}
+                {selectedPrivateThread.request.currency === offer.currency && <p className="private-offer-difference">{offerDifference(selectedPrivateThread.request.offer, privateOfferAmountForSide(offer, selectedPrivateThread.side), offer.currency, selectedPrivateThread.side)}</p>}
               </div>
-            : <p>Seller’s offer — buyer should pay a total of: <strong>{amount(offer.total_price, offer.currency)}</strong>{offer.seller_amount !== undefined && offer.platform_fee_amount !== undefined ? ` · Seller price ${amount(offer.seller_amount, offer.currency)} + Mazaomarket fee ${amount(offer.platform_fee_amount, offer.currency)}` : ""}</p>}
+            : <p>{selectedPrivateThread.side === "seller" ? "Your price:" : "Seller’s offer — buyer should pay a total of:"} <strong>{amount(privateOfferAmountForSide(offer, selectedPrivateThread.side), offer.currency)}</strong></p>}
           {selectedPrivateThread.side === "buyer" && offer.status === "pending" && <div className="commerce-private-actions"><button className="button button-dark" type="button" onClick={() => { setAcceptOffer(offer); setAcceptRequestOffer(selectedPrivateThread.request?.offer ?? null); setAcceptRequestCurrency(selectedPrivateThread.request?.currency ?? offer.currency); setAcceptRequestDetails(selectedPrivateThread.request); }}>Accept to buy</button><button className="button button-outline" type="button" onClick={() => { setDeclineOffer(offer); setDeclineReason(""); setDeclineExplanation(""); }}>Decline offer</button></div>}
           {selectedPrivateThread.side === "seller" && offer.status === "declined" && <p className="commerce-warning"><strong>Buyer declined:</strong> {offer.decline_reason}{offer.decline_explanation ? ` — ${offer.decline_explanation}` : ""}<br />Remaining offer attempts: {Math.max(0, 3 - offer.attempt_number)}.</p>}
           {selectedPrivateThread.side === "seller" && (offer.status === "accepted" || offer.status === "awaiting_buyer_checkout") && <p className="commerce-note"><strong>Buyer accepted your offer.</strong> The buyer can now enter delivery details.</p>}

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { getWebsiteAccountId } from "@/lib/website-session";
+import { sendMarketplacePrivateOfferEmail } from "@/lib/marketplace-private-offer-email";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { isWeightUnit } from "@/lib/weight-units";
 
@@ -274,7 +275,13 @@ export async function POST(request: Request) {
         await admin.storage.from("produce-images").remove([imagePath]);
         return fail(error);
       }
-      return NextResponse.json({ ok: true, offerId });
+      let emailSent = false;
+      try {
+        emailSent = await sendMarketplacePrivateOfferEmail(admin, offerId);
+      } catch (emailError) {
+        console.error(`Immediate private offer notification failed for offer ${offerId}`, emailError);
+      }
+      return NextResponse.json({ ok: true, offerId, emailSent });
     }
 
     if (action === "decide_offer") {

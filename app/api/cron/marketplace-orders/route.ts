@@ -5,8 +5,8 @@ import { sendGmailEmail } from "@/lib/gmail";
 import { sendPendingSellerAvailabilityEmails } from "@/lib/marketplace-availability-email";
 import { sendPendingMarketplacePaymentEmails } from "@/lib/marketplace-payment-emails";
 import { sendPendingMarketplaceOrderStatusEmails } from "@/lib/marketplace-order-status-emails";
+import { sendMarketplacePrivateOfferEmail } from "@/lib/marketplace-private-offer-email";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-import { getPublicAppUrl } from "@/lib/public-app-url";
 
 export const maxDuration = 300;
 
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 
     const offerClaimCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const { data: pendingPrivateOffers, error: pendingPrivateOffersError } = await admin.from("marketplace_private_offers")
-      .select("id, thread_id, produce_name, total_price, currency")
+      .select("id")
       .eq("status", "pending")
       .is("buyer_offer_email_sent_at", null)
       .or(`buyer_offer_email_claimed_at.is.null,buyer_offer_email_claimed_at.lt.${offerClaimCutoff}`)
@@ -51,61 +51,11 @@ export async function GET(request: Request) {
     if (pendingPrivateOffersError) throw pendingPrivateOffersError;
 
     for (const offer of pendingPrivateOffers ?? []) {
-      const claimedAt = new Date().toISOString();
-      const { data: claimedOffer, error: claimError } = await admin.from("marketplace_private_offers")
-        .update({ buyer_offer_email_claimed_at: claimedAt })
-        .eq("id", offer.id)
-        .eq("status", "pending")
-        .is("buyer_offer_email_sent_at", null)
-        .or(`buyer_offer_email_claimed_at.is.null,buyer_offer_email_claimed_at.lt.${offerClaimCutoff}`)
-        .select("id")
-        .maybeSingle();
-      if (claimError) throw claimError;
-      if (!claimedOffer) continue;
-
       try {
-        const { data: thread, error: threadError } = await admin.from("marketplace_private_offer_threads")
-          .select("buyer_id, seller_id")
-          .eq("id", offer.thread_id)
-          .maybeSingle();
-        if (threadError) throw threadError;
-        if (!thread) throw new Error("The private-offer thread no longer exists.");
-
-        const { data: accounts, error: accountsError } = await admin.from("website_accounts")
-          .select("id, email, username, display_name")
-          .in("id", [thread.buyer_id, thread.seller_id]);
-        if (accountsError) throw accountsError;
-        const buyer = (accounts ?? []).find((account) => account.id === thread.buyer_id);
-        const seller = (accounts ?? []).find((account) => account.id === thread.seller_id);
-        if (!buyer?.email) throw new Error("The buyer email address is unavailable.");
-
-        const signInUrl = new URL("/", getPublicAppUrl());
-        signInUrl.searchParams.set("signin", "1");
-        signInUrl.searchParams.set("returnTo", "orders");
-        await sendGmailEmail({
-          to: buyer.email,
-          subject: `New private produce offer from ${seller?.username ?? "a Mazaomarket seller"}`,
-          text: `Hello ${buyer.display_name ?? "buyer"},\n\n${seller?.username ?? "A seller"} has sent you a private offer for ${offer.produce_name}. The total price is ${offer.currency} ${Number(offer.total_price).toLocaleString("en-US")}.\n\nSign in and open Orders and Cart > Offers to review the product details and quality certificate (if provided), then accept or decline the offer. Accepting does not charge you; follow the checkout steps to create the order, then submit payment proof for verification from Orders and Cart > Buying.\n\n${signInUrl.toString()}\n\nMazaomarket`,
-        });
-        const { error: sentUpdateError } = await admin.from("marketplace_private_offers")
-          .update({
-            buyer_offer_email_sent_at: new Date().toISOString(),
-            buyer_offer_email_claimed_at: null,
-          })
-          .eq("id", offer.id)
-          .eq("buyer_offer_email_claimed_at", claimedAt)
-          .is("buyer_offer_email_sent_at", null);
-        if (sentUpdateError) throw sentUpdateError;
-        sentCount += 1;
+        if (await sendMarketplacePrivateOfferEmail(admin, offer.id)) sentCount += 1;
       } catch (error) {
         emailFailures += 1;
         console.error(`Private offer notification failed for offer ${offer.id}`, error);
-        const { error: releaseError } = await admin.from("marketplace_private_offers")
-          .update({ buyer_offer_email_claimed_at: null })
-          .eq("id", offer.id)
-          .eq("buyer_offer_email_claimed_at", claimedAt)
-          .is("buyer_offer_email_sent_at", null);
-        if (releaseError) console.error("Could not release failed private offer email claim for retry.", releaseError);
       }
     }
 
