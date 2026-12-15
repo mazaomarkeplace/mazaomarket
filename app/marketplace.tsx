@@ -133,7 +133,7 @@ type WebsiteAccountProfile = {
   delivery_address: string | null;
 };
 type BuyerContactDetails = { buyer: string; location: string; email: string; phone: string };
-type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
+type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; middle_name?: string | null; sex?: "male" | "female" | "prefer_not_to_say" | null; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
 type WebsiteDraft = { kind: "seller" | "buyer"; payload: Record<string, string | number>; image_path: string | null; image_url?: string; image_gallery_paths?: string[]; image_gallery_urls?: string[]; updated_at: string };
 type SalesLedgerTotals = Record<Currency, { transactions: number; grossSales: number; sellerAmount: number; marketplaceFee: number; subscriptionRevenue: number }>;
@@ -149,7 +149,7 @@ type SubscriptionPlan = { id: string; months: number; price_tzs: string | number
 type SubscriptionPaymentMethod = { method: string; accountNumber: string; holderName?: string };
 type AccountSubscription = { id: string; website_user_id?: string; plan_id: string | null; months: number; currency: Currency; amount: string; status: "pending" | "active" | "expired" | "rejected"; requested_at: string; starts_at: string | null; expires_at: string | null; paid_at: string | null; payment_reference?: string | null; payment_receipt_url?: string | null; review_note?: string | null; account?: { display_name: string; username: string; email: string } | null };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
-type Dialog = "create" | "signin" | "forgot-password" | "nin-required" | "seller-market-edit" | "listing-details" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
+type Dialog = "create" | "signin" | "forgot-password" | "account-details-required" | "seller-market-edit" | "listing-details" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
 
 function parseEstimatedDeliveryDays(value: unknown): EstimatedDeliveryDays {
   const days = Number(value);
@@ -1318,6 +1318,8 @@ export default function Marketplace() {
   const [userId, setUserId] = useState("");
   const [websiteAccountType, setWebsiteAccountType] = useState<WebsiteAccountType | null>(null);
   const [registrationAccountType, setRegistrationAccountType] = useState<WebsiteAccountType | null>(null);
+  const [websiteAccountDetailsRequired, setWebsiteAccountDetailsRequired] = useState(false);
+  const [websitePersonalDetailsRequired, setWebsitePersonalDetailsRequired] = useState(false);
   const [websiteNinRequired, setWebsiteNinRequired] = useState(false);
   const [accountOrderStatusChannel, setAccountOrderStatusChannel] = useState("");
   const [marketplaceOrdersNeedingAction, setMarketplaceOrdersNeedingAction] = useState(0);
@@ -2074,14 +2076,18 @@ export default function Marketplace() {
         if (!active) return;
         if (result?.account) {
           setWebsiteAccountType(parseWebsiteAccountType(result.account.account_type));
+          const accountDetailsRequired = result.accountDetailsRequired === true;
+          const personalDetailsRequired = result.personalDetailsRequired === true;
           const ninRequired = result.ninRequired === true;
+          setWebsiteAccountDetailsRequired(accountDetailsRequired);
+          setWebsitePersonalDetailsRequired(personalDetailsRequired);
           setWebsiteNinRequired(ninRequired);
-          if (ninRequired) {
+          if (accountDetailsRequired) {
             setRole(null);
-            setDialog("nin-required");
+            setDialog("account-details-required");
           } else {
             setRole((current) => current ?? "user");
-            setDialog((current) => current === "nin-required" ? null : current);
+            setDialog((current) => current === "account-details-required" ? null : current);
           }
           return;
         }
@@ -2091,6 +2097,8 @@ export default function Marketplace() {
         setUserId("");
         setWebsiteAccountType(null);
         setRole(null);
+        setWebsiteAccountDetailsRequired(false);
+        setWebsitePersonalDetailsRequired(false);
         setWebsiteNinRequired(false);
         setStaffPermissions([]);
         setStaffRoles([]);
@@ -2447,24 +2455,32 @@ export default function Marketplace() {
             staffAccessCache.current = null;
             const response = await fetchWithWebsiteSession("/api/auth/website-session", { cache: "no-store" });
             const result = response.ok ? await response.json() : null;
+            const accountDetailsRequired = Boolean(result?.account && result.accountDetailsRequired);
+            const personalDetailsRequired = Boolean(result?.account && result.personalDetailsRequired);
             const ninRequired = Boolean(result?.account && result.ninRequired);
-            hasWebsiteAccount = Boolean(result?.account && !ninRequired);
+            hasWebsiteAccount = Boolean(result?.account && !accountDetailsRequired);
             if (!result?.account) clearWebsiteSessionToken();
             if (active) {
               setUser(result?.account?.username ?? "");
               setDisplayName(result?.account?.display_name ?? "");
               setUserId(result?.account?.id ?? "");
               setWebsiteAccountType(parseWebsiteAccountType(result?.account?.account_type));
+              setWebsiteAccountDetailsRequired(accountDetailsRequired);
+              setWebsitePersonalDetailsRequired(personalDetailsRequired);
               setWebsiteNinRequired(ninRequired);
-              setRole(result?.account && !ninRequired ? "user" : null);
-              if (ninRequired) setDialog("nin-required");
+              setRole(result?.account && !accountDetailsRequired ? "user" : null);
+              if (accountDetailsRequired) setDialog("account-details-required");
               setStaffAccessStatus("idle");
               setStaffPermissions([]);
               setStaffRoles([]);
-              if (!result?.account) setWebsiteNinRequired(false);
+              if (!result?.account) {
+                setWebsiteAccountDetailsRequired(false);
+                setWebsitePersonalDetailsRequired(false);
+                setWebsiteNinRequired(false);
+              }
               if (!result?.account) setCertificates({});
             }
-            if (result?.account && !ninRequired) {
+            if (result?.account && !accountDetailsRequired) {
               const certificateResponse = await fetchWithWebsiteSession("/api/website-certificates", { cache: "no-store" });
               if (certificateResponse.ok) {
                 const certificateResult = await certificateResponse.json();
@@ -4961,6 +4977,7 @@ export default function Marketplace() {
           }
           : {
             firstName: form.get("firstName"), surname: form.get("surname"),
+            middleName: form.get("middleName"), sex: form.get("sex"),
             nin: form.get("nin"),
           };
         const response = await fetch("/api/auth/website-account", {
@@ -4986,38 +5003,44 @@ export default function Marketplace() {
       setNotice("Account creation is unavailable until the account service is connected.");
     });
   };
-  const completeWebsiteNin = async (event: FormEvent<HTMLFormElement>) => {
+  const completeWebsiteAccountDetails = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const nin = String(form.get("nin") ?? "").trim();
-    if (!isTanzaniaNinFormat(nin)) {
+    if (websiteNinRequired && !isTanzaniaNinFormat(nin)) {
       setNotice("Enter your 20-digit Tanzania NIDA NIN.");
       return;
     }
-    await withProgress("website-nin-save", async () => {
+    await withProgress("website-account-details-save", async () => {
       try {
-        const response = await fetchWithWebsiteSession("/api/auth/website-account/nin", {
+        const response = await fetchWithWebsiteSession("/api/auth/website-account/profile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ nin }),
+          body: JSON.stringify({
+            middleName: form.get("middleName"),
+            sex: form.get("sex"),
+            ...(websiteNinRequired ? { nin } : {}),
+          }),
         });
         const result = await response.json();
         if (!response.ok || result.saved !== true) {
-          throw new Error(result.error ?? "Could not save your NIN.");
+          throw new Error(result.error ?? "Could not save your account details.");
         }
+        setWebsiteAccountDetailsRequired(false);
+        setWebsitePersonalDetailsRequired(false);
         setWebsiteNinRequired(false);
         setRole("user");
-        setNotice("NIN saved. Your account is ready.");
+        setNotice("Your account details are saved. Your account is ready.");
         const shouldOpenOrders = returnToOrdersAfterSignIn.current;
         returnToOrdersAfterSignIn.current = false;
         setDialog(shouldOpenOrders ? "commerce" : null);
         try {
           await Promise.all([refreshCertificates(), refreshRemoteListings(true)]);
         } catch (error) {
-          setNotice(error instanceof Error ? `NIN saved, but account data could not be refreshed: ${error.message}` : "NIN saved, but account data could not be refreshed.");
+          setNotice(error instanceof Error ? `Account details were saved, but account data could not be refreshed: ${error.message}` : "Account details were saved, but account data could not be refreshed.");
         }
       } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Could not save your NIN.");
+        setNotice(error instanceof Error ? error.message : "Could not save your account details.");
       }
     });
   };
@@ -5035,7 +5058,7 @@ export default function Marketplace() {
       let signedInRole: "user" | "admin" | "staff" = "user";
       if (isSupabaseConfigured) {
         try {
-          let websiteAccount: { id: string; username: string; displayName: string; accountType: WebsiteAccountType; accessToken: string; ninRequired: boolean } | null = null;
+          let websiteAccount: { id: string; username: string; displayName: string; accountType: WebsiteAccountType; accessToken: string; ninRequired: boolean; personalDetailsRequired: boolean; accountDetailsRequired: boolean } | null = null;
           if (normalizeWebsiteAccountUsername(username)) {
             const websiteResponse = await fetch("/api/auth/website-login", {
               method: "POST",
@@ -5047,7 +5070,8 @@ export default function Marketplace() {
               const accountType = parseWebsiteAccountType(websiteResult.accountType);
               if (typeof websiteResult.id !== "string" || typeof websiteResult.username !== "string"
                 || typeof websiteResult.displayName !== "string" || typeof websiteResult.accessToken !== "string"
-                || typeof websiteResult.ninRequired !== "boolean" || !accountType) {
+                || typeof websiteResult.ninRequired !== "boolean" || typeof websiteResult.personalDetailsRequired !== "boolean"
+                || typeof websiteResult.accountDetailsRequired !== "boolean" || !accountType) {
                 throw new Error("Website sign-in returned an invalid response.");
               }
               websiteAccount = {
@@ -5057,6 +5081,8 @@ export default function Marketplace() {
                 accountType,
                 accessToken: websiteResult.accessToken,
                 ninRequired: websiteResult.ninRequired,
+                personalDetailsRequired: websiteResult.personalDetailsRequired,
+                accountDetailsRequired: websiteResult.accountDetailsRequired,
               };
             }
           }
@@ -5067,15 +5093,17 @@ export default function Marketplace() {
             setDisplayName(websiteAccount.displayName);
             setUserId(websiteAccount.id);
             setWebsiteAccountType(parseWebsiteAccountType(websiteAccount.accountType));
+            setWebsiteAccountDetailsRequired(websiteAccount.accountDetailsRequired);
+            setWebsitePersonalDetailsRequired(websiteAccount.personalDetailsRequired);
             setWebsiteNinRequired(websiteAccount.ninRequired);
-            setRole(websiteAccount.ninRequired ? null : "user");
+            setRole(websiteAccount.accountDetailsRequired ? null : "user");
             setStaffAccessStatus("idle");
             setStaffPermissions([]);
             setStaffRoles([]);
             formElement.reset();
-            if (websiteAccount.ninRequired) {
-              setDialog("nin-required");
-              setNotice("Add your NIDA NIN to continue.");
+            if (websiteAccount.accountDetailsRequired) {
+              setDialog("account-details-required");
+              setNotice("Complete your account details to continue.");
               return;
             }
             setNotice("Signed in successfully.");
@@ -5196,6 +5224,8 @@ export default function Marketplace() {
     setUserId("");
     setWebsiteAccountType(null);
     setRole(null);
+    setWebsiteAccountDetailsRequired(false);
+    setWebsitePersonalDetailsRequired(false);
     setWebsiteNinRequired(false);
     setStaffChatUnreadCount(0);
     staffAccessCache.current = null;
@@ -6541,7 +6571,11 @@ export default function Marketplace() {
               {role === "admin" && <div className="admin-account-contact-details">
                 <small><strong>Phone:</strong> {account.phone || "No phone number"}</small>
                 <small><strong>Email:</strong> {account.email || "Not recorded"}</small>
-                {account.account_type !== "company" && <small><strong>NIDA NIN:</strong> {account.nin || "Not recorded"}</small>}
+                {account.account_type !== "company" && <>
+                  <small><strong>Middle name:</strong> {account.middle_name || "Not recorded"}</small>
+                  <small><strong>Sex:</strong> {account.sex === "prefer_not_to_say" ? "Prefer not to say" : account.sex ? account.sex === "male" ? "Male" : "Female" : "Not recorded"}</small>
+                  <small><strong>NIDA NIN:</strong> {account.nin || "Not recorded"}</small>
+                </>}
               </div>}
               <div className="admin-account-counts">
                 <span><strong>{totalPosts}</strong> total posted</span>
@@ -6904,7 +6938,7 @@ export default function Marketplace() {
     </div>
 
     {notice && <div className="toast" role="status"><span className="toast-mark"><Check size={15} /></span>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={15} /></button></div>}
-    {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteNinRequired && event.target === event.currentTarget) { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteNinRequired && <button ref={dialog === "listing-details" ? listingDetailsCloseButton : undefined} className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); }}><X size={19} /></button>}    <div className="dialog-brand"><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
+    {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteAccountDetailsRequired && event.target === event.currentTarget) { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteAccountDetailsRequired && <button ref={dialog === "listing-details" ? listingDetailsCloseButton : undefined} className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); }}><X size={19} /></button>}    <div className="dialog-brand"><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
       {dialog === "signout" && <><div className="dialog-kicker">ACCOUNT</div><h2 id="dialog-title">Sign out?</h2><p className="dialog-copy">Are you sure you want to sign out?</p><div className="signout-actions"><button className="button button-outline" type="button" onClick={() => setDialog(null)}>Cancel</button><button className="button button-dark" type="button" disabled={busyActions.has("account-signout")} onClick={() => void withProgress("account-signout", signOut)}>{busyActions.has("account-signout") ? "Signing out…" : "Sign out"}</button></div></>}
       {dialog === "listing-details" && listingDetailsSeller && (() => {
         const availableWeight = Number(listingDetailsSeller.available_weight ?? listingDetailsSeller.weight);
@@ -6931,15 +6965,26 @@ export default function Marketplace() {
           </dl>
         </>;
       })()}
-      {dialog === "nin-required" && <>
+      {dialog === "account-details-required" && <>
         <div className="dialog-kicker">ACCOUNT VERIFICATION</div>
-        <h2 id="dialog-title">Add your NIN to continue.</h2>
-        <p className="dialog-copy">Your account needs a Tanzania NIDA NIN before you can continue using Mazaomarket.</p>
-        <form className="form-stack" onSubmit={completeWebsiteNin}>
-          <label className="field-label">Tanzania National Identification Number (NIN)
+        <h2 id="dialog-title">Complete your account details to continue.</h2>
+        <p className="dialog-copy">Enter the missing details below to continue using Mazaomarket.</p>
+        <form className="form-stack" onSubmit={completeWebsiteAccountDetails}>
+          {websitePersonalDetailsRequired && <>
+            <Field label="Middle name" name="middleName" required maxLength={100} autoComplete="additional-name" />
+            <label className="field-label">Sex
+              <select className="text-input" name="sex" required defaultValue="">
+                <option value="" disabled>Choose an option</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="prefer_not_to_say">Prefer not to say</option>
+              </select>
+            </label>
+          </>}
+          {websiteNinRequired && <label className="field-label">Tanzania National Identification Number (NIN)
             <input className="text-input" name="nin" type="text" required autoComplete="off" inputMode="numeric" pattern="[0-9]{20}" minLength={20} maxLength={20} title="Enter your 20-digit Tanzania NIDA NIN." placeholder="20 digits" />
-          </label>
-          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("website-nin-save")}>{busyActions.has("website-nin-save") ? "Saving…" : "Save NIN and continue"}</button>
+          </label>}
+          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("website-account-details-save")}>{busyActions.has("website-account-details-save") ? "Saving…" : "Save and continue"}</button>
         </form>
         <button className="switch-dialog" type="button" onClick={() => void signOut()}>Sign out instead</button>
       </>}
@@ -7052,7 +7097,16 @@ export default function Marketplace() {
                 <form className="form-stack form-scroll create-account-form" onSubmit={createAccount}>
                   {registrationAccountType !== "company"
                     ? <>
-                      <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Surname" name="surname" required autoComplete="family-name" /></div>
+                      <div className="field-row"><Field label="First name" name="firstName" required autoComplete="given-name" /><Field label="Middle name" name="middleName" required maxLength={100} autoComplete="additional-name" /></div>
+                      <Field label="Surname" name="surname" required autoComplete="family-name" />
+                      <label className="field-label">Sex
+                        <select className="text-input" name="sex" required defaultValue="">
+                          <option value="" disabled>Choose an option</option>
+                          <option value="male">Male</option>
+                          <option value="female">Female</option>
+                          <option value="prefer_not_to_say">Prefer not to say</option>
+                        </select>
+                      </label>
                       <Field label="Email address" name="email" type="email" required autoComplete="email" />
                       <Field label="Phone number" name="phone" type="tel" required autoComplete="tel" />
                       <label className="field-label">Tanzania National Identification Number (NIN)

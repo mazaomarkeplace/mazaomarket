@@ -12,6 +12,8 @@ type WebsiteAccountRow = {
   display_name: string;
   username: string;
   account_type: "individual_trader" | "farmer_producer" | "company";
+  middle_name?: string | null;
+  sex?: "male" | "female" | "prefer_not_to_say" | null;
   company_name?: string | null;
   company_registration_number?: string | null;
   company_representative_name?: string | null;
@@ -81,7 +83,7 @@ export async function GET(request: Request) {
     if (!admin) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     const staff = await getStaffAccess(request, "accounts");
     const accountColumns = "id, display_name, username, account_type, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked";
-    const adminAccountColumns = "id, display_name, username, account_type, company_name, company_registration_number, company_representative_name, delivery_country, delivery_region, delivery_district, delivery_address, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, nin";
+    const adminAccountColumns = "id, display_name, username, account_type, middle_name, sex, company_name, company_registration_number, company_representative_name, delivery_country, delivery_region, delivery_district, delivery_address, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, nin";
     const accountClient = createTypedSupabaseAdminClient<WebsiteAccountNinDatabase>();
     const accountsQuery = staff
       ? accountClient.from("website_accounts").select(accountColumns).order("created_at", { ascending: false }).returns<WebsiteAccountRow[]>()

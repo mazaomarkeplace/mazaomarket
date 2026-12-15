@@ -16,6 +16,8 @@ create table if not exists public.website_accounts (
   email text not null unique,
   phone text,
   nin text,
+  middle_name text,
+  sex text,
   account_type text not null default 'individual_trader' check (account_type in ('individual_trader', 'farmer_producer', 'company')),
   company_name text,
   company_registration_number text,
@@ -30,6 +32,8 @@ alter table public.website_accounts
   add column if not exists company_name text,
   add column if not exists company_registration_number text,
   add column if not exists company_representative_name text,
+  add column if not exists middle_name text,
+  add column if not exists sex text,
   add column if not exists delivery_country text,
   add column if not exists delivery_region text,
   add column if not exists delivery_district text,
@@ -46,6 +50,19 @@ where account_type = 'individual';
 alter table public.website_accounts
   add constraint website_accounts_account_type_check
   check (account_type in ('individual_trader', 'farmer_producer', 'company'));
+
+alter table public.website_accounts
+  drop constraint if exists website_accounts_middle_name_check,
+  drop constraint if exists website_accounts_sex_check,
+  drop constraint if exists website_accounts_company_personal_details_check;
+
+alter table public.website_accounts
+  add constraint website_accounts_middle_name_check
+    check (middle_name is null or char_length(btrim(middle_name)) between 1 and 100),
+  add constraint website_accounts_sex_check
+    check (sex is null or sex in ('male', 'female', 'prefer_not_to_say')),
+  add constraint website_accounts_company_personal_details_check
+    check (account_type <> 'company' or (middle_name is null and sex is null));
 
 create unique index if not exists website_accounts_company_registration_number_unique
   on public.website_accounts (lower(btrim(company_registration_number)))
