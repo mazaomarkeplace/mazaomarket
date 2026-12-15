@@ -36,6 +36,7 @@ function positiveNumber(values: Record<string, unknown>, key: string) {
 }
 
 function parseEstimatedDeliveryDaysChoice(value: unknown): 1 | 2 | 3 | null {
+  if (value == null || value === "") return 1;
   if (value === 1 || value === "1") return 1;
   if (value === 2 || value === "2") return 2;
   if (value === 3 || value === "3") return 3;
@@ -417,7 +418,7 @@ export async function POST(request: Request) {
       ? unitInput
       : text(values, "minimum_purchase_unit", 10);
     const estimatedDeliveryDaysValue = values.estimated_delivery_days;
-    const estimatedDeliveryDaysChoice = estimatedDeliveryDaysValue == null ? 1 : parseEstimatedDeliveryDaysChoice(estimatedDeliveryDaysValue);
+    const estimatedDeliveryDaysChoice = parseEstimatedDeliveryDaysChoice(estimatedDeliveryDaysValue);
     const normalizedWeight = weightInput !== null && isWeightUnit(unitInput) ? normalizeWeight(weightInput, unitInput) : null;
     const normalizedMinimumPurchase = minimumPurchaseWeightInput !== null && isWeightUnit(minimumPurchaseUnitInput)
       ? normalizeWeight(minimumPurchaseWeightInput, minimumPurchaseUnitInput)
