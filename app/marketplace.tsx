@@ -6575,6 +6575,12 @@ export default function Marketplace() {
                   <small><strong>Middle name:</strong> {account.middle_name || "Not recorded"}</small>
                   <small><strong>Sex:</strong> {account.sex === "prefer_not_to_say" ? "Prefer not to say" : account.sex ? account.sex === "male" ? "Male" : "Female" : "Not recorded"}</small>
                   <small><strong>NIDA NIN:</strong> {account.nin || "Not recorded"}</small>
+                  <small><strong>Address:</strong> {
+                    [account.delivery_address, account.delivery_district, account.delivery_region, account.delivery_country]
+                      .map((part) => part?.trim())
+                      .filter((part): part is string => Boolean(part))
+                      .join(", ") || "Not recorded"
+                  }</small>
                 </>}
               </div>}
               <div className="admin-account-counts">

@@ -51,6 +51,18 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
+function uniqueAddressParts(parts: (string | null | undefined)[]) {
+  const seen = new Set<string>();
+  return parts.flatMap((part) => {
+    const value = part?.trim();
+    if (!value) return [];
+    const key = value.replace(/\s+/g, " ").toLowerCase();
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [value];
+  });
+}
+
 function relatedOrder(item: DispatchItem) {
   return Array.isArray(item.order) ? item.order[0] : item.order;
 }
@@ -192,12 +204,12 @@ export async function sendPendingMarketplacePaymentEmails(orderId?: string) {
     const payoutSummary = [...payoutTotals.entries()]
       .map(([currency, amount]) => `${currency} ${amount.toLocaleString("en-US")}`)
       .join(" · ");
-    const deliveryAddress = [
+    const deliveryAddress = uniqueAddressParts([
       order.delivery_address,
       order.delivery_district,
       order.delivery_region,
       order.delivery_country,
-    ].filter(Boolean).join(", ");
+    ]).join(", ");
 
     try {
       await sendGmailEmail({
