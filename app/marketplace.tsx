@@ -589,6 +589,53 @@ function getBuyerOfferPerUnit(request: Pick<Buyer, "weight" | "unit" | "offer" |
     : `${money(lowRate, request.currency)}–${money(highRate, request.currency).replace(/^(?:TSh|\$) /, "")}`;
   return { rate, unit: formatWeightUnit(request.unit) };
 }
+function BuyerOfferPerUnit({ rate, unit, positionStyle }: {
+  rate: string;
+  unit: string;
+  positionStyle: ReturnType<typeof getMarketplaceCardPositionProperties>;
+}) {
+  const valueRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const value = valueRef.current;
+    const rateElement = value?.querySelector<HTMLElement>(".buyer-offer-unit-rate");
+    const unitElement = value?.querySelector<HTMLElement>(".buyer-offer-unit-label");
+    if (!value || !rateElement || !unitElement) return;
+
+    let lastWidth = value.clientWidth;
+    const fitValue = () => {
+      value.style.removeProperty("font-size");
+      const baseSize = Number.parseFloat(getComputedStyle(value).fontSize);
+      const availableWidth = value.clientWidth;
+      const gap = Number.parseFloat(getComputedStyle(value).columnGap) || 0;
+      if (baseSize <= 0 || availableWidth <= 0) return;
+
+      rateElement.style.flex = "0 0 auto";
+      const rateWidth = rateElement.getBoundingClientRect().width;
+      rateElement.style.removeProperty("flex");
+      const requiredWidth = rateWidth + unitElement.getBoundingClientRect().width + gap;
+      if (requiredWidth > availableWidth) {
+        value.style.fontSize = `${baseSize * availableWidth / requiredWidth * 0.98}px`;
+      }
+      const renderedWidth = value.scrollWidth;
+      if (renderedWidth > availableWidth) {
+        const fittedSize = Number.parseFloat(getComputedStyle(value).fontSize);
+        value.style.fontSize = `${fittedSize * availableWidth / renderedWidth * 0.98}px`;
+      }
+      lastWidth = availableWidth;
+    };
+
+    fitValue();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (Math.abs(entry.contentRect.width - lastWidth) > 0.5) fitValue();
+    });
+    observer.observe(value);
+    return () => observer.disconnect();
+  }, [positionStyle, rate, unit]);
+
+  return <small ref={valueRef} className="buyer-offer-unit-value marketplace-card-positioned" style={positionStyle} title={`${rate} / ${unit}`} data-no-translate><span className="buyer-offer-unit-rate">{rate}</span><span className="buyer-offer-unit-label"> / {unit}</span></small>;
+}
 const formatTanzaniaDateTime = (value: string | null | undefined) =>
   value ? new Date(value).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "—";
 const produceDetails = (variety: string | null | undefined, grade: string | null | undefined) => {
@@ -7138,7 +7185,7 @@ export default function Marketplace() {
             <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "produceName")} data-no-translate>{request.produce}</span></h3>
             <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityValue")} data-no-translate>{request.weight} {formatWeightUnit(request.unit)}</strong></div>{request.color && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "varietyLabel")}>VARIETY</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "varietyValue")} data-no-translate>{request.color}</strong></div>}{request.shape.trim() && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "otherDetailsLabel")}>OTHER DETAILS</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "otherDetailsValue")} title={`Other details: ${request.shape}`} data-no-translate>{request.shape}</strong></div>}{request.quality && request.quality !== "Not specified" && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "gradeLabel")}>GRADE</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "gradeValue")} data-no-translate>{request.quality}</strong></div>}</div>
             <div className="buyer-card-bottom">
-              <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerLabel")}>TOTAL OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerValue")} data-no-translate>{money(request.offer, request.currency)}</strong>{unitOffer && <small className="buyer-offer-unit-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "unitOfferValue")} title={`${unitOffer.rate} / ${unitOffer.unit}`} data-no-translate><span className="buyer-offer-unit-rate">{unitOffer.rate}</span><span className="buyer-offer-unit-label"> / {unitOffer.unit}</span></small>}</div>
+              <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerLabel")}>TOTAL OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerValue")} data-no-translate>{money(request.offer, request.currency)}</strong>{unitOffer && <BuyerOfferPerUnit rate={unitOffer.rate} unit={unitOffer.unit} positionStyle={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "unitOfferValue")} />}</div>
               {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled
                 ? <span className="private-offer-button marketplace-contact-card marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>
                   {canViewMarketplaceContacts && buyerContacts[request.id]
