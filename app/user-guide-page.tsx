@@ -25,7 +25,7 @@ export default function UserGuidePage() {
 
   const loadGuide = useCallback(async () => {
     try {
-      const response = await fetch("/api/user-guide");
+      const response = await fetch(`/api/user-guide?refresh=${Date.now()}`, { cache: "no-store" });
       const result: unknown = await response.json();
       if (!response.ok) {
         const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
@@ -45,7 +45,7 @@ export default function UserGuidePage() {
       if (document.visibilityState === "visible") void loadGuide();
     };
     const initialLoad = window.setTimeout(refreshIfVisible, 0);
-    const interval = window.setInterval(refreshIfVisible, 5 * 60_000);
+    const interval = window.setInterval(refreshIfVisible, 30_000);
     document.addEventListener("visibilitychange", refreshIfVisible);
     return () => {
       window.clearTimeout(initialLoad);
@@ -62,7 +62,7 @@ export default function UserGuidePage() {
     <header className="user-guide-header">
       <p className="dialog-kicker">BUYER &amp; SELLER GUIDE</p>
       <h1>Mazaomarket User Guide</h1>
-      <p>Instructions for accounts, subscriptions, buying, selling, payments, and order delivery.</p>
+      <p>How to post listings and requests, view eligible contacts, arrange direct trades, and manage older orders.</p>
       <nav className="user-guide-contents" aria-label="Guide languages">
         <a href="#english-guide">English guide</a>
         <a href="#swahili-guide">Mwongozo wa Kiswahili</a>

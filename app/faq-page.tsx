@@ -43,7 +43,7 @@ export default function FaqPage() {
 
   const loadFaq = useCallback(async () => {
     try {
-      const response = await fetch("/api/user-guide");
+      const response = await fetch(`/api/user-guide?refresh=${Date.now()}`, { cache: "no-store" });
       const result: unknown = await response.json();
       if (!response.ok) {
         const message = typeof result === "object" && result !== null && "error" in result && typeof result.error === "string"
@@ -65,7 +65,7 @@ export default function FaqPage() {
       if (document.visibilityState === "visible") void loadFaq();
     };
     const initialLoad = window.setTimeout(refreshIfVisible, 0);
-    const interval = window.setInterval(refreshIfVisible, 5 * 60_000);
+    const interval = window.setInterval(refreshIfVisible, 30_000);
     document.addEventListener("visibilitychange", refreshIfVisible);
     return () => {
       window.clearTimeout(initialLoad);
@@ -82,7 +82,7 @@ export default function FaqPage() {
     <header className="user-guide-header">
       <p className="dialog-kicker">FREQUENTLY ASKED QUESTIONS</p>
       <h1>Quick answers for the produce market.</h1>
-      <p>Find answers about accounts, licences, subscriptions, buying, selling, orders, and payments.</p>
+      <p>Find answers about direct trades, contact visibility, subscriptions, and older orders.</p>
       <nav className="user-guide-contents" aria-label="FAQ languages">
         <a href="#english-faq">English FAQs</a>
         <a href="#swahili-faq">Maswali ya Kiswahili</a>

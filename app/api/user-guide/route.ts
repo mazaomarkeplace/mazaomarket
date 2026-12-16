@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
-export const revalidate = 30;
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -19,7 +19,7 @@ export async function GET() {
       englishFaqContent: data.english_faq_content,
       swahiliFaqContent: data.swahili_faq_content,
       updatedAt: data.updated_at,
-    }, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=30" } });
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not load the public user guide.", error);
     return NextResponse.json({
