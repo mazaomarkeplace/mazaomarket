@@ -36,6 +36,9 @@ export async function POST(request: Request) {
   const deliveryDistrict = typeof values.district === "string" ? values.district.trim() : "";
   const deliveryAddress = typeof values.address === "string" ? values.address.trim() : "";
   const password = typeof values.password === "string" ? values.password : "";
+  if (values.termsAccepted !== true || values.privacySecurityAccepted !== true) {
+    return NextResponse.json({ error: "Accept the Terms and Conditions and Privacy and Security Policy before creating an account." }, { status: 400 });
+  }
   const validIdentity = accountType === "company"
     ? Boolean(companyName && companyName.length <= 160 && companyRegistrationNumber && companyRegistrationNumber.length <= 100
       && companyRepresentativeName && companyRepresentativeName.length <= 120)
@@ -56,6 +59,19 @@ export async function POST(request: Request) {
     if (settings?.account_creation_disabled) {
       return NextResponse.json({ error: "Account creation is suspended for now. Please try again later." }, { status: 403 });
     }
+    const { data: legalDocuments, error: legalDocumentsError } = await admin.from("legal_document_content")
+      .select("english_terms_content, swahili_terms_content, terms_updated_at, english_privacy_security_content, swahili_privacy_security_content, privacy_security_updated_at")
+      .eq("id", 1)
+      .maybeSingle();
+    if (legalDocumentsError || !legalDocuments ||
+      !legalDocuments.english_terms_content.trim() || !legalDocuments.swahili_terms_content.trim() ||
+      !legalDocuments.english_privacy_security_content.trim() || !legalDocuments.swahili_privacy_security_content.trim()) {
+      console.error("Could not verify the current legal documents for account creation.", legalDocumentsError);
+      return NextResponse.json({
+        error: "Account creation is temporarily unavailable because the current legal documents could not be verified.",
+      }, { status: 503 });
+    }
+    const acceptedAt = new Date().toISOString();
     const passwordHash = await hashWebsitePassword(password);
     const displayName = accountType === "company" ? companyName : [firstName, middleName, surname].filter(Boolean).join(" ");
     for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -76,6 +92,10 @@ export async function POST(request: Request) {
         delivery_region: deliveryRegion,
         delivery_district: deliveryDistrict,
         delivery_address: deliveryAddress,
+        terms_accepted_at: acceptedAt,
+        terms_accepted_version: legalDocuments.terms_updated_at,
+        privacy_security_accepted_at: acceptedAt,
+        privacy_security_accepted_version: legalDocuments.privacy_security_updated_at,
         password_hash: passwordHash,
       }).select("id, username").maybeSingle();
       if (data) {
@@ -116,7 +136,8 @@ export async function POST(request: Request) {
       }
     }
     return NextResponse.json({ error: "Could not generate a username. Please try again." }, { status: 503 });
-  } catch {
+  } catch (error) {
+    console.error("Could not create website account.", error);
     return NextResponse.json({ error: "Account creation is temporarily unavailable." }, { status: 503 });
   }
 }

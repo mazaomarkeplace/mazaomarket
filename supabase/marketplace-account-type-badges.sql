@@ -38,7 +38,7 @@ as
 select
   listing.id,
   listing.user_id,
-  listing.website_user_id,
+  (listing.website_user_id is not null) as website_account_seller,
   listing.produce_name,
   listing.color,
   listing.comment,
@@ -53,11 +53,9 @@ select
   listing.platform_fee_amount,
   listing.price,
   listing.currency,
-  listing.seller_name,
   listing.country,
   listing.region,
   listing.district,
-  listing.street,
   listing.image_url,
   listing.image_path,
   listing.image_gallery_paths,
@@ -65,7 +63,6 @@ select
   listing.is_active,
   listing.created_at,
   listing.marketplace_state,
-  listing.review_message,
   exists (
     select 1 from public.website_account_certificates as certificate
     where certificate.website_user_id = listing.website_user_id

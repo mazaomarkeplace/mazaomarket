@@ -16,6 +16,7 @@ import BankInformationPanel from "./bank-information-panel";
 import AdminPaymentInstructions from "./admin-payment-instructions";
 import AdminOrderTimeLimits from "./admin-order-time-limits";
 import AdminUserGuide from "./admin-user-guide";
+import AdminLegalDocuments from "./admin-legal-documents";
 import SupportInbox from "./support-inbox";
 import StaffOrderQueue from "./staff-order-queue";
 import StaffTaskClaim from "./staff-task-claim";
@@ -39,7 +40,7 @@ import { dispatchSupportInboxRealtimeChange, SUPPORT_INBOX_REALTIME_EVENT } from
 
 type Unit = WeightUnit;
 type Currency = "TZS" | "USD";
-type AdminPanel = "review" | "seller-reviews" | "buyer-reviews" | "ledger" | "translations" | "homepage" | "accounts" | "subscriptions" | "listing-fee" | "market-hours" | "marketplace-cards" | "marketplace-mode" | "orders" | "order-disputes" | "buyer-refunds" | "delivery" | "order-time-limits" | "payment-instructions" | "user-guide" | "faq" | "support" | "staff" | "staff-chat";
+type AdminPanel = "review" | "seller-reviews" | "buyer-reviews" | "ledger" | "translations" | "homepage" | "accounts" | "subscriptions" | "listing-fee" | "market-hours" | "marketplace-cards" | "marketplace-mode" | "orders" | "order-disputes" | "buyer-refunds" | "delivery" | "order-time-limits" | "payment-instructions" | "user-guide" | "faq" | "terms" | "privacy-security" | "support" | "staff" | "staff-chat";
 type HomepageHeadline = { id: string; main_phrase: string; accent_phrase: string };
 type PendingTranslationPhrase = { english_phrase: string; taskId: string };
 type AdminTranslationCatalog = { translations: TranslationPair[]; pendingPhrases: PendingTranslationPhrase[] };
@@ -863,7 +864,7 @@ async function loadMarketplaceListings(
       ? row.signed_image_gallery_urls.filter((url: unknown): url is string => typeof url === "string" && Boolean(url))
       : (await Promise.all(imageGalleryPaths.map((path: string) => getSignedProduceImageUrl(supabase, path)))).filter(Boolean);
     return {
-      id: Number(row.id), user_id: row.website_user_id ?? row.user_id, account_type: parseWebsiteAccountType(row.account_type), is_own: ownedSellerListingIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
+      id: Number(row.id), user_id: row.user_id, account_type: parseWebsiteAccountType(row.account_type), is_own: ownedSellerListingIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
       available_weight: row.available_weight == null ? String(row.weight) : String(row.available_weight),
       minimum_purchase_weight: row.minimum_purchase_weight == null ? undefined : String(row.minimum_purchase_weight),
       minimum_purchase_unit: isWeightUnit(row.minimum_purchase_unit) ? row.minimum_purchase_unit : row.unit as Unit,
@@ -875,7 +876,7 @@ async function loadMarketplaceListings(
       seller_price: row.seller_price == null ? undefined : String(row.seller_price),
       platform_fee_rate: row.platform_fee_rate == null ? undefined : Number(row.platform_fee_rate),
       platform_fee_amount: row.platform_fee_amount == null ? undefined : String(row.platform_fee_amount),
-      seller: row.seller_name ?? "", country: row.country, region: row.region, district: row.district,
+      seller: "", country: row.country, region: row.region, district: row.district,
       location: [row.district, row.region, row.country].filter(Boolean).join(", "), email: "", phone: "",
       image, image_path: row.image_path, image_gallery_paths: imageGalleryPaths, image_gallery: imageGallery, accent: "#43866b", status: row.status as SubmissionStatus,
       reservation_status: row.reservation_status ?? null,
@@ -883,7 +884,7 @@ async function loadMarketplaceListings(
       is_active: row.is_active,
       review_message: row.review_message,
       pending_reason: typeof row.pending_reason === "string" ? row.pending_reason : undefined,
-      website_account_seller: Boolean(row.website_user_id),
+      website_account_seller: row.website_account_seller === true,
     } satisfies Seller;
   }));
   const buyers = buyerRows.map((row) => ({
@@ -1339,6 +1340,8 @@ export default function Marketplace() {
   const [userId, setUserId] = useState("");
   const [websiteAccountType, setWebsiteAccountType] = useState<WebsiteAccountType | null>(null);
   const [registrationAccountType, setRegistrationAccountType] = useState<WebsiteAccountType | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacySecurityAccepted, setPrivacySecurityAccepted] = useState(false);
   const [websiteAccountDetailsRequired, setWebsiteAccountDetailsRequired] = useState(false);
   const [websitePersonalDetailsRequired, setWebsitePersonalDetailsRequired] = useState(false);
   const [websiteNinRequired, setWebsiteNinRequired] = useState(false);
@@ -5109,6 +5112,8 @@ export default function Marketplace() {
       setNotice("Account creation is suspended for now. Please try again later.");
       return;
     }
+    setTermsAccepted(false);
+    setPrivacySecurityAccepted(false);
     setRegistrationAccountType(null);
     setDialog("create");
   };
@@ -5123,6 +5128,10 @@ export default function Marketplace() {
     const accountType = registrationAccountType;
     if (!accountType) {
       setNotice("Choose an account type before continuing.");
+      return;
+    }
+    if (!termsAccepted || !privacySecurityAccepted) {
+      setNotice("Accept the Terms and Conditions and Privacy and Security Policy before creating an account.");
       return;
     }
     await withProgress("account-create", async () => {
@@ -5147,6 +5156,8 @@ export default function Marketplace() {
             email: form.get("email"), phone: form.get("phone"), password: form.get("password"),
             country: form.get("deliveryCountry"), region: form.get("deliveryRegion"),
             district: form.get("deliveryDistrict"), address: form.get("deliveryAddress"),
+            termsAccepted: form.get("acceptTerms") === "on",
+            privacySecurityAccepted: form.get("acceptPrivacySecurity") === "on",
           }),
         });
         const result = await response.json();
@@ -5155,6 +5166,8 @@ export default function Marketplace() {
           return;
         }
         formElement.reset();
+        setTermsAccepted(false);
+        setPrivacySecurityAccepted(false);
         setDialog("signin");
         setNotice(`Account created. Your username has been sent to ${result.email}. Sign in to continue.`);
         return;
@@ -6007,7 +6020,7 @@ export default function Marketplace() {
                 <button className={activeAdminPanel === "payment-instructions" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("payment-instructions"); setAdminMenuOpen(false); }}>Buyer payment instructions</button>
                 <button className={activeAdminPanel === "translations" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("translations"); setAdminMenuOpen(false); }}>English–Swahili translations</button>
                 <button className={activeAdminPanel === "homepage" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("homepage"); setAdminMenuOpen(false); }}>Homepage display</button>
-                <details className="admin-menu-settings" open={["market-hours", "marketplace-cards", "marketplace-mode", "order-time-limits", "user-guide", "faq"].includes(activeAdminPanel ?? "")}>
+                <details className="admin-menu-settings" open={["market-hours", "marketplace-cards", "marketplace-mode", "order-time-limits", "user-guide", "faq", "terms", "privacy-security"].includes(activeAdminPanel ?? "")}>
                   <summary>Settings</summary>
                   <div className="admin-menu-settings-content">
                     <button className={activeAdminPanel === "market-hours" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("market-hours"); setAdminMenuOpen(false); }}>Market hours</button>
@@ -6016,6 +6029,8 @@ export default function Marketplace() {
                     <button className={activeAdminPanel === "order-time-limits" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("order-time-limits"); setAdminMenuOpen(false); }}>Order time limits</button>
                     <button className={activeAdminPanel === "user-guide" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("user-guide"); setAdminMenuOpen(false); }}>User Guide</button>
                     <button className={activeAdminPanel === "faq" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("faq"); setAdminMenuOpen(false); }}>FAQ editor</button>
+                    <button className={activeAdminPanel === "terms" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("terms"); setAdminMenuOpen(false); }}>Terms and Conditions</button>
+                    <button className={activeAdminPanel === "privacy-security" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("privacy-security"); setAdminMenuOpen(false); }}>Privacy and Security</button>
                     <div className="admin-menu-currency">
                       <div><strong>US dollar currency</strong><span>{!currencySettingsLoaded ? "Loading currency settings…" : usdEnabled ? "USD and TSh are available." : "Only TSh is available."}</span></div>
                       <button className={`admin-currency-switch${usdEnabled ? " is-on" : ""}`} type="button" role="switch" aria-checked={usdEnabled} aria-label="Allow US dollar currency" disabled={!currencySettingsLoaded || busyActions.has("currency-setting")} onClick={() => void updateUsdAvailability(!usdEnabled)}>
@@ -6843,6 +6858,8 @@ export default function Marketplace() {
         {activeAdminPanel === "payment-instructions" && role === "admin" && <AdminPaymentInstructions onNotice={setNotice} />}
         {activeAdminPanel === "user-guide" && role === "admin" && <AdminUserGuide section="guide" onNotice={setNotice} />}
         {activeAdminPanel === "faq" && role === "admin" && <AdminUserGuide section="faq" onNotice={setNotice} />}
+        {activeAdminPanel === "terms" && role === "admin" && <AdminLegalDocuments section="terms" onNotice={setNotice} />}
+        {activeAdminPanel === "privacy-security" && role === "admin" && <AdminLegalDocuments section="privacySecurity" onNotice={setNotice} />}
         {activeAdminPanel === "subscriptions" && (role === "admin" || staffCan("subscription_payment_confirmations")) && <section className="admin-subscriptions" aria-labelledby="admin-subscriptions-heading">
           <div className="admin-queue-heading"><div><span>SELLER AND BUYER ACCESS</span><h2 id="admin-subscriptions-heading">{role === "admin" ? "Seller/buyer subscription" : "Subscription Payment Confirmations"}</h2></div><button className="button button-outline" type="button" disabled={busyActions.has("subscription-refresh")} onClick={() => void withProgress("subscription-refresh", async () => { try { await refreshAdminSubscriptions(); } catch (error) { setNotice(error instanceof Error ? error.message : "Could not refresh subscriptions."); } })}><RefreshCw size={14} /> Refresh</button></div>
           {role === "admin" && <details className="admin-subscription-plan-settings">
@@ -7148,7 +7165,7 @@ export default function Marketplace() {
           : nextMarketOpenAt
             ? `The market will reopen on ${formatMarketOpening(nextMarketOpenAt)} Tanzania time.`
             : "No upcoming opening is currently scheduled."}</p></section>}
-      <footer className="site-footer"><div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span><span>Connecting agricultural produce markets.</span></div><div className="site-footer-meta"><Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link><Link className="site-footer-guide" href="/faq">FAQ</Link><div className="site-footer-region"><span>TANZANIA &amp; BEYOND</span><span>EST. 2025</span></div><span>PRODUCE MARKET · 2025—26</span></div><div className={`market-status site-footer-market-status${marketHoursLoaded && !marketIsOpen ? " is-closed" : ""}`} role="status"><div><strong>{!marketHoursLoaded ? "Checking market hours…" : marketHoursError ? "Market status unavailable" : marketIsOpen ? "Market open" : "Market closed"}</strong><small>{!marketHoursLoaded ? "Tanzania time" : marketHoursError ? "Please try again shortly." : marketIsOpen ? currentMarketHours ? `Hours: ${currentMarketHours} Tanzania time` : "Today's hours are unavailable." : nextMarketOpenAt ? `Reopens ${formatMarketOpening(nextMarketOpenAt)} Tanzania time` : "No upcoming opening is scheduled."}</small></div></div></footer>
+      <footer className="site-footer"><div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span><span>Connecting agricultural produce markets.</span></div><div className="site-footer-meta"><Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link><Link className="site-footer-guide" href="/faq">FAQ</Link><Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link><Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link><div className="site-footer-region"><span>TANZANIA &amp; BEYOND</span><span>EST. 2025</span></div><span>PRODUCE MARKET · 2025—26</span></div><div className={`market-status site-footer-market-status${marketHoursLoaded && !marketIsOpen ? " is-closed" : ""}`} role="status"><div><strong>{!marketHoursLoaded ? "Checking market hours…" : marketHoursError ? "Market status unavailable" : marketIsOpen ? "Market open" : "Market closed"}</strong><small>{!marketHoursLoaded ? "Tanzania time" : marketHoursError ? "Please try again shortly." : marketIsOpen ? currentMarketHours ? `Hours: ${currentMarketHours} Tanzania time` : "Today's hours are unavailable." : nextMarketOpenAt ? `Reopens ${formatMarketOpening(nextMarketOpenAt)} Tanzania time` : "No upcoming opening is scheduled."}</small></div></div></footer>
     </div>
 
     {notice && <div className="toast" role="status"><span className="toast-mark"><Check size={15} /></span>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={15} /></button></div>}
@@ -7320,7 +7337,11 @@ export default function Marketplace() {
                 </button>
               </div>
               : <>
-                <button className="account-type-back" type="button" onClick={() => setRegistrationAccountType(null)}><ArrowLeft size={14} /> Change account type</button>
+                <button className="account-type-back" type="button" onClick={() => {
+                  setTermsAccepted(false);
+                  setPrivacySecurityAccepted(false);
+                  setRegistrationAccountType(null);
+                }}><ArrowLeft size={14} /> Change account type</button>
                 <form className="form-stack form-scroll create-account-form" onSubmit={createAccount}>
                   {registrationAccountType !== "company"
                     ? <>
@@ -7352,7 +7373,37 @@ export default function Marketplace() {
                       <div className="field-row"><Field label="District" name="deliveryDistrict" required maxLength={100} autoComplete="address-level2" /><Field label="Business Address/street" name="deliveryAddress" required maxLength={300} autoComplete="street-address" /></div>
                     </>}
                   <Field label="Password" name="password" type="password" required minLength={8} autoComplete="new-password" />
-                  <button className="button button-dark form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create")}>{busyActions.has("account-create") ? "Creating account…" : <>Create account <ArrowUpRight size={16} /></>}</button>
+                  <div className="create-account-consents">
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="acceptTerms"
+                        required
+                        checked={termsAccepted}
+                        onChange={(event) => setTermsAccepted(event.target.checked)}
+                      />
+                      <span>{language === "sw" ? "Ninakubali " : "I accept the "}
+                        <Link href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">
+                          {language === "sw" ? "Sheria na Masharti" : "Terms and Conditions"}
+                        </Link>.
+                      </span>
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="acceptPrivacySecurity"
+                        required
+                        checked={privacySecurityAccepted}
+                        onChange={(event) => setPrivacySecurityAccepted(event.target.checked)}
+                      />
+                      <span>{language === "sw" ? "Ninakubali " : "I accept the "}
+                        <Link href="/privacy-security" target="_blank" rel="noopener noreferrer">
+                          {language === "sw" ? "Sera ya Faragha na Usalama" : "Privacy and Security Policy"}
+                        </Link>.
+                      </span>
+                    </label>
+                  </div>
+                  <button className="button button-dark form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create") || !termsAccepted || !privacySecurityAccepted}>{busyActions.has("account-create") ? "Creating account…" : <>Create account <ArrowUpRight size={16} /></>}</button>
                 </form>
                 <p className="form-footnote create-account-email-note">We’ll email your username to the email address you provide.</p>
               </>}
