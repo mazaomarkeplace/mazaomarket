@@ -1322,7 +1322,9 @@ h1, h2, h3, p { margin-top: 0; }
 .buyer-card-bottom > div { min-width: 0; }
 .buyer-card-bottom div > span, .buyer-card-bottom div > strong, .buyer-card-bottom div > small { display: block; }
 .buyer-card-bottom div > strong { margin-top: 3px; color: var(--lime); font-size: 14px; }
-.buyer-card-bottom div > small { max-width: 100%; margin-top: 1px; overflow: hidden; color: #a9b9ae; font-size: 8px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.buyer-card-bottom div > small.buyer-offer-unit-value { display: flex; align-items: baseline; gap: 3px; max-width: 100%; margin-top: 1px; color: #a9b9ae; font-size: 8px; line-height: 1.3; }
+.buyer-offer-unit-rate { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buyer-offer-unit-label { flex: 0 0 auto; white-space: nowrap; }
 .buyer-card-bottom button { width: 30px; height: 30px; border-color: #6a8375; border-radius: 50%; color: #eaf1e8; transition: transform .2s, background .2s; }
 .buyer-card-bottom button:hover { transform: rotate(45deg); background: #315c4b; }
 .buyer-card-bottom .private-offer-button { display: inline-flex; align-items: center; justify-content: center; width: auto; height: auto; min-height: 34px; padding: 0 9px; border: 1px solid #6a8375; border-radius: 2px; background: var(--forest); color: #eaf1e8; font-size: 10px; }
