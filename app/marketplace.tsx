@@ -7052,6 +7052,7 @@ export default function Marketplace() {
           const activePhoto = sellerPhotos[photoIndex];
           const hasImage = Boolean(activePhoto) && !failedSellerImageIds.has(listing.id);
           const accountTypeBadge = getMarketplaceAccountTypeBadge(listing.account_type);
+          const displayedSellerPrice = marketplaceTransactionsDisabled ? sellerBasePrice(listing) : listing.price;
           return <article className="seller-card" key={listing.id} style={getMarketplaceCardStyleProperties(marketplaceCardAppearance.seller)}>
             <div className="seller-photo" style={{ backgroundColor: listing.accent }} role="group" aria-label={`${listing.produce} photos`}>
               {!hasImage && <Wheat size={38} strokeWidth={1.2} />}
@@ -7084,7 +7085,7 @@ export default function Marketplace() {
                   <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.minimum_purchase_unit ?? listing.unit)}</strong>
                 </div>
               </div>
-              <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(listing.price, listing.currency)} / {formatWeightUnit(listing.unit)}</div></div>
+              <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(displayedSellerPrice, listing.currency)} / {formatWeightUnit(listing.unit)}</div></div>
               <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span>
                 {!isReserved && <button className="seller-more-details marketplace-card-positioned" type="button" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "moreDetails")} onClick={() => {
                   setListingDetailsSeller(listing);
@@ -7162,7 +7163,7 @@ export default function Marketplace() {
             {listingDetailsSeller.comment && <div><dt>Grade</dt><dd data-no-translate>{listingDetailsSeller.comment}</dd></div>}
             <div><dt>Available stock</dt><dd>{availableWeight} {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
             <div><dt>Minimum order allowed to purchase</dt><dd>{minimumWeight} {formatWeightUnit(minimumUnit)}</dd></div>
-            <div><dt>Price per {formatWeightUnit(listingDetailsSeller.unit)}</dt><dd>{money(listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
+            <div><dt>Price per {formatWeightUnit(listingDetailsSeller.unit)}</dt><dd>{money(marketplaceTransactionsDisabled ? sellerBasePrice(listingDetailsSeller) : listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
             <div><dt>Product is located in</dt><dd data-no-translate>{listingDetailsSeller.location}</dd></div>
             <div><dt>Dispatch time</dt><dd>Within {deliveryDays} calendar {deliveryDays === 1 ? "day" : "days"} after receiving the order</dd></div>
             {listingDetailsSeller.other_details && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsSeller.other_details}</dd></div>}
@@ -7593,8 +7594,8 @@ export default function Marketplace() {
             <summary><span><strong data-no-translate>{item.produce}</strong><small>{kind === "seller" ? "Seller listing" : "Buyer request"}</small>{item.status === "pending" && item.pending_reason && <small className="user-account-pending-reason">Pending reason: {item.pending_reason}</small>}</span><span className={`submission-status status-${item.status}`}>{item.status}</span><ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="user-account-record-details">
               {kind === "seller" ? <>
-                <p data-no-translate>{item.weight} {formatWeightUnit(item.unit)} · Market price: {money(item.price, item.currency)}</p>
-                {item.platform_fee_rate ? <p data-no-translate>{sellerPriceDetails(item)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)</p> : null}
+                <p data-no-translate>{item.weight} {formatWeightUnit(item.unit)}{marketplaceTransactionsDisabled ? "" : ` · Market price: ${money(item.price, item.currency)}`}</p>
+                {!marketplaceTransactionsDisabled && item.platform_fee_rate ? <p data-no-translate>{sellerPriceDetails(item)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)</p> : null}
               </> : <p data-no-translate>{item.weight} {formatWeightUnit(item.unit)} · {money(item.offer, item.currency)}</p>}
               {item.review_message && <p className="submission-message"><span>Admin message: </span><span data-no-translate>{item.review_message}</span></p>}
               <div className="submission-actions">
@@ -7628,8 +7629,8 @@ export default function Marketplace() {
               </div>
               <div className="account-market-summary">
                 <p data-no-translate><strong>Your price:</strong> {money(sellerBasePrice(item), item.currency)} per {formatWeightUnit(item.unit)}</p>
-                <p data-no-translate><strong>Market price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>
-                {item.platform_fee_rate ? <p data-no-translate><strong>Market fee:</strong> {money(sellerPlatformFeeAmount(item), item.currency)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%)</p> : null}
+                {!marketplaceTransactionsDisabled && <p data-no-translate><strong>Market price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>}
+                {!marketplaceTransactionsDisabled && item.platform_fee_rate ? <p data-no-translate><strong>Market fee:</strong> {money(sellerPlatformFeeAmount(item), item.currency)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%)</p> : null}
                 <p data-no-translate><strong>Location:</strong> {item.location}</p>
               </div>
               <div className="submission-actions account-market-actions">
