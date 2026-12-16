@@ -1345,6 +1345,7 @@ h1, h2, h3, p { margin-top: 0; }
 .site-footer-guide:hover { color: var(--forest); }
 .site-footer-market-status { flex: 0 0 auto; align-items: flex-start; margin: 0; }
 .site-footer-market-status strong, .site-footer-market-status small { white-space: nowrap; }
+.site-footer-market-status small { font-size: calc(var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 9px)) / 2); }
 
 .user-guide-page { width: min(100% - 32px, 920px); margin: 0 auto; padding: 24px 0 56px; }
 .user-guide-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid var(--line); color: #7b817a; font-size: 9px; font-weight: 700; letter-spacing: .08em; }
@@ -1737,7 +1738,7 @@ h1, h2, h3, p { margin-top: 0; }
   .site-footer-market-status { flex: 0 0 auto; justify-content: center; gap: 4px; margin: 0; text-align: center; }
   .site-footer-market-status > div { display: flex; align-items: baseline; gap: 4px; }
   .site-footer-market-status strong { font-size: 6px; line-height: 1; }
-  .site-footer-market-status small { margin-top: 0; font-size: 6px; line-height: 1; }
+  .site-footer-market-status small { margin-top: 0; font-size: calc(var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)) / 2); line-height: 1; }
   .username-banner { margin: 10px 14px 0; padding: 10px; gap: 7px; }
   .username-copy { gap: 7px; }
   .username-icon { width: 23px; height: 23px; }
@@ -2459,6 +2460,7 @@ h1, h2, h3, p { margin-top: 0; }
   .buyer-card h3 > .marketplace-card-positioned { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-title-desktop-size, clamp(16px, 2.3vh, 19px))); }
   .buyer-location, .buyer-specs span, .buyer-card-bottom div > span,
   .site-footer-guide { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 8px)); }
+  .site-footer-market-status small { font-size: calc(var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 8px)) / 2); }
   .buyer-specs strong { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 9px)); }
   .buyer-card-bottom div > strong { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-price-desktop-size, 12px)); }
 }
