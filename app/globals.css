@@ -476,6 +476,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-site-setting > div { display: grid; gap: 4px; }
 .admin-site-setting strong { color: #3d493e; font-size: 11px; }
 .admin-site-setting span { color: #778075; font-size: 9px; line-height: 1.5; }
+.admin-trading-data-reset { display: grid; gap: 12px; margin: 18px 0; padding: 14px; border: 1px solid #dfb9b0; background: #fffaf8; }
+.admin-trading-data-reset h2 { margin: 4px 0 0; color: #563d38; font-family: var(--font-display), Georgia, serif; font-size: 20px; font-weight: 500; }
+.admin-trading-data-reset > div:first-child > p,
+.admin-trading-data-reset-note { max-width: 850px; margin: 6px 0 0; color: #786964; font-size: 10px; line-height: 1.6; }
+.admin-trading-data-reset-counts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
+.admin-trading-data-reset-counts > div { display: flex; gap: 5px; color: #786964; font-size: 10px; }
+.admin-trading-data-reset-counts dd { margin: 0; color: #563d38; font-weight: 700; }
+.admin-trading-data-reset-actions { display: grid; gap: 10px; justify-items: start; }
+.admin-trading-data-reset-confirm { display: grid; grid-template-columns: minmax(240px, 1fr) auto; align-items: end; gap: 10px; width: min(100%, 700px); }
+.admin-trading-data-reset-confirm .button { min-height: 40px; }
+.admin-trading-data-reset-success { margin: 0; color: #356347; font-size: 10px; line-height: 1.5; }
 .admin-translation-help { max-width: 760px; margin: 0 0 16px; color: #778075; font-size: 10px; line-height: 1.6; }
 .admin-translation-pending { margin: 18px 0 24px; padding: 14px; border: 1px solid #e1e5dd; background: #fff; }
 .admin-translation-pending .admin-queue-heading h3 { margin: 4px 0 0; font-family: var(--font-display), Georgia, serif; font-size: 18px; font-weight: 500; }
@@ -1943,7 +1954,10 @@ h1, h2, h3, p { margin-top: 0; }
   .admin-review-item .submission-actions { flex-wrap: wrap; }
   .admin-review-item .submission-actions .button { flex: 1 1 120px; }
   .admin-site-setting,
+  .admin-trading-data-reset-confirm,
   .admin-market-manual-control { align-items: flex-start; flex-direction: column; }
+  .admin-trading-data-reset-confirm { grid-template-columns: minmax(0, 1fr); width: 100%; }
+  .admin-trading-data-reset-confirm .button { width: 100%; }
   .admin-account-control-row { align-items: flex-start; flex-direction: column; }
   .admin-homepage-announcement-actions { flex-wrap: wrap; justify-content: flex-start; }
   .admin-homepage-announcement-actions > span { flex-basis: 100%; margin-right: 0; }

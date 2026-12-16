@@ -9,6 +9,7 @@ import type { Session } from "@supabase/supabase-js";
 
 import AdminMarketplaceOrders from "./admin-marketplace-orders";
 import AdminMarketplaceCardSettingsEditor from "./admin-marketplace-card-settings-editor";
+import MarketplaceTradingDataReset from "./marketplace-trading-data-reset";
 import AdminStaffManagement from "./admin-staff-management";
 import AdminWelcomeHeroEditor from "./admin-welcome-hero-editor";
 import BankInformationPanel from "./bank-information-panel";
@@ -6272,6 +6273,14 @@ export default function Marketplace() {
             <div><span>MARKETPLACE SALES</span><h2 id="admin-ledger-heading">Seller price ledger</h2></div>
             <div className="admin-ledger-live"><span className="admin-ledger-live-dot" /> Live · refreshes every 60 seconds</div>
           </div>
+          <MarketplaceTradingDataReset placement="ledger" onReset={async () => {
+            const { data: { session }, error } = await getSupabaseBrowserClient().auth.getSession();
+            if (error) throw error;
+            if (!session) throw new Error("Your admin session has expired. Sign in again to refresh the sales ledger.");
+            const salesLedger = await loadAdminSalesLedger(session.access_token);
+            setAdminSalesLedger(salesLedger);
+            setAdminSalesLedgerError("");
+          }} />
           <section className="admin-sales-ledger" aria-labelledby="admin-sales-ledger-heading">
             <div className="admin-queue-heading">
               <div><span>VERIFIED MARKETPLACE ORDERS</span><h2 id="admin-sales-ledger-heading">Verified payments</h2></div>

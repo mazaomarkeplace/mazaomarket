@@ -8,6 +8,7 @@ import { getMarketplaceShipmentProgress } from "@/lib/marketplace-shipment-progr
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import { formatWeightUnit } from "@/lib/weight-units";
 import type { StaffPermission } from "@/lib/staff-permissions";
+import MarketplaceTradingDataReset from "./marketplace-trading-data-reset";
 import PayoutMethodDetails from "./payout-method-details";
 import StaffTaskClaim from "./staff-task-claim";
 import type { StaffTaskType } from "@/lib/staff-task-claims";
@@ -362,6 +363,7 @@ export default function AdminMarketplaceOrders({ onNotice, marketplaceOrdersNeed
           ? `Automated order processor needs attention. Last successful run: ${lastSchedulerSuccessLabel}${schedulerHealth.last_status === "failed" ? " · the latest run failed" : ""}. Check the external scheduler.`
           : "No successful automated order run has been recorded. Configure and monitor the external scheduler; unpaid order expiry may not run."}
     </p>}
+    {!isStaff && initialFilter === "needs_action" && <MarketplaceTradingDataReset placement="orders" onReset={() => load()} />}
     <div className="admin-order-tools">
       <form className="admin-order-search" onSubmit={(event) => {
         event.preventDefault();
