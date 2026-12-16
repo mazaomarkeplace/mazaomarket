@@ -12,7 +12,7 @@ export async function GET() {
   try {
     const admin = createSupabaseAdminClient();
     const [{ data: settings, error: settingsError }, { data: headlines, error: headlinesError }] = await Promise.all([
-      admin.from("marketplace_settings").select("swahili_enabled, homepage_headline_font_size, homepage_headline_speed_seconds, seller_cards_per_column, buyer_cards_per_column, marketplace_card_appearance, account_creation_disabled, non_admin_sign_in_disabled, homepage_announcement, welcome_hero_hidden, welcome_hero_settings").eq("id", true).abortSignal(controller.signal).single(),
+      admin.from("marketplace_settings").select("swahili_enabled, homepage_headline_font_size, homepage_headline_speed_seconds, seller_cards_per_column, buyer_cards_per_column, marketplace_card_appearance, account_creation_disabled, non_admin_sign_in_disabled, marketplace_transactions_disabled, marketplace_contact_details_enabled, homepage_announcement, welcome_hero_hidden, welcome_hero_settings").eq("id", true).abortSignal(controller.signal).single(),
       admin.from("homepage_headlines").select("id, main_phrase, accent_phrase").order("created_at", { ascending: true }).order("id", { ascending: true }).abortSignal(controller.signal),
     ]);
     if (settingsError) throw settingsError;
@@ -31,6 +31,8 @@ export async function GET() {
       marketplaceCardAppearance,
       accountCreationDisabled: settings.account_creation_disabled,
       nonAdminSignInDisabled: settings.non_admin_sign_in_disabled ?? false,
+      marketplaceTransactionsDisabled: settings.marketplace_transactions_disabled,
+      marketplaceContactDetailsEnabled: settings.marketplace_contact_details_enabled,
       homepageAnnouncement: settings.homepage_announcement ?? "",
       headlines: headlines ?? [],
       welcomeHeroHidden: settings.welcome_hero_hidden,

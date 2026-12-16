@@ -427,9 +427,10 @@ function sellerOrderItemStatusLabel(item: OrderItem) {
   return orderItemStatusLabel(item);
 }
 
-export default function CommercePanel({ onNotice, onCounters }: {
+export default function CommercePanel({ onNotice, onCounters, marketplaceTransactionsDisabled }: {
   onNotice: (message: string) => void;
   onCounters: (counts: CommerceCounters) => void;
+  marketplaceTransactionsDisabled: boolean;
 }) {
   const [data, setData] = useState<CommerceData | null>(null);
   const [freshnessNow, setFreshnessNow] = useState(0);
@@ -1685,6 +1686,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
               </li>)}
             </ul>
             <p className="commerce-total"><strong>Cart total ({data.cartItems.length} {data.cartItems.length === 1 ? "item" : "items"})</strong> <strong className="commerce-cart-total-value">{amount(total, cartCurrency)}</strong></p>
+            {marketplaceTransactionsDisabled && <p className="commerce-warning">New platform checkouts are paused. You can still manage existing orders and payment requests below.</p>}
             {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount} cart {staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.</p>}
             {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
@@ -1698,7 +1700,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
                 <label className="field-label">District<input className="text-input" required maxLength={100} value={district} onChange={(event) => setDistrict(event.target.value)} /></label>
                 <label className="field-label">Street / delivery address<input className="text-input" required maxLength={300} value={address} onChange={(event) => setAddress(event.target.value)} /></label>
               </div>
-              <button className="button button-dark" type="submit" disabled={busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{busy === "checkout" ? "Submitting…" : "Buy now"}</button>
+              <button className="button button-dark" type="submit" disabled={marketplaceTransactionsDisabled || busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{marketplaceTransactionsDisabled ? "Checkout paused" : busy === "checkout" ? "Submitting…" : "Buy now"}</button>
             </form>
           </aside>
         </div> : <p className="commerce-note">Your cart is empty. Add a product from the market to begin.</p>}
@@ -1825,7 +1827,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
                 {selectedPrivateThread.request.currency === offer.currency && <p className="private-offer-difference">{offerDifference(selectedPrivateThread.request.offer, privateOfferAmountForSide(offer, selectedPrivateThread.side), offer.currency, selectedPrivateThread.side)}</p>}
               </div>
             : <p>{selectedPrivateThread.side === "seller" ? "Your price:" : "Seller’s offer — buyer should pay a total of:"} <strong>{amount(privateOfferAmountForSide(offer, selectedPrivateThread.side), offer.currency)}</strong></p>}
-          {selectedPrivateThread.side === "buyer" && offer.status === "pending" && <div className="commerce-private-actions"><button className="button button-dark" type="button" onClick={() => { setAcceptOffer(offer); setAcceptRequestOffer(selectedPrivateThread.request?.offer ?? null); setAcceptRequestCurrency(selectedPrivateThread.request?.currency ?? offer.currency); setAcceptRequestDetails(selectedPrivateThread.request); }}>Accept to buy</button><button className="button button-outline" type="button" onClick={() => { setDeclineOffer(offer); setDeclineReason(""); setDeclineExplanation(""); }}>Decline offer</button></div>}
+          {selectedPrivateThread.side === "buyer" && offer.status === "pending" && <div className="commerce-private-actions">{marketplaceTransactionsDisabled
+            ? <p className="commerce-warning">New private-offer purchases are paused. You can still decline this offer.</p>
+            : <button className="button button-dark" type="button" onClick={() => { setAcceptOffer(offer); setAcceptRequestOffer(selectedPrivateThread.request?.offer ?? null); setAcceptRequestCurrency(selectedPrivateThread.request?.currency ?? offer.currency); setAcceptRequestDetails(selectedPrivateThread.request); }}>Accept to buy</button>}<button className="button button-outline" type="button" onClick={() => { setDeclineOffer(offer); setDeclineReason(""); setDeclineExplanation(""); }}>Decline offer</button></div>}
           {selectedPrivateThread.side === "seller" && offer.status === "declined" && <p className="commerce-warning"><strong>Buyer declined:</strong> {offer.decline_reason}{offer.decline_explanation ? ` — ${offer.decline_explanation}` : ""}<br />Remaining offer attempts: {Math.max(0, 3 - offer.attempt_number)}.</p>}
           {selectedPrivateThread.side === "seller" && (offer.status === "accepted" || offer.status === "awaiting_buyer_checkout") && <p className="commerce-note"><strong>Buyer accepted your offer.</strong> The buyer can now enter delivery details.</p>}
           </div>
@@ -1845,7 +1849,9 @@ export default function CommercePanel({ onNotice, onCounters }: {
             }
           }}>{cancelAcceptanceBusy ? "Cancelling…" : "Cancel accepted offer"}</button>
         </form>}
-        {selectedPrivateThread.side === "seller" && selectedPrivateThread.state === "open" && ["declined", "closed"].includes(selectedPrivateThread.offers[selectedPrivateThread.offers.length - 1]?.status ?? "") && selectedPrivateThread.attempt_count < 3 && selectedPrivateThread.request && data.privateOffers.feeRate !== null && <div className="commerce-revised-offer"><h4>{selectedPrivateThread.offers[selectedPrivateThread.offers.length - 1]?.status === "closed" ? "Send a new offer" : "Send a revised offer"} ({selectedPrivateThread.attempt_count}/3 used)</h4><PrivateOfferForm requestId={selectedPrivateThread.request_id} requestProduceName={selectedPrivateThread.request.produce_name} threadId={selectedPrivateThread.id} feeRate={data.privateOffers.feeRate} usdEnabled={data.privateOffers.usdEnabled} defaultCurrency={data.privateOffers.usdEnabled ? selectedPrivateThread.request.currency : "TZS"} submitting={busy === `revise-offer-${selectedPrivateThread.id}`} onSubmit={(details) => void performPrivateOffer(`revise-offer-${selectedPrivateThread.id}`, details)} /></div>}
+        {selectedPrivateThread.side === "seller" && selectedPrivateThread.state === "open" && ["declined", "closed"].includes(selectedPrivateThread.offers[selectedPrivateThread.offers.length - 1]?.status ?? "") && selectedPrivateThread.attempt_count < 3 && selectedPrivateThread.request && data.privateOffers.feeRate !== null && <div className="commerce-revised-offer"><h4>{selectedPrivateThread.offers[selectedPrivateThread.offers.length - 1]?.status === "closed" ? "Send a new offer" : "Send a revised offer"} ({selectedPrivateThread.attempt_count}/3 used)</h4>{marketplaceTransactionsDisabled
+          ? <p className="commerce-warning">Sending new private offers is paused.</p>
+          : <PrivateOfferForm requestId={selectedPrivateThread.request_id} requestProduceName={selectedPrivateThread.request.produce_name} threadId={selectedPrivateThread.id} feeRate={data.privateOffers.feeRate} usdEnabled={data.privateOffers.usdEnabled} defaultCurrency={data.privateOffers.usdEnabled ? selectedPrivateThread.request.currency : "TZS"} submitting={busy === `revise-offer-${selectedPrivateThread.id}`} onSubmit={(details) => void performPrivateOffer(`revise-offer-${selectedPrivateThread.id}`, details)} />}</div>}
         {(selectedPrivateThread.state === "open" || selectedPrivateThread.state === "closed") && <div className="dialog-actions">
           {selectedPrivateThread.state === "open" && <button className="button button-outline" type="button" disabled={busy !== ""} onClick={() => {
             const isSeller = selectedPrivateThread.side === "seller";
@@ -1885,7 +1891,7 @@ export default function CommercePanel({ onNotice, onCounters }: {
           ? "The seller confirmed availability with this offer. Confirming your delivery details starts the payment window."
           : "The seller will confirm availability after checkout."}</p>
         <p className="commerce-warning">By clicking Accept to Buy, you agree to purchase this product at the seller’s offered total price of {amount(acceptOffer.total_price, acceptOffer.currency)}.</p>
-        <div className="dialog-actions"><button type="button" className="button button-outline" disabled={busy !== ""} onClick={() => setAcceptOffer(null)}>Cancel</button><button type="button" className="button button-dark" disabled={busy !== ""} aria-busy={acceptOfferBusy} onClick={async () => { const offer = acceptOffer; if (!offer || busy !== "") return; const succeeded = await performPrivateOffer(`offer-${offer.id}`, { action: "decide_offer", offerId: offer.id, agree: true }); if (succeeded) setAcceptOffer(null); }}>{acceptOfferBusy ? "Processing…" : "Accept to Buy"}</button></div>
+        <div className="dialog-actions"><button type="button" className="button button-outline" disabled={busy !== ""} onClick={() => setAcceptOffer(null)}>Cancel</button><button type="button" className="button button-dark" disabled={marketplaceTransactionsDisabled || busy !== ""} aria-busy={acceptOfferBusy} onClick={async () => { const offer = acceptOffer; if (!offer || busy !== "" || marketplaceTransactionsDisabled) return; const succeeded = await performPrivateOffer(`offer-${offer.id}`, { action: "decide_offer", offerId: offer.id, agree: true }); if (succeeded) setAcceptOffer(null); }}>{marketplaceTransactionsDisabled ? "New purchases paused" : acceptOfferBusy ? "Processing…" : "Accept to Buy"}</button></div>
       </div>}
       {declineOffer && <form className="dialog-card commerce-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="decline-offer-title" onSubmit={(event) => { event.preventDefault(); const offer = declineOffer; if (!declineReason) return; setDeclineOffer(null); void performPrivateOffer(`offer-${offer.id}`, { action: "decide_offer", offerId: offer.id, agree: false, declineReason, declineExplanation }); }}>
         <div className="dialog-kicker">DECLINE OFFER</div>

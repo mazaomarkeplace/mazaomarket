@@ -147,6 +147,16 @@ export async function POST(request: Request) {
 
   try {
     const admin = createSupabaseAdminClient();
+    if (action === "send_offer" || (action === "decide_offer" && body.agree === true)) {
+      const { data: settings, error: settingsError } = await admin.from("marketplace_settings")
+        .select("marketplace_transactions_disabled")
+        .eq("id", true)
+        .single();
+      if (settingsError) throw settingsError;
+      if (settings.marketplace_transactions_disabled) {
+        return NextResponse.json({ error: "Platform offers are paused. Existing accepted offers and orders can still be completed." }, { status: 409 });
+      }
+    }
     if (action === "close_offer_thread") {
       const threadId = text(body.threadId, 36);
       if (!uuidPattern.test(threadId)) return NextResponse.json({ error: "Choose a valid private offer." }, { status: 400 });

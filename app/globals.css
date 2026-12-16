@@ -1313,6 +1313,9 @@ h1, h2, h3, p { margin-top: 0; }
 .buyer-card-bottom .private-offer-button { display: inline-flex; align-items: center; justify-content: center; width: auto; height: auto; min-height: 34px; padding: 0 9px; border: 1px solid #6a8375; border-radius: 2px; background: var(--forest); color: #eaf1e8; font-size: 10px; }
 .buyer-card-bottom .own-post-label { width: auto; height: auto; min-height: 30px; padding: 0 9px; border: 1px solid #c3d6b8; border-radius: 2px; background: #e4eed0; color: #214c3a; font-size: 9px; font-weight: 700; }
 .buyer-card-bottom .private-offer-button:hover { transform: none; background: #315c4b; }
+.buyer-card-bottom .marketplace-contact-card { align-items: flex-start; text-align: left; line-height: 1.35; }
+.buyer-card-bottom .marketplace-contact-card strong { display: block; font-size: inherit; }
+.buyer-card-bottom .marketplace-contact-card small { display: block; color: #c4d2c8; font-size: .9em; }
 .buyer-rail-hint { display: flex; align-items: center; gap: 9px; margin-top: 14px; color: #a2b5a8; font-size: 8px; font-weight: 700; }
 .buyer-rail-hint .rail-line { background: #628072; }
 .buyer-rail-hint button { display: flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--lime); font-size: 9px; cursor: pointer; }

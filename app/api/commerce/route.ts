@@ -553,6 +553,16 @@ export async function POST(request: Request) {
 
   try {
     const admin = createSupabaseAdminClient();
+    if (action === "add_to_cart" || action === "checkout") {
+      const { data: settings, error: settingsError } = await admin.from("marketplace_settings")
+        .select("marketplace_transactions_disabled")
+        .eq("id", true)
+        .single();
+      if (settingsError) throw settingsError;
+      if (settings.marketplace_transactions_disabled) {
+        return NextResponse.json({ error: "Platform checkout is paused. Existing orders can still be managed." }, { status: 409 });
+      }
+    }
     if (action === "add_to_cart") {
       const listingId = Number(body.listingId);
       if (!Number.isSafeInteger(listingId) || listingId < 1) return NextResponse.json({ error: "Choose a valid listing." }, { status: 400 });

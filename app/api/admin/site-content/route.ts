@@ -87,7 +87,7 @@ export async function GET(request: Request) {
 
     const [{ data: settings, error: settingsError }, { data: headlines, error: headlinesError }] = await Promise.all([
       admin.from("marketplace_settings")
-        .select("swahili_enabled, homepage_headline_font_size, homepage_headline_speed_seconds, seller_cards_per_column, buyer_cards_per_column, marketplace_card_appearance, account_creation_disabled, non_admin_sign_in_disabled, homepage_announcement, welcome_hero_hidden, welcome_hero_settings")
+        .select("swahili_enabled, homepage_headline_font_size, homepage_headline_speed_seconds, seller_cards_per_column, buyer_cards_per_column, marketplace_card_appearance, account_creation_disabled, non_admin_sign_in_disabled, marketplace_transactions_disabled, marketplace_contact_details_enabled, homepage_announcement, welcome_hero_hidden, welcome_hero_settings")
         .eq("id", true)
         .single(),
       headlinesQuery,
@@ -102,6 +102,8 @@ export async function GET(request: Request) {
       swahiliEnabled: settings.swahili_enabled,
       accountCreationDisabled: settings.account_creation_disabled,
       nonAdminSignInDisabled: settings.non_admin_sign_in_disabled ?? false,
+      marketplaceTransactionsDisabled: settings.marketplace_transactions_disabled,
+      marketplaceContactDetailsEnabled: settings.marketplace_contact_details_enabled,
       headlineFontSize: settings.homepage_headline_font_size,
       headlineSpeedSeconds: settings.homepage_headline_speed_seconds,
       sellerCardsPerColumn: settings.seller_cards_per_column,
@@ -175,6 +177,30 @@ export async function PATCH(request: Request) {
       if (error) throw error;
       await recordStaffTaskCompletion(authorized, staff, taskType, "homepage", "suspend_user_sign_in");
       return NextResponse.json({ nonAdminSignInDisabled: data.non_admin_sign_in_disabled }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (typeof values?.marketplaceTransactionsDisabled === "boolean") {
+      const { data, error } = await createSupabaseAdminClient().from("marketplace_settings")
+        .update({ marketplace_transactions_disabled: values.marketplaceTransactionsDisabled })
+        .eq("id", true)
+        .select("marketplace_transactions_disabled")
+        .single();
+      if (error) throw error;
+      return NextResponse.json(
+        { marketplaceTransactionsDisabled: data.marketplace_transactions_disabled },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (typeof values?.marketplaceContactDetailsEnabled === "boolean") {
+      const { data, error } = await createSupabaseAdminClient().from("marketplace_settings")
+        .update({ marketplace_contact_details_enabled: values.marketplaceContactDetailsEnabled })
+        .eq("id", true)
+        .select("marketplace_contact_details_enabled")
+        .single();
+      if (error) throw error;
+      return NextResponse.json(
+        { marketplaceContactDetailsEnabled: data.marketplace_contact_details_enabled },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     if (typeof values?.welcomeHeroHidden === "boolean") {
       const { data, error } = await createSupabaseAdminClient().from("marketplace_settings")

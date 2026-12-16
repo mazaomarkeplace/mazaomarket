@@ -38,7 +38,7 @@ import { dispatchSupportInboxRealtimeChange, SUPPORT_INBOX_REALTIME_EVENT } from
 
 type Unit = WeightUnit;
 type Currency = "TZS" | "USD";
-type AdminPanel = "review" | "seller-reviews" | "buyer-reviews" | "ledger" | "translations" | "homepage" | "accounts" | "subscriptions" | "listing-fee" | "market-hours" | "marketplace-cards" | "orders" | "order-disputes" | "buyer-refunds" | "delivery" | "order-time-limits" | "payment-instructions" | "user-guide" | "faq" | "support" | "staff" | "staff-chat";
+type AdminPanel = "review" | "seller-reviews" | "buyer-reviews" | "ledger" | "translations" | "homepage" | "accounts" | "subscriptions" | "listing-fee" | "market-hours" | "marketplace-cards" | "marketplace-mode" | "orders" | "order-disputes" | "buyer-refunds" | "delivery" | "order-time-limits" | "payment-instructions" | "user-guide" | "faq" | "support" | "staff" | "staff-chat";
 type HomepageHeadline = { id: string; main_phrase: string; accent_phrase: string };
 type PendingTranslationPhrase = { english_phrase: string; taskId: string };
 type AdminTranslationCatalog = { translations: TranslationPair[]; pendingPhrases: PendingTranslationPhrase[] };
@@ -79,6 +79,7 @@ type AdminCertificate = CertificateSubmission & { website_user_id: string; accou
 type EstimatedDeliveryDays = 1 | 2 | 3;
 type Seller = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; website_account_seller?: boolean; reservation_status?: string | null; marketplace_state?: string; is_active?: boolean; produce: string; color?: string; comment?: string; other_details?: string; weight: string; available_weight?: string; minimum_purchase_weight?: string; minimum_purchase_unit?: Unit; estimated_delivery_days?: EstimatedDeliveryDays; unit: Unit; seller_price?: string; platform_fee_rate?: number; platform_fee_amount?: string; price: string; currency: Currency; seller: string; location: string; country?: string; region?: string; district?: string; street?: string; email: string; phone: string; image: string; image_path?: string | null; image_gallery_paths?: string[]; image_gallery?: string[]; accent: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
 type Buyer = { id: number; user_id?: string; account_type?: WebsiteAccountType | null; is_own?: boolean; offer_enabled?: boolean; produce: string; weight: string; unit: Unit; color: string; shape: string; quality: string; offer: string; currency: Currency; buyer: string; location: string; email: string; phone: string; status: SubmissionStatus; review_message?: string | null; pending_reason?: string };
+type MarketplaceContact = { name: string; phone: string };
 const marketPostActionKey = (kind: "seller" | "buyer", id: number, action: "save" | "delete") =>
   `market-post-${kind}-${action}-${id}`;
 type ProduceCount = { name: string; count: number };
@@ -874,7 +875,7 @@ async function loadMarketplaceListings(
       platform_fee_rate: row.platform_fee_rate == null ? undefined : Number(row.platform_fee_rate),
       platform_fee_amount: row.platform_fee_amount == null ? undefined : String(row.platform_fee_amount),
       seller: row.seller_name ?? "", country: row.country, region: row.region, district: row.district,
-      location: [row.district, row.region, row.country].filter(Boolean).join(", "), email: row.email ?? "", phone: row.phone ?? "",
+      location: [row.district, row.region, row.country].filter(Boolean).join(", "), email: "", phone: "",
       image, image_path: row.image_path, image_gallery_paths: imageGalleryPaths, image_gallery: imageGallery, accent: "#43866b", status: row.status as SubmissionStatus,
       reservation_status: row.reservation_status ?? null,
       marketplace_state: row.marketplace_state,
@@ -888,7 +889,7 @@ async function loadMarketplaceListings(
     id: Number(row.id), user_id: row.website_user_id ?? row.user_id, account_type: parseWebsiteAccountType(row.account_type), is_own: ownedBuyerRequestIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
     unit: row.unit as Unit, color: row.color, shape: typeof row.shape === "string" ? row.shape : "", quality: row.quality,
     offer: String(row.offer), currency: row.currency as Currency, buyer: row.buyer_name, location: row.location,
-    email: row.email ?? "", phone: row.phone ?? "", status: row.status as SubmissionStatus, review_message: row.review_message,
+    email: "", phone: "", status: row.status as SubmissionStatus, review_message: row.review_message,
     pending_reason: typeof row.pending_reason === "string" ? row.pending_reason : undefined,
     offer_enabled: row.offer_enabled === true,
   } satisfies Buyer));
@@ -957,7 +958,7 @@ async function loadAdminTranslations(accessToken: string): Promise<AdminTranslat
   };
 }
 
-async function loadAdminSiteContent(accessToken: string, scope?: "homepage"): Promise<{ swahiliEnabled?: boolean; headlineFontSize: number; headlineSpeedSeconds: number; sellerCardsPerColumn: number; buyerCardsPerColumn: number; marketplaceCardAppearance: MarketplaceCardAppearanceSettings; accountCreationDisabled?: boolean; nonAdminSignInDisabled?: boolean; homepageAnnouncement: string; headlines: HomepageHeadline[]; welcomeHeroHidden: boolean; welcomeHeroSettings: WelcomeHeroSettings }> {
+async function loadAdminSiteContent(accessToken: string, scope?: "homepage"): Promise<{ swahiliEnabled?: boolean; headlineFontSize: number; headlineSpeedSeconds: number; sellerCardsPerColumn: number; buyerCardsPerColumn: number; marketplaceCardAppearance: MarketplaceCardAppearanceSettings; accountCreationDisabled?: boolean; nonAdminSignInDisabled?: boolean; marketplaceTransactionsDisabled?: boolean; marketplaceContactDetailsEnabled?: boolean; homepageAnnouncement: string; headlines: HomepageHeadline[]; welcomeHeroHidden: boolean; welcomeHeroSettings: WelcomeHeroSettings }> {
   const response = await fetch(`/api/admin/site-content${scope ? `?scope=${scope}` : ""}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
@@ -966,7 +967,7 @@ async function loadAdminSiteContent(accessToken: string, scope?: "homepage"): Pr
   if (!response.ok) throw new Error(result.error ?? "Could not load homepage and language settings.");
   const welcomeHeroSettings = parsePublicWelcomeHeroSettings(result.welcomeHeroSettings);
   const marketplaceCardAppearance = parseMarketplaceCardAppearanceSettings(result.marketplaceCardAppearance);
-  if ((scope !== "homepage" && (typeof result.swahiliEnabled !== "boolean" || typeof result.accountCreationDisabled !== "boolean" || typeof result.nonAdminSignInDisabled !== "boolean")) || typeof result.homepageAnnouncement !== "string" || typeof result.welcomeHeroHidden !== "boolean" || !welcomeHeroSettings || !Number.isInteger(result.headlineFontSize) ||
+  if ((scope !== "homepage" && (typeof result.swahiliEnabled !== "boolean" || typeof result.accountCreationDisabled !== "boolean" || typeof result.nonAdminSignInDisabled !== "boolean" || typeof result.marketplaceTransactionsDisabled !== "boolean" || typeof result.marketplaceContactDetailsEnabled !== "boolean")) || typeof result.homepageAnnouncement !== "string" || typeof result.welcomeHeroHidden !== "boolean" || !welcomeHeroSettings || !Number.isInteger(result.headlineFontSize) ||
     result.headlineFontSize < 24 || result.headlineFontSize > 72 || !Number.isInteger(result.headlineSpeedSeconds) || result.headlineSpeedSeconds < 10 || result.headlineSpeedSeconds > 120 || !Number.isSafeInteger(result.sellerCardsPerColumn) || result.sellerCardsPerColumn < 1 ||
     !Number.isSafeInteger(result.buyerCardsPerColumn) || result.buyerCardsPerColumn < 1 || !marketplaceCardAppearance || !Array.isArray(result.headlines) ||
     !result.headlines.every((headline: unknown) =>
@@ -986,6 +987,8 @@ async function loadAdminSiteContent(accessToken: string, scope?: "homepage"): Pr
     marketplaceCardAppearance,
     ...(typeof result.accountCreationDisabled === "boolean" ? { accountCreationDisabled: result.accountCreationDisabled } : {}),
     ...(typeof result.nonAdminSignInDisabled === "boolean" ? { nonAdminSignInDisabled: result.nonAdminSignInDisabled } : {}),
+    ...(typeof result.marketplaceTransactionsDisabled === "boolean" ? { marketplaceTransactionsDisabled: result.marketplaceTransactionsDisabled } : {}),
+    ...(typeof result.marketplaceContactDetailsEnabled === "boolean" ? { marketplaceContactDetailsEnabled: result.marketplaceContactDetailsEnabled } : {}),
     homepageAnnouncement: result.homepageAnnouncement,
     headlines: result.headlines,
     welcomeHeroHidden: result.welcomeHeroHidden,
@@ -1070,6 +1073,8 @@ export default function Marketplace() {
   const [swahiliEnabled, setSwahiliEnabled] = useState(true);
   const [accountCreationDisabled, setAccountCreationDisabled] = useState(false);
   const [nonAdminSignInDisabled, setNonAdminSignInDisabled] = useState(false);
+  const [marketplaceTransactionsDisabled, setMarketplaceTransactionsDisabled] = useState(false);
+  const [marketplaceContactDetailsEnabled, setMarketplaceContactDetailsEnabled] = useState(false);
   const [signOutAllUsersAction, setSignOutAllUsersAction] = useState(false);
   const [homepageAnnouncement, setHomepageAnnouncement] = useState("");
   const [homepageAnnouncementDraft, setHomepageAnnouncementDraft] = useState("");
@@ -1085,6 +1090,14 @@ export default function Marketplace() {
   const [sellerCardsPerColumnInput, setSellerCardsPerColumnInput] = useState("4");
   const [buyerCardsPerColumnInput, setBuyerCardsPerColumnInput] = useState("4");
   const [marketplaceCardAppearance, setMarketplaceCardAppearance] = useState(DEFAULT_MARKETPLACE_CARD_APPEARANCE);
+  const [sellerContacts, setSellerContacts] = useState<Record<number, MarketplaceContact>>({});
+  const [buyerContacts, setBuyerContacts] = useState<Record<number, MarketplaceContact>>({});
+  const [marketplaceContactsLoading, setMarketplaceContactsLoading] = useState(false);
+  const marketplaceContactsRequest = useRef(0);
+  const [marketplaceContactNow, setMarketplaceContactNow] = useState(0);
+  const [contactSharingConsent, setContactSharingConsent] = useState(false);
+  const [contactSharingConsentLoaded, setContactSharingConsentLoaded] = useState(false);
+  const [contactSharingConsentSaving, setContactSharingConsentSaving] = useState(false);
   const homepageHeadlineWindowRef = useRef<HTMLDivElement>(null);
   const homepageHeadlineGroupRef = useRef<HTMLDivElement>(null);
   const [homepageHeadlineOverflowing, setHomepageHeadlineOverflowing] = useState(false);
@@ -1346,6 +1359,7 @@ export default function Marketplace() {
   const [privateOffersCount, setPrivateOffersCount] = useState(0);
   const [sellingCount, setSellingCount] = useState(0);
   const [buyingCount, setBuyingCount] = useState(0);
+  const [commerceCountsLoadedAccount, setCommerceCountsLoadedAccount] = useState("");
   const updateAccountMenuCounts = useCallback((counts: { sellerOpenOrdersCount: number; buyerOpenOrdersCount: number; buyerAwaitingPaymentItemCount: number; privateOffersCount: number; sellingCount: number; buyingCount: number; cartListingIds: number[] }) => {
     setSellerOpenOrdersCount(counts.sellerOpenOrdersCount);
     setBuyerOpenOrdersCount(counts.buyerOpenOrdersCount);
@@ -1355,6 +1369,7 @@ export default function Marketplace() {
     setBuyingCount(counts.buyingCount);
     setCartListingIds(new Set(counts.cartListingIds));
     setCartListingAccountId(userId);
+    setCommerceCountsLoadedAccount(userId);
   }, [userId]);
   const [role, setRole] = useState<"user" | "admin" | "staff" | null>(null);
   const needsSubscriptionReminder = Boolean(
@@ -1755,6 +1770,7 @@ export default function Marketplace() {
           setBuyingCount(Number(result.buyingCount) || 0);
           setCartListingIds(new Set((result.cartListingIds ?? []).map(Number).filter(Number.isSafeInteger)));
           setCartListingAccountId(userId);
+          setCommerceCountsLoadedAccount(userId);
           setAccountOrderStatusChannel(typeof result.orderStatusChannel === "string" ? result.orderStatusChannel : "");
         }
       } catch (error) {
@@ -2159,7 +2175,7 @@ export default function Marketplace() {
         if (!response.ok) throw new Error(getApiError(result, "Could not load homepage and language settings."));
         const nextWelcomeHeroSettings = parsePublicWelcomeHeroSettings(result.welcomeHeroSettings);
         const nextMarketplaceCardAppearance = parseMarketplaceCardAppearanceSettings(result.marketplaceCardAppearance);
-        if (typeof result.swahiliEnabled !== "boolean" || typeof result.accountCreationDisabled !== "boolean" || typeof result.nonAdminSignInDisabled !== "boolean" || typeof result.homepageAnnouncement !== "string" || typeof result.welcomeHeroHidden !== "boolean" || !nextWelcomeHeroSettings ||
+        if (typeof result.swahiliEnabled !== "boolean" || typeof result.accountCreationDisabled !== "boolean" || typeof result.nonAdminSignInDisabled !== "boolean" || typeof result.marketplaceTransactionsDisabled !== "boolean" || typeof result.marketplaceContactDetailsEnabled !== "boolean" || typeof result.homepageAnnouncement !== "string" || typeof result.welcomeHeroHidden !== "boolean" || !nextWelcomeHeroSettings ||
           typeof result.headlineFontSize !== "number" || !Number.isInteger(result.headlineFontSize) || result.headlineFontSize < 24 || result.headlineFontSize > 72 ||
           typeof result.headlineSpeedSeconds !== "number" || !Number.isInteger(result.headlineSpeedSeconds) || result.headlineSpeedSeconds < 10 || result.headlineSpeedSeconds > 120 ||
           typeof result.sellerCardsPerColumn !== "number" || !Number.isSafeInteger(result.sellerCardsPerColumn) || result.sellerCardsPerColumn < 1 ||
@@ -2171,6 +2187,8 @@ export default function Marketplace() {
         setSwahiliEnabled(result.swahiliEnabled);
         setAccountCreationDisabled(Boolean(result.accountCreationDisabled));
         setNonAdminSignInDisabled(Boolean(result.nonAdminSignInDisabled));
+        setMarketplaceTransactionsDisabled(result.marketplaceTransactionsDisabled);
+        setMarketplaceContactDetailsEnabled(result.marketplaceContactDetailsEnabled);
         setHomepageAnnouncement(typeof result.homepageAnnouncement === "string" ? result.homepageAnnouncement : "");
         setWelcomeHeroSettings(nextWelcomeHeroSettings);
         setMarketplaceCardAppearance(nextMarketplaceCardAppearance);
@@ -2561,6 +2579,8 @@ export default function Marketplace() {
                 if (siteContent.swahiliEnabled !== undefined) setSwahiliEnabled(siteContent.swahiliEnabled);
                 if (siteContent.accountCreationDisabled !== undefined) setAccountCreationDisabled(siteContent.accountCreationDisabled);
                 if (siteContent.nonAdminSignInDisabled !== undefined) setNonAdminSignInDisabled(siteContent.nonAdminSignInDisabled);
+                if (siteContent.marketplaceTransactionsDisabled !== undefined) setMarketplaceTransactionsDisabled(siteContent.marketplaceTransactionsDisabled);
+                if (siteContent.marketplaceContactDetailsEnabled !== undefined) setMarketplaceContactDetailsEnabled(siteContent.marketplaceContactDetailsEnabled);
                 setHomepageAnnouncement(siteContent.homepageAnnouncement);
                 if (!homepageAnnouncementDirty.current) setHomepageAnnouncementDraft(siteContent.homepageAnnouncement);
                 setWelcomeHeroSettings(siteContent.welcomeHeroSettings);
@@ -3706,6 +3726,8 @@ export default function Marketplace() {
     if (content.swahiliEnabled !== undefined) setSwahiliEnabled(content.swahiliEnabled);
     if (content.accountCreationDisabled !== undefined) setAccountCreationDisabled(content.accountCreationDisabled);
     if (content.nonAdminSignInDisabled !== undefined) setNonAdminSignInDisabled(content.nonAdminSignInDisabled);
+    if (content.marketplaceTransactionsDisabled !== undefined) setMarketplaceTransactionsDisabled(content.marketplaceTransactionsDisabled);
+    if (content.marketplaceContactDetailsEnabled !== undefined) setMarketplaceContactDetailsEnabled(content.marketplaceContactDetailsEnabled);
     setHomepageAnnouncement(content.homepageAnnouncement);
     if (!homepageAnnouncementDirty.current) setHomepageAnnouncementDraft(content.homepageAnnouncement);
     setHomepageHeadlineFontSize(content.headlineFontSize);
@@ -3914,6 +3936,44 @@ export default function Marketplace() {
       }
     });
   };
+  const updateMarketplaceMode = async (setting: "marketplaceTransactionsDisabled" | "marketplaceContactDetailsEnabled", enabled: boolean) => {
+    const action = setting === "marketplaceTransactionsDisabled" ? "marketplace-transactions-setting" : "marketplace-contact-setting";
+    await withProgress(action, async () => {
+      try {
+        const { data: { session }, error } = await getSupabaseBrowserClient().auth.getSession();
+        if (error) throw error;
+        if (!session) throw new Error("Admin session expired.");
+        const response = await fetch("/api/admin/site-content", {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ [setting]: enabled }),
+        });
+        const result = await response.json();
+        if (!response.ok || typeof result[setting] !== "boolean") {
+          throw new Error(result.error ?? "Could not update marketplace contact settings.");
+        }
+        if (setting === "marketplaceTransactionsDisabled") {
+          setMarketplaceTransactionsDisabled(result[setting]);
+          setSellerContacts({});
+          setBuyerContacts({});
+          setNotice(result[setting]
+            ? "Platform transactions are paused. Existing orders remain available."
+            : "Platform transactions are enabled again.");
+        } else {
+          setMarketplaceContactDetailsEnabled(result[setting]);
+          if (!result[setting]) {
+            setSellerContacts({});
+            setBuyerContacts({});
+          }
+          setNotice(result[setting]
+            ? "Contact sharing is enabled for consenting accounts in direct-contact mode."
+            : "Marketplace contact sharing is disabled.");
+        }
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not update marketplace contact settings.");
+      }
+    });
+  };
   const signOutAllUsers = async () => {
     if (!window.confirm("Sign out all currently signed-in users? Administrator accounts will remain signed in.")) return;
     await withProgress("sign-out-all-users", async () => {
@@ -4088,11 +4148,155 @@ export default function Marketplace() {
       setUserSubscriptionLoaded(true);
     }
   }, [userId]);
+  const updateContactSharingConsent = async (consent: boolean) => {
+    setContactSharingConsentSaving(true);
+    try {
+      const response = await fetchWithWebsiteSession("/api/marketplace-contact-consent", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ consent }),
+      });
+      const result = await response.json();
+      if (!response.ok || typeof result.consent !== "boolean") {
+        throw new Error(result.error ?? "Could not save your contact-sharing preference.");
+      }
+      setContactSharingConsent(result.consent);
+      setNotice(result.consent
+        ? "Your contact-sharing consent is saved. Your details appear only in direct-contact mode to active subscribers."
+        : "Your contact-sharing consent is withdrawn. Your details are no longer shared on marketplace posts.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save your contact-sharing preference.");
+    } finally {
+      setContactSharingConsentSaving(false);
+    }
+  };
+  useEffect(() => {
+    const now = Date.now();
+    const transitions = [activeSubscription?.starts_at, activeSubscription?.expires_at]
+      .map((value) => value ? Date.parse(value) : Number.NaN)
+      .filter((value) => Number.isFinite(value) && value > now);
+    const nextTransition = transitions.length ? Math.min(...transitions) : null;
+    const updateContactClock = () => setMarketplaceContactNow(Date.now());
+    const initialTimer = window.setTimeout(updateContactClock, 0);
+    const transitionTimer = nextTransition === null
+      ? null
+      : window.setTimeout(updateContactClock, Math.max(0, nextTransition - now + 1));
+    document.addEventListener("visibilitychange", updateContactClock);
+    return () => {
+      window.clearTimeout(initialTimer);
+      if (transitionTimer !== null) window.clearTimeout(transitionTimer);
+      document.removeEventListener("visibilitychange", updateContactClock);
+    };
+  }, [activeSubscription?.expires_at, activeSubscription?.starts_at]);
+  useEffect(() => {
+    if (!isSupabaseConfigured || role !== "user" || !userId) {
+      const timer = window.setTimeout(() => {
+        setContactSharingConsent(false);
+        setContactSharingConsentLoaded(false);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    let active = true;
+    const loadingTimer = window.setTimeout(() => {
+      if (active) setContactSharingConsentLoaded(false);
+    }, 0);
+    void fetchWithWebsiteSession("/api/marketplace-contact-consent", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok || typeof result.consent !== "boolean") {
+          throw new Error(result.error ?? "Could not load your contact-sharing preference.");
+        }
+        if (active) setContactSharingConsent(result.consent);
+      })
+      .catch((error: unknown) => {
+        if (active) setNotice(error instanceof Error ? error.message : "Could not load your contact-sharing preference.");
+      })
+      .finally(() => {
+        if (active) setContactSharingConsentLoaded(true);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(loadingTimer);
+    };
+  }, [role, userId]);
   useEffect(() => {
     if (!isSupabaseConfigured || role !== "user" || !userId || dialog === "subscription") return;
     const timer = window.setTimeout(() => void loadUserSubscriptions(true), 0);
     return () => window.clearTimeout(timer);
   }, [role, userId, dialog, loadUserSubscriptions]);
+  useEffect(() => {
+    const requestId = ++marketplaceContactsRequest.current;
+    const now = marketplaceContactNow;
+    const hasActiveSubscription = Boolean(
+      role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
+      !userSubscriptionError && activeSubscription?.status === "active" &&
+      activeSubscription.starts_at && activeSubscription.expires_at &&
+      Date.parse(activeSubscription.starts_at) <= now && Date.parse(activeSubscription.expires_at) > now,
+    );
+    if (!marketplaceTransactionsDisabled || !marketplaceContactDetailsEnabled ||
+      !contactSharingConsentLoaded || !hasActiveSubscription) {
+      const timer = window.setTimeout(() => {
+        if (requestId === marketplaceContactsRequest.current) {
+          setSellerContacts({});
+          setBuyerContacts({});
+          setMarketplaceContactsLoading(false);
+        }
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    let active = true;
+    const loadingTimer = window.setTimeout(() => {
+      if (active && requestId === marketplaceContactsRequest.current) setMarketplaceContactsLoading(true);
+    }, 0);
+    void fetchWithWebsiteSession("/api/marketplace-contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        listingIds: sellers.map((seller) => seller.id).slice(0, 60),
+        requestIds: buyers.map((buyer) => buyer.id).slice(0, 60),
+      }),
+    })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? "Could not load marketplace contact details.");
+        if (!result.sellerContacts || typeof result.sellerContacts !== "object" ||
+          !result.buyerContacts || typeof result.buyerContacts !== "object") {
+          throw new Error("Marketplace contact details returned an invalid response.");
+        }
+        if (active && requestId === marketplaceContactsRequest.current) {
+          setSellerContacts(result.sellerContacts as Record<number, MarketplaceContact>);
+          setBuyerContacts(result.buyerContacts as Record<number, MarketplaceContact>);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active && requestId === marketplaceContactsRequest.current) {
+          setSellerContacts({});
+          setBuyerContacts({});
+          setNotice(error instanceof Error ? error.message : "Could not load marketplace contact details.");
+        }
+      })
+      .finally(() => {
+        if (active && requestId === marketplaceContactsRequest.current) setMarketplaceContactsLoading(false);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(loadingTimer);
+    };
+  }, [
+    activeSubscription,
+    buyers,
+    contactSharingConsentLoaded,
+    marketplaceContactDetailsEnabled,
+    marketplaceTransactionsDisabled,
+    role,
+    sellers,
+    userId,
+    userSubscriptionAccountId,
+    userSubscriptionError,
+    userSubscriptionLoaded,
+    marketplaceContactNow,
+  ]);
   useEffect(() => {
     if (!isSupabaseConfigured || role !== "user" || dialog !== "subscription") return;
     let active = true;
@@ -5860,11 +6064,12 @@ export default function Marketplace() {
                 <button className={activeAdminPanel === "payment-instructions" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("payment-instructions"); setAdminMenuOpen(false); }}>Buyer payment instructions</button>
                 <button className={activeAdminPanel === "translations" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("translations"); setAdminMenuOpen(false); }}>English–Swahili translations</button>
                 <button className={activeAdminPanel === "homepage" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("homepage"); setAdminMenuOpen(false); }}>Homepage display</button>
-                <details className="admin-menu-settings" open={["market-hours", "marketplace-cards", "order-time-limits", "user-guide", "faq"].includes(activeAdminPanel ?? "")}>
+                <details className="admin-menu-settings" open={["market-hours", "marketplace-cards", "marketplace-mode", "order-time-limits", "user-guide", "faq"].includes(activeAdminPanel ?? "")}>
                   <summary>Settings</summary>
                   <div className="admin-menu-settings-content">
                     <button className={activeAdminPanel === "market-hours" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("market-hours"); setAdminMenuOpen(false); }}>Market hours</button>
                     <button className={activeAdminPanel === "marketplace-cards" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("marketplace-cards"); setAdminMenuOpen(false); }}>Marketplace cards</button>
+                    <button className={activeAdminPanel === "marketplace-mode" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("marketplace-mode"); setAdminMenuOpen(false); }}>Marketplace trading mode</button>
                     <button className={activeAdminPanel === "order-time-limits" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("order-time-limits"); setAdminMenuOpen(false); }}>Order time limits</button>
                     <button className={activeAdminPanel === "user-guide" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("user-guide"); setAdminMenuOpen(false); }}>User Guide</button>
                     <button className={activeAdminPanel === "faq" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("faq"); setAdminMenuOpen(false); }}>FAQ editor</button>
@@ -6490,6 +6695,21 @@ export default function Marketplace() {
           {homepageHeadlines.length ? <div className="admin-homepage-headline-list">{homepageHeadlines.map((headline) => <article className="admin-homepage-headline-row" key={headline.id}><div><span>{headline.main_phrase}</span>{headline.main_phrase && headline.accent_phrase ? " " : ""}<em>{headline.accent_phrase}</em></div><button className="button button-danger" type="button" disabled={!canAct || busyActions.has(`homepage-headline-delete-${headline.id}`)} onClick={() => void deleteHomepageHeadline(headline)}>{busyActions.has(`homepage-headline-delete-${headline.id}`) ? "Deleting…" : "Delete"}</button></article>)}</div> : <p className="admin-empty">No homepage phrases have been saved.</p>}
           </div>}</StaffTaskClaim>
         </section>}
+        {activeAdminPanel === "marketplace-mode" && role === "admin" && <section className="admin-marketplace-cards-panel" aria-labelledby="admin-marketplace-mode-heading">
+          <div className="admin-queue-heading"><div><span>MARKETPLACE OPERATIONS</span><h2 id="admin-marketplace-mode-heading">Marketplace trading mode</h2></div></div>
+          <p className="admin-translation-help">Pause new platform transactions to let buyers and sellers arrange trades directly. Existing carts and orders remain accessible for cleanup and completion. My Submissions and post management stay available.</p>
+          <div className="admin-account-controls">
+            <div className="admin-account-control-row">
+              <div><strong>Disable platform transactions</strong><span>{!siteContentLoaded ? "Loading marketplace settings…" : marketplaceTransactionsDisabled ? "Add to cart, checkout, and new private offers are paused." : "Marketplace checkout and private offers are enabled."}</span></div>
+              <button className={`admin-currency-switch${marketplaceTransactionsDisabled ? " is-on" : ""}`} type="button" role="switch" aria-checked={marketplaceTransactionsDisabled} aria-label="Disable platform transactions" disabled={!siteContentLoaded || busyActions.has("marketplace-transactions-setting")} onClick={() => void updateMarketplaceMode("marketplaceTransactionsDisabled", !marketplaceTransactionsDisabled)}><span /></button>
+            </div>
+            <div className="admin-account-control-row">
+              <div><strong>Show contact details to subscribed users</strong><span>{!siteContentLoaded ? "Loading contact-sharing settings…" : marketplaceContactDetailsEnabled ? "Effective only when platform transactions are disabled. Post owners must also consent." : "Seller and buyer contact details remain hidden."}</span></div>
+              <button className={`admin-currency-switch${marketplaceContactDetailsEnabled ? " is-on" : ""}`} type="button" role="switch" aria-checked={marketplaceContactDetailsEnabled} aria-label="Show marketplace contact details to subscribers" disabled={!siteContentLoaded || busyActions.has("marketplace-contact-setting")} onClick={() => void updateMarketplaceMode("marketplaceContactDetailsEnabled", !marketplaceContactDetailsEnabled)}><span /></button>
+            </div>
+          </div>
+          <p className="admin-translation-help">Contact details are returned only to signed-in users with an active subscription, and only for posts owned by accounts that opted in from My Profile. Existing orders are never hidden by this setting.</p>
+        </section>}
         {activeAdminPanel === "marketplace-cards" && role === "admin" && <section className="admin-marketplace-cards-panel" aria-labelledby="admin-marketplace-cards-heading">
           <div className="admin-queue-heading"><div><span>MARKETPLACE DESIGN</span><h2 id="admin-marketplace-cards-heading">Seller and buyer cards</h2></div></div>
           {siteContentLoaded
@@ -6718,6 +6938,17 @@ export default function Marketplace() {
     </main>;
   }
 
+  const activeSubscriberForContacts = Boolean(
+    role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
+    !userSubscriptionError && activeSubscription?.status === "active" &&
+    activeSubscription.starts_at && activeSubscription.expires_at &&
+    Date.parse(activeSubscription.starts_at) <= marketplaceContactNow && Date.parse(activeSubscription.expires_at) > marketplaceContactNow,
+  );
+  const canViewMarketplaceContacts = marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && activeSubscriberForContacts;
+  const hasExistingCommerce = (cartListingAccountId === userId && cartListingIds.size > 0) ||
+    buyerAwaitingPaymentItemCount > 0 || buyerOpenOrdersCount > 0 || sellerOpenOrdersCount > 0 || privateOffersCount > 0;
+  const shouldShowCommerceMenu = !marketplaceTransactionsDisabled || commerceCountsLoadedAccount !== userId || hasExistingCommerce;
+
   return <main className={`market-shell${role === "user" && websiteAccountType !== "farmer_producer" && !hasApprovedCertificate && !autoPublishSubmissions ? " seller-locked" : ""}`}>
     {appUpdateAvailable && <div className="app-update-banner" role="status">
       <span>A new version of Mazaomarket is available.</span>
@@ -6743,7 +6974,7 @@ export default function Marketplace() {
                   My submissions {accountSubmissionEntries.length > 0 && <span className="account-menu-count" aria-label={`${accountSubmissionEntries.length} pending or rejected submissions`}><strong>{accountSubmissionEntries.length}</strong></span>}
                   <ArrowUpRight size={15} />
                 </button>
-                <button type="button" onClick={() => { setDialog("commerce"); setMenuOpen(false); }}>
+                {shouldShowCommerceMenu && <button type="button" onClick={() => { setDialog("commerce"); setMenuOpen(false); }}>
                   Orders and Cart
                   <span className="account-menu-counts">
                     <small><strong>{privateOffersCount}</strong> offers</small>
@@ -6751,7 +6982,7 @@ export default function Marketplace() {
                     <small><strong>{sellerOpenOrdersCount}</strong> selling active</small>
                     <small><strong>{cartListingAccountId === userId ? cartListingIds.size + buyerAwaitingPaymentItemCount : 0}</strong> cart</small>
                   </span>
-                </button>
+                </button>}
                 <button type="button" onClick={() => openDialog("my-profile")}>
                   My Profile <ArrowUpRight size={15} />
                 </button>
@@ -6920,7 +7151,7 @@ export default function Marketplace() {
               </div>
               {isOwnListing
                 ? <span className="button button-dark add-to-cart-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>Listed by you</span>
-                : <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
+                  : !marketplaceTransactionsDisabled && <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
             </div>
           </article>;
         })}{Array.from({ length: sellerEmptySlotCount }, (_, index) => <article className="seller-card seller-empty-card" key={`empty-seller-slot-${index}`} aria-label="Empty product listing space"><div className="seller-photo seller-empty-photo"><Plus size={18} aria-hidden="true" /></div><div className="seller-card-info seller-empty-info" /></article>)}</div>}
@@ -6941,7 +7172,19 @@ export default function Marketplace() {
               <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerLabel")}>TOTAL OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerValue")} data-no-translate>{money(request.offer, request.currency)}</strong>{unitOffer && <small className="buyer-offer-unit-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "unitOfferValue")} title={`Offer per ${formatWeightUnit(request.unit)}`} data-no-translate>{unitOffer}</small>}</div>
               {isOwnRequest
                 ? <span className="private-offer-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Requested by you</span>
-                : request.offer_enabled && <button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")} type="button" onClick={() => openPrivateOfferForm(request)}>Send private offer</button>}
+                : marketplaceTransactionsDisabled
+                  ? marketplaceContactDetailsEnabled
+                    ? <span className="private-offer-button marketplace-contact-card marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>
+                      {canViewMarketplaceContacts && buyerContacts[request.id]
+                        ? <><strong>{buyerContacts[request.id].name}</strong><small>{buyerContacts[request.id].phone}</small></>
+                        : canViewMarketplaceContacts && marketplaceContactsLoading
+                          ? "Loading contact…"
+                          : canViewMarketplaceContacts
+                            ? "Contact details unavailable"
+                            : "Contact details for active subscribers"}
+                    </span>
+                    : <span className="private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Direct contacts are disabled</span>
+                  : request.offer_enabled && <button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")} type="button" onClick={() => openPrivateOfferForm(request)}>Send private offer</button>}
             </div>
           </article>;
         })}{Array.from({ length: buyerEmptySlotCount }, (_, index) => <article className="buyer-card buyer-empty-card" key={`empty-buyer-slot-${index}`} aria-label="Empty buyer request space"><Plus size={20} aria-hidden="true" /></article>)}</div>}
@@ -6981,6 +7224,16 @@ export default function Marketplace() {
             <div><dt>Product is located in</dt><dd data-no-translate>{listingDetailsSeller.location}</dd></div>
             <div><dt>Dispatch time</dt><dd>Within {deliveryDays} calendar {deliveryDays === 1 ? "day" : "days"} after receiving the order</dd></div>
             {listingDetailsSeller.other_details && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsSeller.other_details}</dd></div>}
+            {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
+              <dt>Seller contact</dt>
+              <dd>{canViewMarketplaceContacts && sellerContacts[listingDetailsSeller.id]
+                ? <>{sellerContacts[listingDetailsSeller.id].name} · {sellerContacts[listingDetailsSeller.id].phone}</>
+                : canViewMarketplaceContacts && marketplaceContactsLoading
+                  ? "Loading contact details…"
+                  : canViewMarketplaceContacts
+                    ? "Contact details are unavailable for this listing."
+                    : "Seller contact details are available to signed-in users with an active subscription."}</dd>
+            </div>}
           </dl>
         </>;
       })()}
@@ -7012,6 +7265,10 @@ export default function Marketplace() {
         <h2 id="dialog-title">My Profile</h2>
         <p className="dialog-copy">{websiteAccountType === "farmer_producer" ? "Manage your bank details and subscription." : "Manage your bank details, subscription, and licence."}</p>
         <div className="form-stack">
+          <label className="buyer-contact-choice">
+            <input type="checkbox" checked={contactSharingConsent} disabled={!contactSharingConsentLoaded || contactSharingConsentSaving} onChange={(event) => void updateContactSharingConsent(event.currentTarget.checked)} />
+            <span><strong>Allow subscriber-only contact sharing</strong><small>Your name and phone on marketplace posts may be shown to signed-in users with an active subscription only when the admin enables direct-contact mode. You can withdraw consent at any time.</small></span>
+          </label>
           <button className="button button-outline form-submit" type="button" onClick={() => setDialog("bank-information")}>My bank details <ArrowUpRight size={15} /></button>
           <button className="button button-outline form-submit" type="button" onClick={() => { setDialog("subscription"); void loadUserSubscriptions(); }}>Subscription <ArrowUpRight size={15} /></button>
           {websiteAccountType !== "farmer_producer" && <button className="button button-outline form-submit" type="button" onClick={() => void openAccountLicences()}>My licence <ArrowUpRight size={15} /></button>}
@@ -7382,9 +7639,11 @@ export default function Marketplace() {
         </>}
       </>}
       {dialog === "support" && role === "user" && <SupportInbox onNotice={setNotice} onUnreadCount={setSupportUnreadCount} />}
-      {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} />}
+      {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} marketplaceTransactionsDisabled={marketplaceTransactionsDisabled} />}
       {dialog === "bank-information" && role === "user" && <BankInformationPanel onNotice={setNotice} />}
-      {dialog === "private-offer" && privateOfferRequest && <><div className="dialog-kicker">PRIVATE OFFER · REQUEST #{privateOfferRequest.id}</div><h2 id="dialog-title">Private offer</h2><p className="dialog-copy">Send a produce listing and price to this buyer. Your contact details stay private.</p><div className="private-offer-request-summary"><strong>{privateOfferRequest.produce}</strong><span>{privateOfferRequest.weight} {formatWeightUnit(privateOfferRequest.unit)} · {produceDetails(privateOfferRequest.color, privateOfferRequest.quality)}</span><span>Buyer’s request offer: {money(privateOfferRequest.offer, privateOfferRequest.currency)}</span></div>{listingFeeSettingsLoaded ? <PrivateOfferForm requestId={privateOfferRequest.id} requestProduceName={privateOfferRequest.produce} threadId={null} feeRate={listingFeePercent / 100} usdEnabled={usdEnabled && currencySettingsLoaded} defaultCurrency={usdEnabled && currencySettingsLoaded ? privateOfferRequest.currency : "TZS"} submitting={busyActions.has("private-offer-submit")} onSubmit={(details) => void sendPrivateOffer(details)} /> : <p className="admin-empty">Loading current marketplace pricing…</p>}</>}
+      {dialog === "private-offer" && privateOfferRequest && <><div className="dialog-kicker">PRIVATE OFFER · REQUEST #{privateOfferRequest.id}</div><h2 id="dialog-title">Private offer</h2><p className="dialog-copy">Send a produce listing and price to this buyer. Your contact details stay private.</p><div className="private-offer-request-summary"><strong>{privateOfferRequest.produce}</strong><span>{privateOfferRequest.weight} {formatWeightUnit(privateOfferRequest.unit)} · {produceDetails(privateOfferRequest.color, privateOfferRequest.quality)}</span><span>Buyer’s request offer: {money(privateOfferRequest.offer, privateOfferRequest.currency)}</span></div>{marketplaceTransactionsDisabled
+        ? <p className="commerce-warning">Sending new private offers is paused.</p>
+        : listingFeeSettingsLoaded ? <PrivateOfferForm requestId={privateOfferRequest.id} requestProduceName={privateOfferRequest.produce} threadId={null} feeRate={listingFeePercent / 100} usdEnabled={usdEnabled && currencySettingsLoaded} defaultCurrency={usdEnabled && currencySettingsLoaded ? privateOfferRequest.currency : "TZS"} submitting={busyActions.has("private-offer-submit")} onSubmit={(details) => void sendPrivateOffer(details)} /> : <p className="admin-empty">Loading current marketplace pricing…</p>}</>}
       {dialog === "submissions" && <><div className="dialog-kicker">YOUR ACCOUNT</div><h2 id="dialog-title">Your submissions</h2><p className="dialog-copy">{autoPublishSubmissions
         ? "Pending items are waiting for required account eligibility checks and will publish automatically when eligible. Rejected items can be edited or deleted."
         : "Pending items are waiting for admin review. Rejected items can be edited or deleted."}</p>
