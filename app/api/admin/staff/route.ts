@@ -345,7 +345,7 @@ export async function POST(request: Request) {
     if (!Number.isSafeInteger(staffId) || staffId < 1) throw new Error("Could not reserve a valid staff ID.");
     const { data: employeeCode, error: employeeCodeError } = await owner.admin.rpc("reserve_staff_employee_code");
     if (employeeCodeError) throw employeeCodeError;
-    if (typeof employeeCode !== "string" || !/^MMSA-\d{4}$/.test(employeeCode)) {
+    if (typeof employeeCode !== "string" || !/^MZSA-\d{4}$/.test(employeeCode)) {
       throw new Error("Could not reserve a valid staff username.");
     }
 

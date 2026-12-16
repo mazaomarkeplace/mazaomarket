@@ -6,7 +6,7 @@ alter table public.profiles
 
 create table if not exists public.staff_members (
   id bigint generated always as identity primary key,
-  employee_code text generated always as ('MMSA-' || lpad(id::text, 4, '0')) stored unique,
+  employee_code text generated always as ('MZSA-' || lpad(id::text, 4, '0')) stored unique,
   user_id uuid not null unique references auth.users (id) on delete cascade,
   full_name text not null check (length(trim(full_name)) between 1 and 120),
   job_role text not null check (job_role = 'order_operations'),

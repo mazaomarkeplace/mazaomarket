@@ -26,10 +26,13 @@ export async function POST(request: Request) {
   if (!username || username.includes("@") || username.length > 32 || password.length < 8 || password.length > 256) {
     return NextResponse.json({ error: "Username or password is incorrect." }, { status: 401 });
   }
+  if (/^MMSA-\d{4,}$/i.test(username)) {
+    return NextResponse.json({ error: "Username or password is incorrect." }, { status: 401 });
+  }
 
   try {
     const admin = createSupabaseAdminClient();
-    const isStaffCode = /^MMSA-\d{4,}$/i.test(username);
+    const isStaffCode = /^MZSA-\d{4,}$/i.test(username);
     const { data: staffMember, error: staffLookupError } = isStaffCode
       ? await admin.from("staff_members").select("user_id").eq("employee_code", username).maybeSingle()
       : { data: null, error: null };

@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (settingsError) throw settingsError;
     const signInSuspended = settings?.non_admin_sign_in_disabled === true;
-    const isStaffUsername = /^MMSA-\d{4,}$/.test(normalizedUsername);
+    const isStaffUsername = /^MZSA-\d{4,}$/.test(normalizedUsername);
 
     if (isStaffUsername) {
       const { data: staffProfile, error: staffProfileError } = await admin.from("profiles")
