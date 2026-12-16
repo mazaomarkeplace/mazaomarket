@@ -1095,9 +1095,6 @@ export default function Marketplace() {
   const [marketplaceContactsLoading, setMarketplaceContactsLoading] = useState(false);
   const marketplaceContactsRequest = useRef(0);
   const [marketplaceContactNow, setMarketplaceContactNow] = useState(0);
-  const [contactSharingConsent, setContactSharingConsent] = useState(false);
-  const [contactSharingConsentLoaded, setContactSharingConsentLoaded] = useState(false);
-  const [contactSharingConsentSaving, setContactSharingConsentSaving] = useState(false);
   const homepageHeadlineWindowRef = useRef<HTMLDivElement>(null);
   const homepageHeadlineGroupRef = useRef<HTMLDivElement>(null);
   const [homepageHeadlineOverflowing, setHomepageHeadlineOverflowing] = useState(false);
@@ -3966,8 +3963,8 @@ export default function Marketplace() {
             setBuyerContacts({});
           }
           setNotice(result[setting]
-            ? "Contact sharing is enabled for consenting accounts in direct-contact mode."
-            : "Marketplace contact sharing is disabled.");
+            ? "Contact display is enabled for signed-in active subscribers when direct-contact mode is on."
+            : "Marketplace contact display is disabled.");
         }
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not update marketplace contact settings.");
@@ -4148,28 +4145,6 @@ export default function Marketplace() {
       setUserSubscriptionLoaded(true);
     }
   }, [userId]);
-  const updateContactSharingConsent = async (consent: boolean) => {
-    setContactSharingConsentSaving(true);
-    try {
-      const response = await fetchWithWebsiteSession("/api/marketplace-contact-consent", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ consent }),
-      });
-      const result = await response.json();
-      if (!response.ok || typeof result.consent !== "boolean") {
-        throw new Error(result.error ?? "Could not save your contact-sharing preference.");
-      }
-      setContactSharingConsent(result.consent);
-      setNotice(result.consent
-        ? "Your contact-sharing consent is saved. Your details appear only in direct-contact mode to active subscribers."
-        : "Your contact-sharing consent is withdrawn. Your details are no longer shared on marketplace posts.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not save your contact-sharing preference.");
-    } finally {
-      setContactSharingConsentSaving(false);
-    }
-  };
   useEffect(() => {
     const now = Date.now();
     const transitions = [activeSubscription?.starts_at, activeSubscription?.expires_at]
@@ -4189,37 +4164,6 @@ export default function Marketplace() {
     };
   }, [activeSubscription?.expires_at, activeSubscription?.starts_at]);
   useEffect(() => {
-    if (!isSupabaseConfigured || role !== "user" || !userId) {
-      const timer = window.setTimeout(() => {
-        setContactSharingConsent(false);
-        setContactSharingConsentLoaded(false);
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
-    let active = true;
-    const loadingTimer = window.setTimeout(() => {
-      if (active) setContactSharingConsentLoaded(false);
-    }, 0);
-    void fetchWithWebsiteSession("/api/marketplace-contact-consent", { cache: "no-store" })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok || typeof result.consent !== "boolean") {
-          throw new Error(result.error ?? "Could not load your contact-sharing preference.");
-        }
-        if (active) setContactSharingConsent(result.consent);
-      })
-      .catch((error: unknown) => {
-        if (active) setNotice(error instanceof Error ? error.message : "Could not load your contact-sharing preference.");
-      })
-      .finally(() => {
-        if (active) setContactSharingConsentLoaded(true);
-      });
-    return () => {
-      active = false;
-      window.clearTimeout(loadingTimer);
-    };
-  }, [role, userId]);
-  useEffect(() => {
     if (!isSupabaseConfigured || role !== "user" || !userId || dialog === "subscription") return;
     const timer = window.setTimeout(() => void loadUserSubscriptions(true), 0);
     return () => window.clearTimeout(timer);
@@ -4233,8 +4177,7 @@ export default function Marketplace() {
       activeSubscription.starts_at && activeSubscription.expires_at &&
       Date.parse(activeSubscription.starts_at) <= now && Date.parse(activeSubscription.expires_at) > now,
     );
-    if (!marketplaceTransactionsDisabled || !marketplaceContactDetailsEnabled ||
-      !contactSharingConsentLoaded || !hasActiveSubscription) {
+    if (!marketplaceTransactionsDisabled || !marketplaceContactDetailsEnabled || !hasActiveSubscription) {
       const timer = window.setTimeout(() => {
         if (requestId === marketplaceContactsRequest.current) {
           setSellerContacts({});
@@ -4286,7 +4229,6 @@ export default function Marketplace() {
   }, [
     activeSubscription,
     buyers,
-    contactSharingConsentLoaded,
     marketplaceContactDetailsEnabled,
     marketplaceTransactionsDisabled,
     role,
@@ -6704,11 +6646,11 @@ export default function Marketplace() {
               <button className={`admin-currency-switch${marketplaceTransactionsDisabled ? " is-on" : ""}`} type="button" role="switch" aria-checked={marketplaceTransactionsDisabled} aria-label="Disable platform transactions" disabled={!siteContentLoaded || busyActions.has("marketplace-transactions-setting")} onClick={() => void updateMarketplaceMode("marketplaceTransactionsDisabled", !marketplaceTransactionsDisabled)}><span /></button>
             </div>
             <div className="admin-account-control-row">
-              <div><strong>Show contact details to subscribed users</strong><span>{!siteContentLoaded ? "Loading contact-sharing settings…" : marketplaceContactDetailsEnabled ? "Effective only when platform transactions are disabled. Post owners must also consent." : "Seller and buyer contact details remain hidden."}</span></div>
+              <div><strong>Show contact details to subscribed users</strong><span>{!siteContentLoaded ? "Loading contact-sharing settings…" : marketplaceContactDetailsEnabled ? "Effective only when platform transactions are disabled; active subscribers can see contacts." : "Seller and buyer contact details remain hidden."}</span></div>
               <button className={`admin-currency-switch${marketplaceContactDetailsEnabled ? " is-on" : ""}`} type="button" role="switch" aria-checked={marketplaceContactDetailsEnabled} aria-label="Show marketplace contact details to subscribers" disabled={!siteContentLoaded || busyActions.has("marketplace-contact-setting")} onClick={() => void updateMarketplaceMode("marketplaceContactDetailsEnabled", !marketplaceContactDetailsEnabled)}><span /></button>
             </div>
           </div>
-          <p className="admin-translation-help">Contact details are returned only to signed-in users with an active subscription, and only for posts owned by accounts that opted in from My Profile. Existing orders are never hidden by this setting.</p>
+          <p className="admin-translation-help">Contact details are returned only to signed-in users with an active subscription when both switches enable direct-contact mode. Existing orders are never hidden by this setting.</p>
         </section>}
         {activeAdminPanel === "marketplace-cards" && role === "admin" && <section className="admin-marketplace-cards-panel" aria-labelledby="admin-marketplace-cards-heading">
           <div className="admin-queue-heading"><div><span>MARKETPLACE DESIGN</span><h2 id="admin-marketplace-cards-heading">Seller and buyer cards</h2></div></div>
@@ -7265,10 +7207,6 @@ export default function Marketplace() {
         <h2 id="dialog-title">My Profile</h2>
         <p className="dialog-copy">{websiteAccountType === "farmer_producer" ? "Manage your bank details and subscription." : "Manage your bank details, subscription, and licence."}</p>
         <div className="form-stack">
-          <label className="buyer-contact-choice">
-            <input type="checkbox" checked={contactSharingConsent} disabled={!contactSharingConsentLoaded || contactSharingConsentSaving} onChange={(event) => void updateContactSharingConsent(event.currentTarget.checked)} />
-            <span><strong>Allow subscriber-only contact sharing</strong><small>Your name and phone on marketplace posts may be shown to signed-in users with an active subscription only when the admin enables direct-contact mode. You can withdraw consent at any time.</small></span>
-          </label>
           <button className="button button-outline form-submit" type="button" onClick={() => setDialog("bank-information")}>My bank details <ArrowUpRight size={15} /></button>
           <button className="button button-outline form-submit" type="button" onClick={() => { setDialog("subscription"); void loadUserSubscriptions(); }}>Subscription <ArrowUpRight size={15} /></button>
           {websiteAccountType !== "farmer_producer" && <button className="button button-outline form-submit" type="button" onClick={() => void openAccountLicences()}>My licence <ArrowUpRight size={15} /></button>}

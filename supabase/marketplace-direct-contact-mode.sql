@@ -5,7 +5,7 @@ alter table public.marketplace_settings
   add column if not exists marketplace_contact_details_enabled boolean not null default false;
 
 alter table public.website_accounts
-  add column if not exists marketplace_contact_sharing_consent boolean not null default false;
+  drop column if exists marketplace_contact_sharing_consent;
 
 insert into public.marketplace_settings (id, marketplace_transactions_disabled, marketplace_contact_details_enabled)
 values (true, false, false)

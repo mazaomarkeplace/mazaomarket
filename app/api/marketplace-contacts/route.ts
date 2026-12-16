@@ -94,19 +94,19 @@ export async function POST(request: Request) {
     ])];
     const { data: owners, error: ownersError } = ownerIds.length
       ? await admin.from("website_accounts")
-        .select("id, marketplace_contact_sharing_consent, is_active")
+        .select("id, is_active")
         .in("id", ownerIds)
       : { data: [], error: null };
     if (ownersError) throw ownersError;
-    const consentedOwnerIds = new Set((owners ?? [])
-      .filter((owner) => owner.is_active && owner.marketplace_contact_sharing_consent)
+    const activeOwnerIds = new Set((owners ?? [])
+      .filter((owner) => owner.is_active)
       .map((owner) => owner.id));
 
     const sellerContacts: Record<number, { name: string; phone: string }> = {};
     for (const listing of listings.data ?? []) {
       const name = listing.seller_name?.trim() ?? "";
       const phone = listing.phone?.trim() ?? "";
-      if (listing.website_user_id && consentedOwnerIds.has(listing.website_user_id) && name && phone) {
+      if (listing.website_user_id && activeOwnerIds.has(listing.website_user_id) && name && phone) {
         sellerContacts[Number(listing.id)] = { name, phone };
       }
     }
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
     for (const requestRow of requests.data ?? []) {
       const name = requestRow.buyer_name?.trim() ?? "";
       const phone = requestRow.phone?.trim() ?? "";
-      if (requestRow.website_user_id && consentedOwnerIds.has(requestRow.website_user_id) && name && phone) {
+      if (requestRow.website_user_id && activeOwnerIds.has(requestRow.website_user_id) && name && phone) {
         buyerContacts[Number(requestRow.id)] = { name, phone };
       }
     }
