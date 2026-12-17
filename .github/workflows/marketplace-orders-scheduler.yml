@@ -16,4 +16,4 @@ jobs:
           curl --fail-with-body --silent --show-error \
             --request GET \
             --header "Authorization: Bearer ${CRON_SECRET}" \
-            https://mazaomarket.vercel.app/api/cron/marketplace-orders
+            https://mazaomarket.co.tz/api/cron/marketplace-orders
