@@ -1532,7 +1532,9 @@ export default function Marketplace() {
   };
 
   useEffect(() => {
-    if (!isSupabaseConfigured || (role !== "admin" && role !== "staff") || activeAdminPanel === "staff-chat") {
+    const staffChatProvidesUnreadCount = activeAdminPanel === "staff-chat" ||
+      (role === "staff" && staffAccessStatus === "loaded" && staffPermissions.length === 0);
+    if (!isSupabaseConfigured || (role !== "admin" && role !== "staff") || staffChatProvidesUnreadCount) {
       return;
     }
     let active = true;
@@ -1597,7 +1599,7 @@ export default function Marketplace() {
       window.removeEventListener(STAFF_ADMIN_CHAT_REALTIME_EVENT, refreshFromRealtime);
       if (realtimeRefreshTimer !== undefined) window.clearTimeout(realtimeRefreshTimer);
     };
-  }, [activeAdminPanel, role]);
+  }, [activeAdminPanel, role, staffAccessStatus, staffPermissions.length]);
 
   useEffect(() => {
     const canReadSupport = role === "admin" || (role === "staff" && staffPermissions.includes("customer_support"));

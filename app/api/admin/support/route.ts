@@ -4,7 +4,7 @@ import {
   deleteSupportConversation,
   getSupportAttachments,
   getSupportFiles,
-  getSupportUnreadCounts,
+  getSupportAdminUnreadCounts,
   markSupportMessagesSeen,
   refreshSupportUnreadFlags,
   removeSupportMessages,
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
       .select("id").eq("unread_by_admin", true);
     if (unreadError) return NextResponse.json({ error: "Could not load unread support messages." }, { status: 503 });
     try {
-      const unreadCounts = await getSupportUnreadCounts(admin, (unreadThreads ?? []).map((thread) => thread.id), "admin");
+      const unreadCounts = await getSupportAdminUnreadCounts(admin, (unreadThreads ?? []).map((thread) => thread.id));
       return NextResponse.json({ unread_count: [...unreadCounts.values()].reduce((total, count) => total + count, 0) }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       console.error("Could not count unread support messages.", error);
@@ -84,7 +84,7 @@ export async function GET(request: Request) {
   if (error) return NextResponse.json({ error: "Could not load the support inbox." }, { status: 503 });
   try {
     const threads = data ?? [];
-    const unreadCounts = await getSupportUnreadCounts(admin, threads.map((thread) => thread.id), "admin");
+    const unreadCounts = await getSupportAdminUnreadCounts(admin, threads.map((thread) => thread.id));
     return NextResponse.json({
       threads: threads.map((thread) => {
         const result = { ...thread, unread_count: unreadCounts.get(thread.id) ?? 0 };

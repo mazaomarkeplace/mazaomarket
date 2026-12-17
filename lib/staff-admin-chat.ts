@@ -37,6 +37,30 @@ export async function getStaffChatUnreadCount(
   return count ?? 0;
 }
 
+export async function getStaffChatAdminUnreadCounts(admin: AdminClient, conversationIds: string[]) {
+  const counts = new Map<string, number>();
+  if (!conversationIds.length) return counts;
+
+  const { data, error } = await admin.rpc("get_staff_admin_chat_unread_counts", {
+    p_conversation_ids: conversationIds,
+  });
+  if (error) throw error;
+
+  const rows = data as { conversation_id: string; unread_count: number | string }[] | null;
+  const requestedConversationIds = new Set(conversationIds);
+  for (const row of rows ?? []) {
+    const unreadCount = Number(row.unread_count);
+    if (!requestedConversationIds.has(row.conversation_id) || !Number.isSafeInteger(unreadCount) || unreadCount < 0) {
+      throw new Error("Staff chat unread counts returned an invalid response.");
+    }
+    counts.set(row.conversation_id, unreadCount);
+  }
+  if (counts.size !== requestedConversationIds.size) {
+    throw new Error("Staff chat unread counts returned an incomplete response.");
+  }
+  return counts;
+}
+
 export async function saveStaffChatAttachments(
   admin: AdminClient,
   files: File[],

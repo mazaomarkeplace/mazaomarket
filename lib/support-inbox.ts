@@ -50,6 +50,30 @@ export async function getSupportUnreadCounts(admin: AdminClient, threadIds: stri
   return counts;
 }
 
+export async function getSupportAdminUnreadCounts(admin: AdminClient, threadIds: string[]) {
+  const counts = new Map<string, number>();
+  if (!threadIds.length) return counts;
+
+  const { data, error } = await admin.rpc("get_support_admin_unread_counts", {
+    p_thread_ids: threadIds,
+  });
+  if (error) throw error;
+
+  const rows = data as { thread_id: string; unread_count: number | string }[] | null;
+  const requestedThreadIds = new Set(threadIds);
+  for (const row of rows ?? []) {
+    const unreadCount = Number(row.unread_count);
+    if (!requestedThreadIds.has(row.thread_id) || !Number.isSafeInteger(unreadCount) || unreadCount < 0) {
+      throw new Error("Support unread counts returned an invalid response.");
+    }
+    counts.set(row.thread_id, unreadCount);
+  }
+  if (counts.size !== requestedThreadIds.size) {
+    throw new Error("Support unread counts returned an incomplete response.");
+  }
+  return counts;
+}
+
 export async function markSupportMessagesSeen(
   admin: AdminClient,
   messages: { id: string; sender_type: string; seen_by_admin_at: string | null; seen_by_user_at: string | null }[],

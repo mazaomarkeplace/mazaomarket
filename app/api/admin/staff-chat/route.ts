@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/admin-auth";
-import { deleteStaffChatConversation, getStaffChatUnreadCount, getStaffChatAttachments, removeStaffChatMessages, saveStaffChatAttachments } from "@/lib/staff-admin-chat";
+import { deleteStaffChatConversation, getStaffChatAdminUnreadCounts, getStaffChatUnreadCount, getStaffChatAttachments, removeStaffChatMessages, saveStaffChatAttachments } from "@/lib/staff-admin-chat";
 
 type ConversationRow = {
   id: string;
@@ -82,6 +82,26 @@ export async function GET(request: Request) {
     }, { headers: { "Cache-Control": "no-store" } });
   }
 
+  if (unreadOnly) {
+    const { data: unreadConversationRows, error: unreadConversationsError } = await admin
+      .from("staff_admin_conversations")
+      .select("id");
+    if (unreadConversationsError) {
+      return NextResponse.json({ error: "Could not load unread message counts." }, { status: 503 });
+    }
+    try {
+      const unreadCounts = await getStaffChatAdminUnreadCounts(
+        admin,
+        (unreadConversationRows ?? []).map((conversation) => conversation.id),
+      );
+      return NextResponse.json({
+        unreadCount: [...unreadCounts.values()].reduce((total, count) => total + count, 0),
+      }, { headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return NextResponse.json({ error: "Could not load unread message counts." }, { status: 503 });
+    }
+  }
+
   const { data: rows, error } = await admin.from("staff_admin_conversations")
     .select("id,staff_member_id,unread_by_admin,unread_by_staff,created_at,updated_at,last_message_at,last_read_by_admin")
     .order("last_message_at", { ascending: false });
@@ -109,13 +129,12 @@ export async function GET(request: Request) {
   }
   for (const roleNames of rolesByStaffMemberId.values()) roleNames.sort((a, b) => a.localeCompare(b));
   try {
-    const unreadCounts = await Promise.all(conversations.map((conversation) =>
-      getStaffChatUnreadCount(admin, conversation.id, "staff")));
-    const unreadByStaffId = new Map(conversations.map((conversation, index) => [conversation.staff_member_id, unreadCounts[index]]));
-    const result = conversations.map((conversation, index) => ({
+    const unreadCounts = await getStaffChatAdminUnreadCounts(admin, conversations.map((conversation) => conversation.id));
+    const result = conversations.map((conversation) => ({
       ...conversation,
-      unread_count: unreadCounts[index],
+      unread_count: unreadCounts.get(conversation.id) ?? 0,
     }));
+    const unreadByStaffId = new Map(result.map((conversation) => [conversation.staff_member_id, conversation.unread_count]));
     const conversationsByStaff = new Map(result.map((conversation) => [conversation.staff_member_id, conversation]));
     const staffList = (staffMembers ?? []).map((member) => {
       const conversation = conversationsByStaff.get(member.id);
@@ -143,10 +162,7 @@ export async function GET(request: Request) {
       if (aUnread !== bUnread) return bUnread - aUnread;
       return String(b.last_message_at ?? "").localeCompare(String(a.last_message_at ?? ""));
     });
-    return NextResponse.json({
-      conversations: staffList,
-      ...(unreadOnly ? { unreadCount: unreadCounts.reduce((total, count) => total + count, 0) } : {}),
-    }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ conversations: staffList }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Could not load unread message counts." }, { status: 503 });
   }
