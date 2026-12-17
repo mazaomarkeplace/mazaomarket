@@ -228,7 +228,7 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
     void loadThreads();
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadThreads();
-    }, 30_000);
+    }, 60_000);
     const refreshOnReturn = () => {
       if (document.visibilityState === "visible") void loadThreads();
     };
@@ -243,7 +243,7 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
     void loadDetail(selectedId);
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadDetail(selectedId, false);
-    }, 30_000);
+    }, 60_000);
     const refreshOnReturn = () => {
       if (document.visibilityState === "visible") void loadDetail(selectedId, false);
     };

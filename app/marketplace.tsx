@@ -37,6 +37,7 @@ import type { SalesLedgerTrendReport } from "@/lib/ledger-report";
 import { parsePublicWelcomeHeroSettings, type WelcomeHeroSettings } from "@/lib/welcome-hero";
 import { DEFAULT_MARKETPLACE_CARD_APPEARANCE, getMarketplaceCardPositionProperties, getMarketplaceCardStyleProperties, parseMarketplaceCardAppearanceSettings, type MarketplaceCardAppearanceSettings } from "@/lib/marketplace-card-settings";
 import { dispatchSupportInboxRealtimeChange, SUPPORT_INBOX_REALTIME_EVENT } from "@/lib/support-realtime";
+import { dispatchStaffAdminChatRealtimeChange, STAFF_ADMIN_CHAT_REALTIME_EVENT } from "@/lib/staff-admin-chat-realtime";
 
 type Unit = WeightUnit;
 type Currency = "TZS" | "USD";
@@ -1531,12 +1532,21 @@ export default function Marketplace() {
   };
 
   useEffect(() => {
-    if (!isSupabaseConfigured || (role !== "admin" && role !== "staff")) {
+    if (!isSupabaseConfigured || (role !== "admin" && role !== "staff") || activeAdminPanel === "staff-chat") {
       return;
     }
     let active = true;
+    let requestInFlight = false;
+    let realtimeRefreshPending = false;
     let loggedUnreadCountError = false;
+    let realtimeRefreshTimer: number | undefined;
     const loadUnreadCount = async () => {
+      if (!active || document.visibilityState !== "visible") return;
+      if (requestInFlight) {
+        realtimeRefreshPending = true;
+        return;
+      }
+      requestInFlight = true;
       try {
         const { data } = await getSupabaseBrowserClient().auth.getSession();
         if (!data.session?.access_token) return;
@@ -1557,15 +1567,37 @@ export default function Marketplace() {
           console.error("Could not load unread staff messages.", error);
           loggedUnreadCountError = true;
         }
+      } finally {
+        requestInFlight = false;
+        if (active && realtimeRefreshPending && document.visibilityState === "visible") {
+          realtimeRefreshPending = false;
+          window.setTimeout(() => void loadUnreadCount(), 250);
+        }
       }
     };
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible") void loadUnreadCount();
+    };
+    const refreshFromRealtime = () => {
+      if (document.visibilityState !== "visible") return;
+      if (realtimeRefreshTimer !== undefined) window.clearTimeout(realtimeRefreshTimer);
+      realtimeRefreshTimer = window.setTimeout(() => {
+        realtimeRefreshTimer = undefined;
+        void loadUnreadCount();
+      }, 250);
+    };
     void loadUnreadCount();
-    const interval = window.setInterval(() => void loadUnreadCount(), 30_000);
+    const interval = window.setInterval(() => void loadUnreadCount(), 60_000);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener(STAFF_ADMIN_CHAT_REALTIME_EVENT, refreshFromRealtime);
     return () => {
       active = false;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener(STAFF_ADMIN_CHAT_REALTIME_EVENT, refreshFromRealtime);
+      if (realtimeRefreshTimer !== undefined) window.clearTimeout(realtimeRefreshTimer);
     };
-  }, [role]);
+  }, [activeAdminPanel, role]);
 
   useEffect(() => {
     const canReadSupport = role === "admin" || (role === "staff" && staffPermissions.includes("customer_support"));
@@ -1613,7 +1645,7 @@ export default function Marketplace() {
               loggedRealtimeTokenError = false;
             } else {
               if (!loggedRealtimeTokenError) {
-                console.error(result.realtime_error ?? "Support live updates are unavailable; 30-second fallback polling remains active.");
+                console.error(result.realtime_error ?? "Support live updates are unavailable; 60-second fallback polling remains active.");
                 loggedRealtimeTokenError = true;
               }
             }
@@ -1648,7 +1680,7 @@ export default function Marketplace() {
     const interval = window.setInterval(() => {
       if ((!supportInboxOpen || (role === "user" && !supportRealtimeChannelToken))
         && document.visibilityState === "visible") void loadUnreadCount();
-    }, 30_000);
+    }, 60_000);
     document.addEventListener("visibilitychange", refreshOnReturn);
     window.addEventListener(SUPPORT_INBOX_REALTIME_EVENT, onRealtimeChange);
     return () => {
@@ -1686,7 +1718,7 @@ export default function Marketplace() {
           dispatchSupportInboxRealtimeChange();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           if (!loggedRealtimeError) {
-            console.error("Support Realtime subscription failed; 30-second fallback polling remains active.");
+            console.error("Support Realtime subscription failed; 60-second fallback polling remains active.");
             loggedRealtimeError = true;
           }
         }
@@ -1697,6 +1729,42 @@ export default function Marketplace() {
       void supabase.removeChannel(channel);
     };
   }, [role, staffPermissions, supportRealtimeChannelToken, userId]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !userId || (role !== "admin" && role !== "staff")) return;
+
+    const supabase = getSupabaseBrowserClient();
+    const topic = role === "admin"
+      ? "staff-admin-inbox-updates"
+      : `staff-admin-user:${userId}`;
+    let active = true;
+    let loggedRealtimeError = false;
+    const channel = supabase
+      .channel(topic, { config: { private: true } })
+      .on("broadcast", { event: "staff_chat_changed" }, ({ payload }) => {
+        if (!active) return;
+        dispatchStaffAdminChatRealtimeChange(
+          typeof payload?.conversation_id === "string" ? payload.conversation_id : undefined,
+        );
+      })
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          loggedRealtimeError = false;
+          dispatchStaffAdminChatRealtimeChange();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          if (!loggedRealtimeError) {
+            console.error("Staff chat Realtime subscription failed; polling fallback remains active.");
+            loggedRealtimeError = true;
+          }
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [role, userId]);
 
   useEffect(() => {
     const url = new URL(window.location.href);

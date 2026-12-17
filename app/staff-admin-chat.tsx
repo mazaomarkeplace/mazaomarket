@@ -5,6 +5,10 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Paperclip, Send } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import {
+  STAFF_ADMIN_CHAT_REALTIME_EVENT,
+  type StaffAdminChatRealtimeChange,
+} from "@/lib/staff-admin-chat-realtime";
 
 type StaffConversation = {
   id: string | null;
@@ -193,11 +197,16 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
   useEffect(() => {
     setLoading(true);
     void loadConversations();
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible") void loadConversations(true);
+    };
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadConversations(true);
-    }, 20_000);
+    }, 30_000);
+    document.addEventListener("visibilitychange", refreshOnReturn);
     return () => {
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
       conversationsRequestIdRef.current += 1;
     };
   }, [admin, loadConversations]);
@@ -213,14 +222,47 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
     setReplyTo(null);
     setConversationLoading(true);
     if (document.visibilityState === "visible") void loadMessages(selectedId, selectedStaffMemberId, controller.signal);
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible") {
+        void loadMessages(selectedId, selectedStaffMemberId, controller.signal, true);
+      }
+    };
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadMessages(selectedId, selectedStaffMemberId, controller.signal, true);
-    }, 10_000);
+    }, 60_000);
+    document.addEventListener("visibilitychange", refreshOnReturn);
     return () => {
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
       controller.abort();
     };
   }, [admin, loadMessages, selectedId, selectedStaffMemberId]);
+
+  useEffect(() => {
+    let refreshTimer: number | undefined;
+    const refreshFromRealtime = (event: Event) => {
+      if (document.visibilityState !== "visible") return;
+      const { conversationId } = (event as CustomEvent<StaffAdminChatRealtimeChange>).detail ?? {};
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = undefined;
+        void (async () => {
+          await loadConversations(true);
+          const currentSelectedId = selectedIdRef.current;
+          const currentStaffMemberId = selectedStaffMemberIdRef.current;
+          if (admin && currentSelectedId &&
+            (!conversationId || currentSelectedId === conversationId)) {
+            await loadMessages(currentSelectedId, currentStaffMemberId ?? undefined, undefined, true);
+          }
+        })();
+      }, 250);
+    };
+    window.addEventListener(STAFF_ADMIN_CHAT_REALTIME_EVENT, refreshFromRealtime);
+    return () => {
+      window.removeEventListener(STAFF_ADMIN_CHAT_REALTIME_EVENT, refreshFromRealtime);
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer);
+    };
+  }, [admin, loadConversations, loadMessages]);
 
   useEffect(() => {
     const element = messageListRef.current;
