@@ -41,14 +41,15 @@ async function readBody(request: Request): Promise<Body | null> {
 
 export async function GET(request: Request) {
   const staffAccess = await getStaffAccess(request);
-  const admin = await getAdminClient(request, ["marketplace_orders", "order_disputes", "buyer_refunds"]);
+  const admin = await getAdminClient(request, ["marketplace_orders", "order_disputes", "buyer_refunds", "delivery_confirmation"]);
   if (!admin) return NextResponse.json({ error: "Administrator access required." }, { status: 401 });
   const canProcessOrders = !staffAccess || staffAccess.permissions.includes("marketplace_orders");
   const canResolveDisputes = !staffAccess || staffAccess.permissions.includes("order_disputes");
   const canRecordRefunds = !staffAccess || staffAccess.permissions.includes("buyer_refunds");
+  const canConfirmDelivery = Boolean(staffAccess?.permissions.includes("delivery_confirmation"));
   const searchParams = new URL(request.url).searchParams;
   if (searchParams.get("summary") === "1") {
-    if (!canProcessOrders && !canResolveDisputes && !canRecordRefunds) {
+    if (!canProcessOrders && !canResolveDisputes && !canRecordRefunds && !canConfirmDelivery) {
       return NextResponse.json({ error: "Marketplace queue access is required." }, { status: 403 });
     }
     const countQueue = async (filter: string) => {
@@ -75,6 +76,7 @@ export async function GET(request: Request) {
       marketplaceOrdersNeedingAction?: number;
       orderDisputeCount?: number;
       buyerRefundCount?: number;
+      deliveryConfirmationCount?: number;
     } = {};
     if (canProcessOrders) {
       const count = await countQueue(staffAccess ? "processing" : "needs_action");
@@ -90,6 +92,11 @@ export async function GET(request: Request) {
       const count = await countQueue("refund_due");
       if (count === null) return NextResponse.json({ error: "Could not load buyer refunds due." }, { status: 503 });
       summary.buyerRefundCount = count;
+    }
+    if (staffAccess && canConfirmDelivery) {
+      const count = await countQueue("delivery_due");
+      if (count === null) return NextResponse.json({ error: "Could not load delivery confirmations due." }, { status: 503 });
+      summary.deliveryConfirmationCount = count;
     }
     return NextResponse.json(summary, { headers: { "Cache-Control": "no-store" } });
   }

@@ -1427,6 +1427,7 @@ export default function Marketplace() {
     userId: string;
     disputes: number;
     refunds: number;
+    deliveries: number;
   } | null>(null);
   const [cartListingIds, setCartListingIds] = useState<Set<number>>(() => new Set());
   const [cartListingAccountId, setCartListingAccountId] = useState("");
@@ -1990,7 +1991,8 @@ export default function Marketplace() {
     if ((role !== "admin" && !(role === "staff" && (
       staffPermissions.includes("marketplace_orders") ||
       staffPermissions.includes("order_disputes") ||
-      staffPermissions.includes("buyer_refunds")
+      staffPermissions.includes("buyer_refunds") ||
+      staffPermissions.includes("delivery_confirmation")
     ))) ||
       !userId || !isSupabaseConfigured) return;
     let active = true;
@@ -2018,11 +2020,13 @@ export default function Marketplace() {
         if (role === "staff") {
           const disputes = staffPermissions.includes("order_disputes") ? result.orderDisputeCount : 0;
           const refunds = staffPermissions.includes("buyer_refunds") ? result.buyerRefundCount : 0;
+          const deliveries = staffPermissions.includes("delivery_confirmation") ? result.deliveryConfirmationCount : 0;
           if ((staffPermissions.includes("order_disputes") && (!Number.isSafeInteger(disputes) || disputes < 0)) ||
-            (staffPermissions.includes("buyer_refunds") && (!Number.isSafeInteger(refunds) || refunds < 0))) {
+            (staffPermissions.includes("buyer_refunds") && (!Number.isSafeInteger(refunds) || refunds < 0)) ||
+            (staffPermissions.includes("delivery_confirmation") && (!Number.isSafeInteger(deliveries) || deliveries < 0))) {
             throw new Error("Staff marketplace queue count is invalid.");
           }
-          if (active) setStaffMarketplaceQueueCounts({ userId, disputes, refunds });
+          if (active) setStaffMarketplaceQueueCounts({ userId, disputes, refunds, deliveries });
         }
       } catch (error) {
         if (active) console.error("Could not refresh marketplace orders needing action.", error);
@@ -6284,6 +6288,7 @@ export default function Marketplace() {
     const staffCanRefunds = staffCan("buyer_refunds");
     const staffOpenDisputeCount = staffMarketplaceQueueCounts?.userId === userId ? staffMarketplaceQueueCounts.disputes : 0;
     const staffBuyerRefundCount = staffMarketplaceQueueCounts?.userId === userId ? staffMarketplaceQueueCounts.refunds : 0;
+    const staffDeliveryConfirmationCount = staffMarketplaceQueueCounts?.userId === userId ? staffMarketplaceQueueCounts.deliveries : 0;
     const staffCanAccountStatus = staffCan("account_status_management");
     const staffCanAccountDeletion = staffCan("account_deletion");
     const canOpenReviewPanel = role === "admin"
@@ -6382,7 +6387,7 @@ export default function Marketplace() {
                 {staffCanOrders && <button className={activeAdminPanel === "orders" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("orders"); setAdminMenuOpen(false); }}>Marketplace orders<span aria-label={`${marketplaceOrdersNeedingAction} orders needing admin action`}>{marketplaceOrdersNeedingAction}</span></button>}
                 {staffCanDisputes && <button className={activeAdminPanel === "order-disputes" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("order-disputes"); setAdminMenuOpen(false); }}>Order Disputes<span aria-label={`${staffOpenDisputeCount} open disputes`}>{staffOpenDisputeCount}</span></button>}
                 {staffCanRefunds && <button className={activeAdminPanel === "buyer-refunds" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("buyer-refunds"); setAdminMenuOpen(false); }}>Buyer Refunds<span aria-label={`${staffBuyerRefundCount} buyer refunds due`}>{staffBuyerRefundCount}</span></button>}
-                {staffCan("delivery_confirmation") && <button className={activeAdminPanel === "delivery" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("delivery"); setAdminMenuOpen(false); }}>Delivery confirmation</button>}
+                {staffCan("delivery_confirmation") && <button className={activeAdminPanel === "delivery" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("delivery"); setAdminMenuOpen(false); }}>Delivery confirmation<span aria-label={`${staffDeliveryConfirmationCount} shipments awaiting carrier delivery confirmation`}>{staffDeliveryConfirmationCount}</span></button>}
               </>}
             </nav>
           </>}
