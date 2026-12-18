@@ -7226,7 +7226,7 @@ export default function Marketplace() {
   const shouldShowCommerceMenu = !marketplaceTransactionsDisabled || commerceCountsLoadedAccount !== userId || hasExistingCommerce;
   const footerWhatsAppNumber = footerContact.phone.replace(/\D/g, "");
 
-  return <main className={`market-shell${role === "user" && websiteAccountType !== "farmer_producer" && !hasApprovedCertificate && !autoPublishSubmissions ? " seller-locked" : ""}`}>
+  return <><main className={`market-shell${role === "user" && websiteAccountType !== "farmer_producer" && !hasApprovedCertificate && !autoPublishSubmissions ? " seller-locked" : ""}`}>
     {appUpdateAvailable && <div className="app-update-banner" role="status">
       <span>A new version of Mazaomarket is available.</span>
       <button type="button" onClick={() => window.location.reload()}>Reload to update</button>
@@ -7476,6 +7476,7 @@ export default function Marketplace() {
             ? `The market will reopen on ${formatMarketOpening(nextMarketOpenAt)} Tanzania time.`
             : "No upcoming opening is currently scheduled."}</p></section>}
     </div>
+  </main>
       <footer className="site-footer">
         <div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div>
         <div className="site-footer-links">
@@ -8146,7 +8147,7 @@ export default function Marketplace() {
     </section></div>}
     {produceStatsOverlay}
     {galleryViewerOverlay}
-  </main>;
+  </>;
 }
 
 function Field(props: { label: string; name: string; type?: string; required?: boolean; placeholder?: string; autoComplete?: string; min?: string; step?: string; minLength?: number; maxLength?: number; pattern?: string; defaultValue?: string; readOnly?: boolean }) {
