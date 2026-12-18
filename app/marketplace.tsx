@@ -7771,8 +7771,14 @@ export default function Marketplace() {
                   <input type="hidden" name="currency" value={selectedSubscriptionRequest.currency} />
                   <p>After paying <strong>{money(Number(selectedSubscriptionRequest.currency === "USD" ? plan.price_usd : plan.price_tzs).toFixed(selectedSubscriptionRequest.currency === "USD" ? 2 : 0), selectedSubscriptionRequest.currency)}</strong>, enter the transaction reference and attach the receipt.</p>
                   <label className="field-label">Payment reference number<input className="text-input" name="paymentReference" type="text" minLength={3} maxLength={120} required autoComplete="off" /></label>
-                  <label className="field-label">Payment receipt (PDF, JPEG, or PNG)<input className="text-input" name="paymentReceipt" type="file" accept="application/pdf,image/jpeg,image/png" required onChange={(event) => setSubscriptionReceiptName(event.currentTarget.files?.[0]?.name ?? "")} /></label>
-                  {subscriptionReceiptName && <span className="user-subscription-receipt-name">Selected: {subscriptionReceiptName}</span>}
+                  <div className="field-label">
+                    <span id={`subscription-receipt-label-${plan.id}`}>Payment receipt (PDF, JPEG, or PNG)</span>
+                    <div className="user-subscription-receipt-picker">
+                      <input id={`subscription-receipt-${plan.id}`} className="user-subscription-receipt-input" aria-labelledby={`subscription-receipt-label-${plan.id}`} name="paymentReceipt" type="file" accept="application/pdf,image/jpeg,image/png" required onChange={(event) => setSubscriptionReceiptName(event.currentTarget.files?.[0]?.name ?? "")} />
+                      <label className="user-subscription-receipt-attach" htmlFor={`subscription-receipt-${plan.id}`} aria-label="Attach payment receipt" title="Attach payment receipt"><Paperclip size={17} aria-hidden="true" /></label>
+                      <small>{subscriptionReceiptName || "Attach a receipt"}</small>
+                    </div>
+                  </div>
                   <span className="user-subscription-receipt-help">Maximum file size: 4 MB.</span>
                   <div className="user-subscription-request-actions"><button className="button button-dark" type="submit" disabled={busyActions.has(`subscription-request-${plan.id}`)}>{busyActions.has(`subscription-request-${plan.id}`) ? "Submitting…" : "Submit for confirmation"}</button><button className="button button-outline" type="button" onClick={() => { setSelectedSubscriptionRequest(null); setSubscriptionReceiptName(""); }}>Cancel</button></div>
                 </form>}

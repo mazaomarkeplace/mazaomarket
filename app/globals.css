@@ -321,7 +321,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .user-subscription-request-form { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border: 1px solid #e1e5dd; background: #fbfcf9; }
 .user-subscription-request-form > p, .user-subscription-receipt-help, .user-subscription-receipt-name { margin: 0; color: #697369; font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
 .user-subscription-request-form > p strong { color: #35553e; }
-.user-subscription-request-form .text-input[type="file"] { padding: 8px; font-size: 10px; }
+.user-subscription-receipt-picker { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.user-subscription-receipt-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.user-subscription-receipt-attach { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #d5dfd1; border-radius: 4px; background: #fff; color: #395c46; cursor: pointer; }
+.user-subscription-receipt-attach:hover { background: #f3f7f0; }
+.user-subscription-receipt-input:focus-visible + .user-subscription-receipt-attach { outline: 2px solid #58805e; outline-offset: 3px; }
+.user-subscription-receipt-picker > small { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; color: #748071; font-size: 10px; font-weight: 400; }
 .user-subscription-request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .user-subscription-request-actions .button { min-height: 36px; font-size: 10px; }
 .admin-subscription-review-note { display: grid; gap: 6px; margin-top: 10px; }
