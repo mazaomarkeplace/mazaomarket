@@ -7475,6 +7475,7 @@ export default function Marketplace() {
           : nextMarketOpenAt
             ? `The market will reopen on ${formatMarketOpening(nextMarketOpenAt)} Tanzania time.`
             : "No upcoming opening is currently scheduled."}</p></section>}
+    </div>
       <footer className="site-footer">
         <div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div>
         <div className="site-footer-links">
@@ -7515,7 +7516,6 @@ export default function Marketplace() {
           </div>
         </div>
       </footer>
-    </div>
 
     {notice && <div className="toast" role="status"><span className="toast-mark"><Check size={15} /></span>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={15} /></button></div>}
     {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteAccountDetailsRequired && event.target === event.currentTarget) { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteAccountDetailsRequired && <button ref={dialog === "listing-details" ? listingDetailsCloseButton : undefined} className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); }}><X size={19} /></button>}    <div className="dialog-brand"><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
