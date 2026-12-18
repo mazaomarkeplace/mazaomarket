@@ -36,6 +36,14 @@ type StaffChatMessage = {
   reply_to_message: string | null;
 };
 
+async function readStaffChatResponse(response: Response) {
+  try {
+    return await response.json();
+  } catch {
+    throw new Error(`Staff chat returned an empty or invalid response (HTTP ${response.status}).`);
+  }
+}
+
 export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { admin: boolean; onNotice: (message: string) => void; onUnreadCount: (count: number) => void }) {
   const [conversations, setConversations] = useState<StaffConversation[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -74,7 +82,7 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
         headers: await getHeaders(),
         cache: "no-store",
       });
-      const result = await response.json();
+      const result = await readStaffChatResponse(response);
       if (!response.ok) throw new Error(result.error ?? "Could not load staff chat.");
       if (requestId !== conversationsRequestIdRef.current) return;
       loggedConversationPollErrorRef.current = false;
@@ -134,7 +142,7 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
       const headers = await getHeaders();
       if (!isCurrentRequest()) return;
       const response = await fetch(url, { headers, cache: "no-store", signal });
-      const result = await response.json();
+      const result = await readStaffChatResponse(response);
       if (!response.ok) throw new Error(result.error ?? "Could not load this chat.");
       if (!isCurrentRequest()) return;
       loggedMessagePollErrorRef.current = false;
@@ -159,7 +167,7 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
           body: JSON.stringify({ conversationId: result.conversation.id, readThroughMessageId: readThroughMessage.id }),
           signal,
         });
-        const readResult = await readResponse.json();
+        const readResult = await readStaffChatResponse(readResponse);
         if (!readResponse.ok) throw new Error(readResult.error ?? "Could not mark this staff conversation as read.");
         if (!isCurrentRequest()) return;
         updatedConversation = { ...result.conversation, ...readResult.conversation };
@@ -286,7 +294,7 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
         headers: await getHeaders(),
         body: form,
       });
-      const result = await response.json();
+      const result = await readStaffChatResponse(response);
       if (!response.ok) throw new Error(result.error ?? "Could not send your message.");
       setReply("");
       setReplyTo(null);
@@ -315,7 +323,7 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
         headers: await getHeaders(true),
         body: JSON.stringify({ conversationId: selectedId, clearConversation: true }),
       });
-      const result = await response.json();
+      const result = await readStaffChatResponse(response);
       if (!response.ok) throw new Error(result.error ?? "Could not permanently delete this conversation.");
       setMessages([]);
       setSelectedMessageIds(new Set());
@@ -338,7 +346,7 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
         headers: await getHeaders(true),
         body: JSON.stringify({ conversationId: selectedId, messageIds }),
       });
-      const result = await response.json();
+      const result = await readStaffChatResponse(response);
       if (!response.ok) throw new Error(result.error ?? "Could not delete the selected messages.");
       setSelectedMessageIds(new Set());
       await loadMessages(selectedId, selectedStaffMemberId ?? undefined);

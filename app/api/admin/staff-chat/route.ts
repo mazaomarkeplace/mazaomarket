@@ -121,7 +121,10 @@ export async function GET(request: Request) {
   if (roleAssignmentsError) return NextResponse.json({ error: "Could not load staff roles." }, { status: 503 });
   const rolesByStaffMemberId = new Map<number, string[]>();
   for (const assignment of roleAssignments ?? []) {
-    const roleNames = (assignment.role ?? []).map((role) => role.name);
+    const assignedRoles = Array.isArray(assignment.role)
+      ? assignment.role
+      : assignment.role ? [assignment.role] : [];
+    const roleNames = assignedRoles.map((role) => role.name);
     rolesByStaffMemberId.set(assignment.staff_member_id, [
       ...(rolesByStaffMemberId.get(assignment.staff_member_id) ?? []),
       ...roleNames,
