@@ -893,19 +893,14 @@ async function loadMarketplaceListings(
   const ownedSellerListingIds = new Set<number>();
   const ownedBuyerRequestIds = new Set<number>();
   if (adminAccessToken && options.includeAdminReviewQueue !== false && sellerOffset === 0 && buyerOffset === 0) {
-    try {
-      const response = await fetch("/api/admin/review-queue", {
-        headers: { Authorization: `Bearer ${adminAccessToken}` },
-        cache: "no-store",
-      });
-      const reviewQueue = await response.json();
-      if (!response.ok) throw new Error(reviewQueue.error ?? "Could not load pending submissions.");
-      sellerRows = [...sellerRows, ...(reviewQueue.sellers ?? [])];
-      buyerRows = [...buyerRows, ...(reviewQueue.buyers ?? [])];
-    } catch {
-      // Admin review queue is optional for public market loading. Keep the public listings available even if
-      // the queue endpoint is temporarily unavailable or the admin session cannot be validated.
-    }
+    const response = await fetch("/api/admin/review-queue", {
+      headers: { Authorization: `Bearer ${adminAccessToken}` },
+      cache: "no-store",
+    });
+    const reviewQueue = await response.json();
+    if (!response.ok) throw new Error(reviewQueue.error ?? "Could not load pending submissions.");
+    sellerRows = [...sellerRows, ...(reviewQueue.sellers ?? [])];
+    buyerRows = [...buyerRows, ...(reviewQueue.buyers ?? [])];
   }
   if (includeOwnSubmissions && sellerOffset === 0 && buyerOffset === 0) {
     try {
@@ -940,7 +935,7 @@ async function loadMarketplaceListings(
       ? row.signed_image_gallery_urls.filter((url: unknown): url is string => typeof url === "string" && Boolean(url))
       : (await Promise.all(imageGalleryPaths.map((path: string) => getSignedProduceImageUrl(supabase, path)))).filter(Boolean);
     return {
-      id: Number(row.id), user_id: row.user_id, account_type: parseWebsiteAccountType(row.account_type), is_own: ownedSellerListingIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
+      id: Number(row.id), user_id: row.website_user_id ?? row.user_id, account_type: parseWebsiteAccountType(row.account_type), is_own: ownedSellerListingIds.has(Number(row.id)), produce: row.produce_name, weight: String(row.weight),
       available_weight: row.available_weight == null ? String(row.weight) : String(row.available_weight),
       minimum_purchase_weight: row.minimum_purchase_weight == null ? undefined : String(row.minimum_purchase_weight),
       minimum_purchase_unit: isWeightUnit(row.minimum_purchase_unit) ? row.minimum_purchase_unit : row.unit as Unit,
@@ -4330,6 +4325,12 @@ export default function Marketplace() {
           .catch((error: unknown) => {
             if (!loggedRefreshErrors.has(queue)) {
               console.error(`Could not refresh the ${queue} queue count.`, error);
+              if (queue === "seller-reviews" || queue === "buyer-reviews") {
+                const queueName = queue === "seller-reviews" ? "seller submissions" : "buyer requests";
+                setNotice(error instanceof Error
+                  ? `Could not refresh ${queueName}: ${error.message}`
+                  : `Could not refresh ${queueName}.`);
+              }
               loggedRefreshErrors.add(queue);
             }
           })
@@ -5367,8 +5368,12 @@ export default function Marketplace() {
       wantedListRef.current.scrollTop = accountListScroll.current.wanted;
     }
   }, [dialog, myWantedProduce, userAccountListPage]);
-  const pendingSellers = role === "admin" ? sellers.filter((item) => item.status === "pending") : [];
-  const pendingBuyers = role === "admin" ? buyers.filter((item) => item.status === "pending") : [];
+  const pendingSellers = role === "admin" || staffPermissions.includes("seller_submission_reviews")
+    ? sellers.filter((item) => item.status === "pending")
+    : [];
+  const pendingBuyers = role === "admin" || staffPermissions.includes("buyer_submission_reviews")
+    ? buyers.filter((item) => item.status === "pending")
+    : [];
 
   const openAccountCreation = () => {
     if (accountCreationDisabled) {
