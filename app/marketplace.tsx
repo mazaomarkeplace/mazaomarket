@@ -254,6 +254,10 @@ function marketplaceSearchFilter(search: string, columns: string[]) {
   return columns.map((column) => `${column}.ilike.${pattern}`).join(",");
 }
 
+const PRODUCE_SEARCH_COLUMN_COUNT = 4;
+const PRODUCE_SEARCH_ROWS_PER_COLUMN = 5;
+const PRODUCE_SEARCH_PAGE_SIZE = PRODUCE_SEARCH_COLUMN_COUNT * PRODUCE_SEARCH_ROWS_PER_COLUMN;
+
 function ProduceSearchInput({
   id,
   options,
@@ -282,6 +286,21 @@ function ProduceSearchInput({
       ? options
       : options.filter((produce) => produce.toLocaleLowerCase().includes(search));
   }, [options, showAll, value]);
+  const optionPages = useMemo(() => {
+    const pages: Array<{ startIndex: number; options: string[] }> = [];
+    for (let startIndex = 0; startIndex < filteredOptions.length; startIndex += PRODUCE_SEARCH_PAGE_SIZE) {
+      pages.push({
+        startIndex,
+        options: filteredOptions.slice(startIndex, startIndex + PRODUCE_SEARCH_PAGE_SIZE),
+      });
+    }
+    return pages;
+  }, [filteredOptions]);
+
+  useEffect(() => {
+    if (!open || activeIndex < 0) return;
+    rootRef.current?.querySelector<HTMLElement>('.produce-search-option[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, open]);
 
   const selectProduce = (produce: string) => {
     onChange(produce);
@@ -358,16 +377,25 @@ function ProduceSearchInput({
     ><ChevronDown size={16} aria-hidden="true" /></button>
     {open && <div className="produce-search-options" id={listId} role="listbox" aria-label="Available produce">
       {filteredOptions.length
-        ? filteredOptions.map((produce, index) => <button
-          type="button"
-          role="option"
-          id={`${id}-option-${index}`}
-          aria-selected={activeIndex === index}
-          className="produce-search-option"
-          key={produce}
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => selectProduce(produce)}
-        >{produce}</button>)
+        ? optionPages.map(({ options: pageOptions, startIndex }) => <div
+          className="produce-search-options-page"
+          key={startIndex}
+          role="group"
+          aria-label={`Produce options ${startIndex + 1} to ${startIndex + pageOptions.length}`}
+        >{pageOptions.map((produce, pageIndex) => {
+          const index = startIndex + pageIndex;
+          return <button
+            type="button"
+            role="option"
+            id={`${id}-option-${index}`}
+            aria-selected={activeIndex === index}
+            className="produce-search-option"
+            key={produce}
+            title={produce}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => selectProduce(produce)}
+          >{produce}</button>;
+        })}</div>)
         : <div className="produce-search-empty" role="status">No matching produce names. You can keep typing your search.</div>}
     </div>}
   </div>;
