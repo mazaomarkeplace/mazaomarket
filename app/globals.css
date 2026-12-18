@@ -1354,8 +1354,11 @@ h1, h2, h3, p { margin-top: 0; }
 .site-footer-guide { flex: 0 0 auto; color: #43584a; font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 9px)); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .site-footer-guide:hover { color: var(--forest); }
 .site-footer-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; color: #43584a; font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 9px)); font-weight: 700; text-align: center; }
-.site-footer-contact-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.site-footer-contact-link { width: 24px; height: 24px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; color: inherit; text-decoration: none; }
 .site-footer-contact-link:hover { color: var(--forest); }
+.site-footer-whatsapp { color: #25d366; }
+.site-footer-whatsapp-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.site-footer-whatsapp-icon > svg:last-child { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; }
 .site-footer-market-status { flex: 0 0 auto; align-items: flex-start; margin: 0; }
 .site-footer-market-status strong, .site-footer-market-status small { white-space: nowrap; }
 .site-footer-market-status strong, .site-footer-market-status small { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 9px)); font-weight: 700; }

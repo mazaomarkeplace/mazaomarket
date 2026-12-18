@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, Eye, EyeOff, ImagePlus, Menu, Paperclip, Plus, RefreshCw, Search, ShieldCheck, Wheat, X } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, Eye, EyeOff, ImagePlus, Mail, Menu, MessageCircle, Paperclip, Phone, Plus, RefreshCw, Search, ShieldCheck, Wheat, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -7224,6 +7224,7 @@ export default function Marketplace() {
   const hasExistingCommerce = (cartListingAccountId === userId && cartListingIds.size > 0) ||
     buyerAwaitingPaymentItemCount > 0 || buyerOpenOrdersCount > 0 || sellerOpenOrdersCount > 0 || privateOffersCount > 0;
   const shouldShowCommerceMenu = !marketplaceTransactionsDisabled || commerceCountsLoadedAccount !== userId || hasExistingCommerce;
+  const footerWhatsAppNumber = footerContact.phone.replace(/\D/g, "");
 
   return <main className={`market-shell${role === "user" && websiteAccountType !== "farmer_producer" && !hasApprovedCertificate && !autoPublishSubmissions ? " seller-locked" : ""}`}>
     {appUpdateAvailable && <div className="app-update-banner" role="status">
@@ -7474,7 +7475,42 @@ export default function Marketplace() {
           : nextMarketOpenAt
             ? `The market will reopen on ${formatMarketOpening(nextMarketOpenAt)} Tanzania time.`
             : "No upcoming opening is currently scheduled."}</p></section>}
-      <footer className="site-footer" style={{ ...getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer), ...getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location") }}><div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div><div className="site-footer-links"><div className="site-footer-meta"><Link className="site-footer-guide" href="/about">About</Link><Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link><Link className="site-footer-guide" href="/faq">FAQ</Link><Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link><Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link></div>{footerContactError ? <div className="site-footer-contact" role="status">{footerContactError}</div> : (footerContact.phone || footerContact.email) && <div className="site-footer-contact"><strong>Contact:</strong>{footerContact.phone && <span>Phone: <a className="site-footer-contact-link" href={`tel:${footerContact.phone.replace(/[^\d+]/g, "")}`}>{footerContact.phone}</a></span>}{footerContact.phone && footerContact.email && <span aria-hidden="true">|</span>}{footerContact.email && <span>Email: <a className="site-footer-contact-link" href={`mailto:${footerContact.email}`}>{footerContact.email}</a></span>}</div>}</div><div className={`market-status site-footer-market-status${marketHoursLoaded && !marketIsOpen ? " is-closed" : ""}`} role="status"><div><strong>{!marketHoursLoaded ? "Checking market hours…" : marketHoursError ? "Market status unavailable" : marketIsOpen ? "Market open" : "Market closed"}</strong><small>{!marketHoursLoaded ? "Tanzania time" : marketHoursError ? "Please try again shortly." : marketIsOpen ? currentMarketHours ? `Hours: ${currentMarketHours} Tanzania time` : "Today's hours are unavailable." : nextMarketOpenAt ? `Reopens ${formatMarketOpening(nextMarketOpenAt)} Tanzania time` : "No upcoming opening is scheduled."}</small></div></div></footer>
+      <footer className="site-footer" style={{ ...getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer), ...getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location") }}>
+        <div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div>
+        <div className="site-footer-links">
+          <div className="site-footer-meta">
+            <Link className="site-footer-guide" href="/about">About</Link>
+            <Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link>
+            <Link className="site-footer-guide" href="/faq">FAQ</Link>
+            <Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link>
+            <Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link>
+          </div>
+          {footerContactError ? <div className="site-footer-contact" role="status">{footerContactError}</div> : (footerContact.phone || footerContact.email) && <div className="site-footer-contact">
+            <strong>Contact:</strong>
+            {footerContact.phone && <>
+              <a className="site-footer-contact-link" href={`tel:${footerContact.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${footerContact.phone}`} title="Call">
+                <Phone size={15} aria-hidden="true" />
+              </a>
+              {footerWhatsAppNumber && <a className="site-footer-contact-link site-footer-whatsapp" href={`https://wa.me/${footerWhatsAppNumber}`} target="_blank" rel="noopener noreferrer" aria-label={`Chat on WhatsApp at ${footerContact.phone}`} title="Chat on WhatsApp">
+                <span className="site-footer-whatsapp-icon" aria-hidden="true">
+                  <MessageCircle size={17} />
+                  <Phone size={8} />
+                </span>
+              </a>}
+            </>}
+            {footerContact.phone && footerContact.email && <span aria-hidden="true">|</span>}
+            {footerContact.email && <a className="site-footer-contact-link" href={`mailto:${footerContact.email}`} aria-label={`Email ${footerContact.email}`} title="Email">
+              <Mail size={15} aria-hidden="true" />
+            </a>}
+          </div>}
+        </div>
+        <div className={`market-status site-footer-market-status${marketHoursLoaded && !marketIsOpen ? " is-closed" : ""}`} role="status">
+          <div>
+            <strong>{!marketHoursLoaded ? "Checking market hours…" : marketHoursError ? "Market status unavailable" : marketIsOpen ? "Market open" : "Market closed"}</strong>
+            <small>{!marketHoursLoaded ? "Tanzania time" : marketHoursError ? "Please try again shortly." : marketIsOpen ? currentMarketHours ? `Hours: ${currentMarketHours} Tanzania time` : "Today's hours are unavailable." : nextMarketOpenAt ? `Reopens ${formatMarketOpening(nextMarketOpenAt)} Tanzania time` : "No upcoming opening is scheduled."}</small>
+          </div>
+        </div>
+      </footer>
     </div>
 
     {notice && <div className="toast" role="status"><span className="toast-mark"><Check size={15} /></span>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={15} /></button></div>}

@@ -124,7 +124,7 @@ export default function AdminFooterContact({ onNotice, onSaved }: {
         <input id="footer-contact-email" className="text-input" type="email" autoComplete="email" maxLength={254}
           value={email} disabled={!loaded || busy} onChange={(event) => setEmail(event.target.value)} />
       </label>
-      <p>Leave either field blank to omit it from the public footer. Phone and email links are clickable.</p>
+      <p>Leave either field blank to omit it from the public footer. WhatsApp chat requires the phone number to include its country calling code.</p>
       <div className="admin-listing-fee-actions">
         <button className="button button-dark" type="button" disabled={!loaded || busy || !changed} onClick={() => void save()}>
           {busy ? "Saving…" : "Save"}
