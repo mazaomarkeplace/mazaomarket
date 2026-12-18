@@ -3,7 +3,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Paperclip, Send } from "lucide-react";
+import { LoaderCircle, Paperclip, Send } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import {
   STAFF_ADMIN_CHAT_REALTIME_EVENT,
@@ -462,8 +462,10 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
               </label>
             </div>
             <textarea className="text-input staff-chat-message-input" aria-label="Message" rows={1} maxLength={5000} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Message…" />
-            <button className="button button-dark staff-chat-send-button" type="submit" aria-label={sending ? "Sending message" : "Send message"} disabled={sending || (!reply.trim() && !files.length) || (admin && !selectedStaffMemberId)}>
-              <Send size={18} aria-hidden="true" />
+            <button className="button button-dark staff-chat-send-button" type="submit" aria-label={sending ? "Sending message" : "Send message"} aria-busy={sending} disabled={sending || (!reply.trim() && !files.length) || (admin && !selectedStaffMemberId)}>
+              {sending
+                ? <LoaderCircle className="support-send-spinner" size={18} aria-hidden="true" />
+                : <Send size={18} aria-hidden="true" />}
             </button>
           </div>
           <small className="staff-chat-attachment-hint">Up to 5 files per message; 4 MB total, 10 MB maximum per file. Images, PDF, TXT, DOCX, or XLSX.</small>
