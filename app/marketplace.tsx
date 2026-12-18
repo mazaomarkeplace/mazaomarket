@@ -16,6 +16,7 @@ import BankInformationPanel from "./bank-information-panel";
 import AdminPaymentInstructions from "./admin-payment-instructions";
 import AdminOrderTimeLimits from "./admin-order-time-limits";
 import AdminFooterContact from "./admin-footer-contact";
+import AdminAboutPage from "./admin-about-page";
 import AdminUserGuide from "./admin-user-guide";
 import AdminLegalDocuments from "./admin-legal-documents";
 import SupportInbox from "./support-inbox";
@@ -42,7 +43,7 @@ import { dispatchStaffAdminChatRealtimeChange, STAFF_ADMIN_CHAT_REALTIME_EVENT }
 
 type Unit = WeightUnit;
 type Currency = "TZS" | "USD";
-type AdminPanel = "review" | "seller-reviews" | "buyer-reviews" | "ledger" | "translations" | "homepage" | "accounts" | "subscriptions" | "listing-fee" | "market-hours" | "marketplace-cards" | "marketplace-mode" | "orders" | "order-disputes" | "buyer-refunds" | "delivery" | "order-time-limits" | "payment-instructions" | "footer-contact" | "user-guide" | "faq" | "terms" | "privacy-security" | "support" | "staff" | "staff-chat";
+type AdminPanel = "review" | "seller-reviews" | "buyer-reviews" | "ledger" | "translations" | "homepage" | "accounts" | "subscriptions" | "listing-fee" | "market-hours" | "marketplace-cards" | "marketplace-mode" | "orders" | "order-disputes" | "buyer-refunds" | "delivery" | "order-time-limits" | "payment-instructions" | "footer-contact" | "about" | "user-guide" | "faq" | "terms" | "privacy-security" | "support" | "staff" | "staff-chat";
 type HomepageHeadline = { id: string; main_phrase: string; accent_phrase: string };
 type FooterContact = { phone: string; email: string };
 type PendingTranslationPhrase = { english_phrase: string; taskId: string };
@@ -6329,7 +6330,7 @@ export default function Marketplace() {
                 <button className={activeAdminPanel === "payment-instructions" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("payment-instructions"); setAdminMenuOpen(false); }}>Buyer payment instructions</button>
                 <button className={activeAdminPanel === "translations" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("translations"); setAdminMenuOpen(false); }}>English–Swahili translations</button>
                 <button className={activeAdminPanel === "homepage" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("homepage"); setAdminMenuOpen(false); }}>Homepage display</button>
-                <details className="admin-menu-settings" open={["market-hours", "marketplace-cards", "marketplace-mode", "order-time-limits", "footer-contact", "user-guide", "faq", "terms", "privacy-security"].includes(activeAdminPanel ?? "")}>
+                <details className="admin-menu-settings" open={["market-hours", "marketplace-cards", "marketplace-mode", "order-time-limits", "footer-contact", "about", "user-guide", "faq", "terms", "privacy-security"].includes(activeAdminPanel ?? "")}>
                   <summary>Settings</summary>
                   <div className="admin-menu-settings-content">
                     <button className={activeAdminPanel === "market-hours" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("market-hours"); setAdminMenuOpen(false); }}>Market hours</button>
@@ -6337,6 +6338,7 @@ export default function Marketplace() {
                     <button className={activeAdminPanel === "marketplace-mode" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("marketplace-mode"); setAdminMenuOpen(false); }}>Marketplace trading mode</button>
                     <button className={activeAdminPanel === "order-time-limits" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("order-time-limits"); setAdminMenuOpen(false); }}>Order time limits</button>
                     <button className={activeAdminPanel === "footer-contact" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("footer-contact"); setAdminMenuOpen(false); }}>Footer contact</button>
+                    <button className={activeAdminPanel === "about" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("about"); setAdminMenuOpen(false); }}>About page</button>
                     <button className={activeAdminPanel === "user-guide" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("user-guide"); setAdminMenuOpen(false); }}>User Guide</button>
                     <button className={activeAdminPanel === "faq" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("faq"); setAdminMenuOpen(false); }}>FAQ editor</button>
                     <button className={activeAdminPanel === "terms" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("terms"); setAdminMenuOpen(false); }}>Terms and Conditions</button>
@@ -7166,6 +7168,7 @@ export default function Marketplace() {
         {activeAdminPanel === "staff" && role === "admin" && <AdminStaffManagement onNotice={setNotice} />}
         {activeAdminPanel === "order-time-limits" && role === "admin" && <AdminOrderTimeLimits onNotice={setNotice} />}
         {activeAdminPanel === "footer-contact" && role === "admin" && <AdminFooterContact onNotice={setNotice} onSaved={(contact) => { setFooterContact(contact); setFooterContactError(""); }} />}
+        {activeAdminPanel === "about" && role === "admin" && <AdminAboutPage onNotice={setNotice} />}
         {activeAdminPanel === "payment-instructions" && role === "admin" && <AdminPaymentInstructions onNotice={setNotice} />}
         {activeAdminPanel === "user-guide" && role === "admin" && <AdminUserGuide section="guide" onNotice={setNotice} />}
         {activeAdminPanel === "faq" && role === "admin" && <AdminUserGuide section="faq" onNotice={setNotice} />}
@@ -7275,6 +7278,7 @@ export default function Marketplace() {
                 Sign out <ArrowUpRight size={15} />
               </button>
             </> : <>
+              <Link className="menu-about-link" href="/about" onClick={() => setMenuOpen(false)}>About <ArrowUpRight size={14} /></Link>
               <details className="menu-guide-group">
                 <summary>User Guide &amp; FAQ</summary>
                 <div className="menu-guide-submenu">
@@ -7470,7 +7474,7 @@ export default function Marketplace() {
           : nextMarketOpenAt
             ? `The market will reopen on ${formatMarketOpening(nextMarketOpenAt)} Tanzania time.`
             : "No upcoming opening is currently scheduled."}</p></section>}
-      <footer className="site-footer" style={{ ...getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer), ...getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location") }}><div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div><div className="site-footer-links"><div className="site-footer-meta"><Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link><Link className="site-footer-guide" href="/faq">FAQ</Link><Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link><Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link></div>{footerContactError ? <div className="site-footer-contact" role="status">{footerContactError}</div> : (footerContact.phone || footerContact.email) && <div className="site-footer-contact"><strong>Contact:</strong>{footerContact.phone && <span>Phone: <a className="site-footer-contact-link" href={`tel:${footerContact.phone.replace(/[^\d+]/g, "")}`}>{footerContact.phone}</a></span>}{footerContact.phone && footerContact.email && <span aria-hidden="true">|</span>}{footerContact.email && <span>Email: <a className="site-footer-contact-link" href={`mailto:${footerContact.email}`}>{footerContact.email}</a></span>}</div>}</div><div className={`market-status site-footer-market-status${marketHoursLoaded && !marketIsOpen ? " is-closed" : ""}`} role="status"><div><strong>{!marketHoursLoaded ? "Checking market hours…" : marketHoursError ? "Market status unavailable" : marketIsOpen ? "Market open" : "Market closed"}</strong><small>{!marketHoursLoaded ? "Tanzania time" : marketHoursError ? "Please try again shortly." : marketIsOpen ? currentMarketHours ? `Hours: ${currentMarketHours} Tanzania time` : "Today's hours are unavailable." : nextMarketOpenAt ? `Reopens ${formatMarketOpening(nextMarketOpenAt)} Tanzania time` : "No upcoming opening is scheduled."}</small></div></div></footer>
+      <footer className="site-footer" style={{ ...getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer), ...getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location") }}><div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div><div className="site-footer-links"><div className="site-footer-meta"><Link className="site-footer-guide" href="/about">About</Link><Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link><Link className="site-footer-guide" href="/faq">FAQ</Link><Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link><Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link></div>{footerContactError ? <div className="site-footer-contact" role="status">{footerContactError}</div> : (footerContact.phone || footerContact.email) && <div className="site-footer-contact"><strong>Contact:</strong>{footerContact.phone && <span>Phone: <a className="site-footer-contact-link" href={`tel:${footerContact.phone.replace(/[^\d+]/g, "")}`}>{footerContact.phone}</a></span>}{footerContact.phone && footerContact.email && <span aria-hidden="true">|</span>}{footerContact.email && <span>Email: <a className="site-footer-contact-link" href={`mailto:${footerContact.email}`}>{footerContact.email}</a></span>}</div>}</div><div className={`market-status site-footer-market-status${marketHoursLoaded && !marketIsOpen ? " is-closed" : ""}`} role="status"><div><strong>{!marketHoursLoaded ? "Checking market hours…" : marketHoursError ? "Market status unavailable" : marketIsOpen ? "Market open" : "Market closed"}</strong><small>{!marketHoursLoaded ? "Tanzania time" : marketHoursError ? "Please try again shortly." : marketIsOpen ? currentMarketHours ? `Hours: ${currentMarketHours} Tanzania time` : "Today's hours are unavailable." : nextMarketOpenAt ? `Reopens ${formatMarketOpening(nextMarketOpenAt)} Tanzania time` : "No upcoming opening is scheduled."}</small></div></div></footer>
     </div>
 
     {notice && <div className="toast" role="status"><span className="toast-mark"><Check size={15} /></span>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={15} /></button></div>}

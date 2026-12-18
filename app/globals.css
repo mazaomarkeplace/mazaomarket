@@ -692,6 +692,7 @@ button.admin-account-status.is-license-unavailable { border: 0; font: inherit; c
 .menu-kicker, .section-kicker, .dialog-kicker { display: block; color: #859084; font-size: 9px; font-weight: 700; }
 .menu-popover > button { width: 100%; padding: 13px 0; display: flex; align-items: center; justify-content: space-between; border: 0; border-bottom: 1px solid #edf0eb; background: transparent; text-align: left; font-size: 13px; cursor: pointer; }
 .menu-popover > button:hover, .menu-popover > a:hover { color: #577962; }
+.menu-popover > .menu-about-link { width: 100%; padding: 13px 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #edf0eb; color: inherit; font-size: 13px; text-decoration: none; }
 .menu-guide-group { border-bottom: 1px solid #edf0eb; }
 .menu-guide-group > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; color: inherit; font-size: 13px; list-style: none; cursor: pointer; }
 .menu-guide-group > summary::-webkit-details-marker { display: none; }
