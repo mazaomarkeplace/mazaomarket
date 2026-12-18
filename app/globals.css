@@ -1897,6 +1897,14 @@ h1, h2, h3, p { margin-top: 0; }
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 1fr);
   }
+  .staff-admin-chat.is-staff-chat {
+    height: min(760px, calc(100vh - 220px));
+    height: min(760px, calc(100svh - 220px));
+    min-height: min(380px, calc(100vh - 220px));
+    min-height: min(380px, calc(100svh - 220px));
+    max-height: calc(100vh - 220px);
+    max-height: calc(100svh - 220px);
+  }
   .support-filter-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .support-filter-toolbar .field-label:nth-child(2),
   .support-date-range { grid-column: 1 / -1; }
