@@ -7475,7 +7475,7 @@ export default function Marketplace() {
           : nextMarketOpenAt
             ? `The market will reopen on ${formatMarketOpening(nextMarketOpenAt)} Tanzania time.`
             : "No upcoming opening is currently scheduled."}</p></section>}
-      <footer className="site-footer" style={{ ...getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer), ...getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location") }}>
+      <footer className="site-footer">
         <div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div>
         <div className="site-footer-links">
           <div className="site-footer-meta">
