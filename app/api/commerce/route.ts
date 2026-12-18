@@ -562,6 +562,19 @@ export async function POST(request: Request) {
       if (settings.marketplace_transactions_disabled) {
         return NextResponse.json({ error: "Platform checkout is paused. Existing orders can still be managed." }, { status: 409 });
       }
+      const now = new Date().toISOString();
+      const { data: activeSubscription, error: subscriptionError } = await admin.from("account_subscriptions")
+        .select("id")
+        .eq("website_user_id", accountId)
+        .eq("status", "active")
+        .lte("starts_at", now)
+        .gt("expires_at", now)
+        .limit(1)
+        .maybeSingle();
+      if (subscriptionError) throw subscriptionError;
+      if (!activeSubscription) {
+        return NextResponse.json({ error: "An active subscription is required to add products to your cart or check out." }, { status: 403 });
+      }
     }
     if (action === "add_to_cart") {
       const listingId = Number(body.listingId);

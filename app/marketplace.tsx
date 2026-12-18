@@ -1449,6 +1449,12 @@ export default function Marketplace() {
     userSubscriptionAccountId === userId && !userSubscriptionError &&
     !activeSubscription && !scheduledSubscription && !pendingUserSubscription,
   );
+  const hasActiveBuyerSubscription = Boolean(
+    role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
+    !userSubscriptionError && activeSubscription?.status === "active" &&
+    activeSubscription.starts_at && activeSubscription.expires_at &&
+    Date.parse(activeSubscription.starts_at) <= marketplaceContactNow && Date.parse(activeSubscription.expires_at) > marketplaceContactNow,
+  );
   const [staffPermissions, setStaffPermissions] = useState<StaffPermission[]>([]);
   const [staffRoles, setStaffRoles] = useState<StaffRoleDetails[]>([]);
   const [staffAccessStatus, setStaffAccessStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
@@ -2055,6 +2061,13 @@ export default function Marketplace() {
     if (role !== "user") {
       setNotice("Sign in or create an account to add products to your cart.");
       setDialog("signin");
+      return;
+    }
+    if (!hasActiveBuyerSubscription) {
+      setNotice(userSubscriptionError
+        ? "Could not verify your subscription. Check your subscription details before adding to cart."
+        : "An active subscription is required to add products to your cart.");
+      setDialog("subscription");
       return;
     }
     if (!listing.website_account_seller) {
@@ -7174,13 +7187,7 @@ export default function Marketplace() {
     </main>;
   }
 
-  const activeSubscriberForContacts = Boolean(
-    role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
-    !userSubscriptionError && activeSubscription?.status === "active" &&
-    activeSubscription.starts_at && activeSubscription.expires_at &&
-    Date.parse(activeSubscription.starts_at) <= marketplaceContactNow && Date.parse(activeSubscription.expires_at) > marketplaceContactNow,
-  );
-  const canViewMarketplaceContacts = marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && activeSubscriberForContacts;
+  const canViewMarketplaceContacts = marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && hasActiveBuyerSubscription;
   const hasExistingCommerce = (cartListingAccountId === userId && cartListingIds.size > 0) ||
     buyerAwaitingPaymentItemCount > 0 || buyerOpenOrdersCount > 0 || sellerOpenOrdersCount > 0 || privateOffersCount > 0;
   const shouldShowCommerceMenu = !marketplaceTransactionsDisabled || commerceCountsLoadedAccount !== userId || hasExistingCommerce;
@@ -7388,7 +7395,7 @@ export default function Marketplace() {
               </div>
               {isOwnListing
                 ? <span className="button button-dark add-to-cart-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>Listed by you</span>
-                  : !marketplaceTransactionsDisabled && <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
+                  : !marketplaceTransactionsDisabled && <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : role === "user" && !hasActiveBuyerSubscription ? userSubscriptionError ? "Check subscription" : userSubscriptionLoaded ? "Subscribe to add" : "Checking subscription…" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
             </div>
           </article>;
         })}{Array.from({ length: sellerEmptySlotCount }, (_, index) => <article className="seller-card seller-empty-card" key={`empty-seller-slot-${index}`} aria-label="Empty product listing space"><div className="seller-photo seller-empty-photo"><Plus size={18} aria-hidden="true" /></div><div className="seller-card-info seller-empty-info" /></article>)}</div>}
@@ -7829,7 +7836,7 @@ export default function Marketplace() {
       {dialog === "subscription" && role === "user" && <>
         <div className="dialog-kicker">YOUR ACCOUNT</div>
         <h2 id="dialog-title">Seller/buyer subscription</h2>
-        <p className="dialog-copy">An approved listing or buying request appears on the market only while your account subscription is active. Your subscription begins when an administrator confirms payment.</p>
+        <p className="dialog-copy">An active subscription is required for your approved listings and buying requests to appear on the market, to add products to your cart, and to check out. Your subscription begins when an administrator confirms payment.</p>
         {!userSubscriptionLoaded ? <p className="admin-empty">Loading subscription options…</p> : userSubscriptionError ? <div className="user-subscription-status is-rejected"><strong>Could not load subscription information</strong><span>{userSubscriptionError}</span><button className="button button-outline" type="button" onClick={() => void loadUserSubscriptions()}>Try again</button></div> : <>
           <section className="subscription-payment-instructions" aria-labelledby="subscription-payment-heading">
             <h3 id="subscription-payment-heading">Payment methods and instructions</h3>
@@ -7912,7 +7919,7 @@ export default function Marketplace() {
         </>}
       </>}
       {dialog === "support" && role === "user" && <SupportInbox onNotice={setNotice} onUnreadCount={setSupportUnreadCount} />}
-      {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} marketplaceTransactionsDisabled={marketplaceTransactionsDisabled} />}
+      {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} marketplaceTransactionsDisabled={marketplaceTransactionsDisabled} hasActiveSubscription={hasActiveBuyerSubscription} onOpenSubscription={() => setDialog("subscription")} />}
       {dialog === "bank-information" && role === "user" && <BankInformationPanel onNotice={setNotice} />}
       {dialog === "private-offer" && privateOfferRequest && <><div className="dialog-kicker">PRIVATE OFFER · REQUEST #{privateOfferRequest.id}</div><h2 id="dialog-title">Private offer</h2><p className="dialog-copy">Send a produce listing and price to this buyer. Your contact details stay private.</p><div className="private-offer-request-summary"><strong>{privateOfferRequest.produce}</strong><span>{privateOfferRequest.weight} {formatWeightUnit(privateOfferRequest.unit)} · {produceDetails(privateOfferRequest.color, privateOfferRequest.quality)}</span><span>Buyer’s request offer: {money(privateOfferRequest.offer, privateOfferRequest.currency)}</span></div>{marketplaceTransactionsDisabled
         ? <p className="commerce-warning">Sending new private offers is paused.</p>
