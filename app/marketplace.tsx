@@ -2745,7 +2745,7 @@ export default function Marketplace() {
                 }),
               });
             }
-            if (isAdmin) {
+            if (can("subscription_payment_confirmations")) {
               adminLoads.push({
                 label: "subscriptions",
                 load: loadAdminSubscriptions(session.access_token).then((subscriptions) => {
@@ -4259,6 +4259,124 @@ export default function Marketplace() {
     setSubscriptionPlans(subscriptions.plans);
     setPendingSubscriptions(subscriptions.pendingSubscriptions);
   };
+  const refreshAdminPanelQueueCount = useEffectEvent(async (
+    queue: "subscriptions" | "seller-reviews" | "buyer-reviews" | "account-licences",
+  ) => {
+    if (queue === "subscriptions") {
+      await refreshAdminSubscriptions();
+    } else if (queue === "seller-reviews" || queue === "buyer-reviews") {
+      await refreshRemoteListings(false);
+    } else {
+      await Promise.all([refreshAdminAccounts(), refreshAdminCertificates()]);
+    }
+  });
+  useEffect(() => {
+    if (!isSupabaseConfigured || !userId || (role !== "admin" && role !== "staff")) return;
+
+    const queueSpecs = [
+      {
+        permission: "subscription_payment_confirmations",
+        queue: "subscriptions",
+        topic: "admin-staff-subscription-queue-count",
+        event: "subscription_queue_changed",
+      },
+      {
+        permission: "seller_submission_reviews",
+        queue: "seller-reviews",
+        topic: "admin-staff-seller-review-queue-count",
+        event: "seller_review_queue_changed",
+      },
+      {
+        permission: "buyer_submission_reviews",
+        queue: "buyer-reviews",
+        topic: "admin-staff-buyer-review-queue-count",
+        event: "buyer_review_queue_changed",
+      },
+      {
+        permission: "accounts",
+        queue: "account-licences",
+        topic: "admin-staff-account-licence-queue-count",
+        event: "account_licence_queue_changed",
+      },
+    ] as const;
+    const accessibleQueues = role === "admin"
+      ? queueSpecs
+      : queueSpecs.filter(({ permission }) => staffPermissions.includes(permission));
+    if (!accessibleQueues.length) return;
+
+    const supabase = getSupabaseBrowserClient();
+    type Queue = (typeof queueSpecs)[number]["queue"];
+    let active = true;
+    const timers = new Map<Queue, number>();
+    const refreshing = new Set<Queue>();
+    const queuedRefreshes = new Set<Queue>();
+    const loggedRefreshErrors = new Set<Queue>();
+    const loggedRealtimeErrors = new Set<Queue>();
+    const channelDisposers: (() => void)[] = [];
+
+    const scheduleRefresh = (queue: Queue) => {
+      if (!active || document.visibilityState !== "visible") return;
+      if (refreshing.has(queue)) {
+        queuedRefreshes.add(queue);
+        return;
+      }
+      if (timers.has(queue)) return;
+      const timer = window.setTimeout(() => {
+        timers.delete(queue);
+        if (!active) return;
+        refreshing.add(queue);
+        void refreshAdminPanelQueueCount(queue)
+          .then(() => loggedRefreshErrors.delete(queue))
+          .catch((error: unknown) => {
+            if (!loggedRefreshErrors.has(queue)) {
+              console.error(`Could not refresh the ${queue} queue count.`, error);
+              loggedRefreshErrors.add(queue);
+            }
+          })
+          .finally(() => {
+            refreshing.delete(queue);
+            if (active && queuedRefreshes.delete(queue)) scheduleRefresh(queue);
+          });
+      }, 250);
+      timers.set(queue, timer);
+    };
+
+    for (const { queue, topic, event } of accessibleQueues) {
+      const channel = supabase
+        .channel(topic, { config: { private: true } })
+        .on("broadcast", { event }, () => scheduleRefresh(queue))
+        .subscribe((status) => {
+          if (!active) return;
+          if (status === "SUBSCRIBED") {
+            loggedRealtimeErrors.delete(queue);
+            scheduleRefresh(queue);
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            if (!loggedRealtimeErrors.has(queue)) {
+              console.warn(`Realtime updates for the ${queue} queue are unavailable; 60-second polling remains active.`);
+              loggedRealtimeErrors.add(queue);
+            }
+          }
+        });
+      channelDisposers.push(() => {
+        void supabase.removeChannel(channel);
+      });
+    }
+
+    const refreshVisibleQueues = () => {
+      if (document.visibilityState !== "visible") return;
+      for (const { queue } of accessibleQueues) scheduleRefresh(queue);
+    };
+    refreshVisibleQueues();
+    const interval = window.setInterval(refreshVisibleQueues, 60_000);
+    document.addEventListener("visibilitychange", refreshVisibleQueues);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshVisibleQueues);
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      for (const disposeChannel of channelDisposers) disposeChannel();
+    };
+  }, [role, staffPermissions, userId]);
   const loadUserSubscriptions = useCallback(async (backgroundRefresh = false) => {
     if (!backgroundRefresh) {
       setUserSubscriptionLoaded(false);
