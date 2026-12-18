@@ -6338,7 +6338,7 @@ export default function Marketplace() {
                     <button className={activeAdminPanel === "marketplace-mode" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("marketplace-mode"); setAdminMenuOpen(false); }}>Marketplace trading mode</button>
                     <button className={activeAdminPanel === "order-time-limits" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("order-time-limits"); setAdminMenuOpen(false); }}>Order time limits</button>
                     <button className={activeAdminPanel === "footer-contact" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("footer-contact"); setAdminMenuOpen(false); }}>Footer contact</button>
-                    <button className={activeAdminPanel === "about" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("about"); setAdminMenuOpen(false); }}>About page</button>
+                    <button className={activeAdminPanel === "about" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("about"); setAdminMenuOpen(false); }}>About Mazaomarket</button>
                     <button className={activeAdminPanel === "user-guide" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("user-guide"); setAdminMenuOpen(false); }}>User Guide</button>
                     <button className={activeAdminPanel === "faq" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("faq"); setAdminMenuOpen(false); }}>FAQ editor</button>
                     <button className={activeAdminPanel === "terms" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("terms"); setAdminMenuOpen(false); }}>Terms and Conditions</button>
@@ -7279,7 +7279,7 @@ export default function Marketplace() {
                 Sign out <ArrowUpRight size={15} />
               </button>
             </> : <>
-              <Link className="menu-about-link" href="/about" onClick={() => setMenuOpen(false)}>About <ArrowUpRight size={14} /></Link>
+              <Link className="menu-about-link" href="/about" onClick={() => setMenuOpen(false)}>About Mazaomarket <ArrowUpRight size={14} /></Link>
               <details className="menu-guide-group">
                 <summary>User Guide &amp; FAQ</summary>
                 <div className="menu-guide-submenu">
@@ -7479,7 +7479,7 @@ export default function Marketplace() {
         <div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div>
         <div className="site-footer-links">
           <div className="site-footer-meta">
-            <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/about">About</Link><span aria-hidden="true">|</span></span>
+            <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/about">About Mazaomarket</Link><span aria-hidden="true">|</span></span>
             <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link><span aria-hidden="true">|</span></span>
             <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/faq">FAQ</Link><span aria-hidden="true">|</span></span>
             <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link><span aria-hidden="true">|</span></span>

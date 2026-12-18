@@ -52,7 +52,7 @@ export default function AboutPage() {
     </div>
     <header className="user-guide-header">
       <p className="dialog-kicker">MAZAOMARKET</p>
-      <h1>About</h1>
+      <h1>About Mazaomarket</h1>
       <p>Learn about Mazaomarket in English and Kiswahili.</p>
       <nav className="user-guide-contents" aria-label="About page languages">
         <a href="#english-about">English</a>

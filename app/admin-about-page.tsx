@@ -116,7 +116,7 @@ export default function AdminAboutPage({ onNotice }: { onNotice: (message: strin
     <div className="admin-page-heading">
       <div>
         <div className="dialog-kicker">PUBLIC WEBSITE CONTENT</div>
-        <h1 id="admin-about-heading">About page</h1>
+        <h1 id="admin-about-heading">About Mazaomarket</h1>
         <p>Edit the English and Kiswahili versions shown on the public About page.</p>
       </div>
       <Link className="button button-outline" href="/about" target="_blank" rel="noreferrer">Preview public page</Link>
