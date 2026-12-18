@@ -438,7 +438,7 @@ export default function StaffAdminChat({ admin, onNotice, onUnreadCount }: { adm
             <div className="staff-chat-composer-tools">
               <div className="staff-chat-conversation-actions">
                 <button className="button button-outline staff-chat-delete-conversation" type="button" aria-label="Delete conversation for everyone" onClick={() => void clearConversation()} disabled={!selectedId}>Delete</button>
-                <button className="button button-outline" type="button" onClick={() => void deleteSelectedMessages()} disabled={!selectedMessageIds.size}>Delete selected</button>
+                {selectedMessageIds.size > 0 && <button className="button button-outline" type="button" onClick={() => void deleteSelectedMessages()}>Delete selected</button>}
               </div>
               <label className="staff-chat-attach-button" title="Attach images or files">
                 <Paperclip size={19} aria-hidden="true" />
