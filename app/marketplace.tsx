@@ -7479,26 +7479,30 @@ export default function Marketplace() {
         <div className="site-footer-brand"><span><Wheat size={22} aria-hidden="true" /> MAZAOMARKET</span></div>
         <div className="site-footer-links">
           <div className="site-footer-meta">
-            <Link className="site-footer-guide" href="/about">About</Link>
-            <Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link>
-            <Link className="site-footer-guide" href="/faq">FAQ</Link>
-            <Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link>
-            <Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link>
+            <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/about">About</Link><span aria-hidden="true">|</span></span>
+            <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/user-guide">Buyer &amp; Seller Guide</Link><span aria-hidden="true">|</span></span>
+            <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/faq">FAQ</Link><span aria-hidden="true">|</span></span>
+            <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link><span aria-hidden="true">|</span></span>
+            <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link></span>
           </div>
           {footerContactError ? <div className="site-footer-contact" role="status">{footerContactError}</div> : (footerContact.phone || footerContact.email) && <div className="site-footer-contact">
             <strong>Contact:</strong>
             {footerContact.phone && <>
+              <span aria-hidden="true">|</span>
               <a className="site-footer-contact-link" href={`tel:${footerContact.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${footerContact.phone}`} title="Call">
                 <Phone size={15} aria-hidden="true" />
               </a>
-              {footerWhatsAppNumber && <a className="site-footer-contact-link site-footer-whatsapp" href={`https://wa.me/${footerWhatsAppNumber}`} target="_blank" rel="noopener noreferrer" aria-label={`Chat on WhatsApp at ${footerContact.phone}`} title="Chat on WhatsApp">
-                <span className="site-footer-whatsapp-icon" aria-hidden="true">
-                  <MessageCircle size={17} />
-                  <Phone size={8} />
-                </span>
-              </a>}
+              {footerWhatsAppNumber && <>
+                <span aria-hidden="true">|</span>
+                <a className="site-footer-contact-link site-footer-whatsapp" href={`https://wa.me/${footerWhatsAppNumber}`} target="_blank" rel="noopener noreferrer" aria-label={`Chat on WhatsApp at ${footerContact.phone}`} title="Chat on WhatsApp">
+                  <span className="site-footer-whatsapp-icon" aria-hidden="true">
+                    <MessageCircle size={17} />
+                    <Phone size={8} />
+                  </span>
+                </a>
+              </>}
             </>}
-            {footerContact.phone && footerContact.email && <span aria-hidden="true">|</span>}
+            {footerContact.email && <span aria-hidden="true">|</span>}
             {footerContact.email && <a className="site-footer-contact-link" href={`mailto:${footerContact.email}`} aria-label={`Email ${footerContact.email}`} title="Email">
               <Mail size={15} aria-hidden="true" />
             </a>}
