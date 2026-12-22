@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sendGmailEmail } from "@/lib/gmail";
+import { sendLocalizedEmail } from "@/lib/email-localization";
 import { getPublicAppUrl } from "@/lib/public-app-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -22,17 +22,6 @@ function getSellerSignInUrl() {
   url.searchParams.set("signin", "1");
   url.searchParams.set("returnTo", "orders");
   return url.toString();
-}
-
-function escapeHtml(value: string) {
-  const entities: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  };
-  return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
 export async function sendPendingSellerAvailabilityEmails(orderId?: string) {
@@ -84,21 +73,22 @@ export async function sendPendingSellerAvailabilityEmails(orderId?: string) {
     const order = Array.isArray(firstItem.order) ? firstItem.order[0] : firstItem.order;
     const responseDeadline = order?.seller_response_deadline
       ? new Date(order.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
-      : "the deadline shown in Orders and Cart > Selling";
+      : "—";
     const orderItemsText = claimedSellerItems.map((item) =>
       `- ${item.produce_name}: ${item.weight} ${item.unit} - ${item.currency} ${Number(item.total_price).toLocaleString("en-US")}`,
     ).join("\n");
-    const orderItemsHtml = claimedSellerItems.map((item) =>
-      `<li>${escapeHtml(item.produce_name)}: ${escapeHtml(String(item.weight))} ${escapeHtml(item.unit)} - ${escapeHtml(item.currency)} ${Number(item.total_price).toLocaleString("en-US")}</li>`,
-    ).join("");
     const itemIds = claimedSellerItems.map((item) => item.id);
 
     try {
-      await sendGmailEmail({
+      await sendLocalizedEmail(admin, {
         to: firstItem.seller_email,
-        subject: `Please confirm availability for order ${order?.control_number ?? ""}`,
-        text: `Please sign in to confirm the availability of the following product${claimedSellerItems.length === 1 ? "" : "s"} by ${responseDeadline} Tanzania time.\n\nOrder: ${order?.control_number ?? "New order"}\n${orderItemsText}\n\nSign in to Mazaomarket: ${signInUrl}\n\nAfter signing in, open Orders and Cart, then select Selling to respond.`,
-        html: `<p>Please sign in to confirm the availability of the following product${claimedSellerItems.length === 1 ? "" : "s"} by ${escapeHtml(responseDeadline)} Tanzania time.</p><p><strong>Order:</strong> ${escapeHtml(order?.control_number ?? "New order")}</p><ul>${orderItemsHtml}</ul><p><a href="${escapeHtml(signInUrl)}">Sign in to Mazaomarket</a>, then open <strong>Orders and Cart</strong> and select <strong>Selling</strong> to respond.</p>`,
+        templateKey: "seller_availability",
+        values: {
+          responseDeadline,
+          orderNumber: order?.control_number ?? "New order",
+          orderItems: orderItemsText,
+          signInUrl,
+        },
       });
 
       const { error: sentUpdateError } = await admin.from("marketplace_order_items")

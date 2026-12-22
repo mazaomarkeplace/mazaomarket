@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sendGmailEmail } from "@/lib/gmail";
+import { sendLocalizedEmail } from "@/lib/email-localization";
 import { getMarketplaceShipmentProgress } from "@/lib/marketplace-shipment-progress";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { formatWeightUnit } from "@/lib/weight-units";
@@ -47,17 +47,6 @@ type ItemClaimColumn = "buyer_shipped_email_claimed_at" | "buyer_delivered_email
 
 function relatedOrder(item: OrderItemEmail) {
   return Array.isArray(item.order) ? item.order[0] : item.order;
-}
-
-function escapeHtml(value: string) {
-  const entities: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;",
-  };
-  return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
 async function loadPendingItems(
@@ -178,7 +167,7 @@ function shipmentGroupKey(item: Pick<OrderItemEmail, "id" | "order_id" | "seller
 
 function shipmentItemDescription(item: Pick<ShipmentProgressEmailItem, "produce_name" | "weight" | "unit" | "shipping_carrier" | "tracking_number">) {
   const tracking = item.shipping_carrier?.trim() && item.tracking_number?.trim()
-    ? ` · ${item.shipping_carrier} tracking ${item.tracking_number}`
+    ? ` · ${item.shipping_carrier} · ${item.tracking_number}`
     : "";
   return `- ${item.produce_name} · ${item.weight} ${formatWeightUnit(item.unit)}${tracking}`;
 }
@@ -191,11 +180,10 @@ function otherShipmentProgressSummary(items: ShipmentProgressEmailItem[], curren
   const awaitingDeliveryConfirmation = otherItems.filter(
     (item) => ["paid", "shipped"].includes(item.status) && hasTracking(item),
   );
-  const count = awaitingDeliveryConfirmation.length;
-  return [
-    `Shipped, awaiting delivery confirmation (${count} ${count === 1 ? "item" : "items"}):`,
-    ...(count ? awaitingDeliveryConfirmation.map(shipmentItemDescription) : ["None."]),
-  ].join("\n");
+  return {
+    count: awaitingDeliveryConfirmation.length,
+    items: awaitingDeliveryConfirmation.map(shipmentItemDescription).join("\n"),
+  };
 }
 
 export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId?: string; itemId?: string } = {}) {
@@ -236,23 +224,25 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
       const order = relatedOrder(item);
       if (!order?.buyer_email) throw new Error("The buyer email address is unavailable.");
       const hasConfirmedReceipt = group.some((groupItem) => Boolean(groupItem.buyer_received_at));
-      const tracking = `${item.shipping_carrier ?? "the seller's carrier"}${item.tracking_number ? ` (tracking ${item.tracking_number})` : ""}`;
+      const tracking = [item.shipping_carrier?.trim(), item.tracking_number?.trim()].filter(Boolean).join(" · ") || "—";
       const shipmentProgress = getMarketplaceShipmentProgress(await loadShipmentProgressItems(admin, item.order_id));
-      const shipmentContents = [
-        `Items in this shipment (${group.length}):`,
-        ...group.map((groupItem) => `- ${groupItem.produce_name} · ${groupItem.weight} ${formatWeightUnit(groupItem.unit)}`),
-        `Pending shipments (${shipmentProgress.pendingItems.length}):`,
-        ...(shipmentProgress.pendingItems.length
-          ? shipmentProgress.pendingItems.map((pendingItem) => `- ${pendingItem.produce_name} · ${pendingItem.weight} ${formatWeightUnit(pendingItem.unit)}`)
-          : ["No items remain pending shipment."]),
-      ].join("\n");
-      const message = hasConfirmedReceipt
-        ? `A shipment from order ${order.control_number} has been sent via ${tracking}. You already confirmed receipt. No further action is needed. Mazaomarket will continue processing seller payment.`
-        : `A shipment from order ${order.control_number} has been sent via ${tracking}. Sign in and open Orders and Cart > Buying to follow tracking. Confirm receipt only if you have the shipment and everything is okay; report any issue before confirming.`;
-      await sendGmailEmail({
+      const pendingItems = shipmentProgress.pendingItems
+        .map((pendingItem) => `- ${pendingItem.produce_name} · ${pendingItem.weight} ${formatWeightUnit(pendingItem.unit)}`)
+        .join("\n");
+      await sendLocalizedEmail(admin, {
         to: order.buyer_email,
-        subject: `A shipment from order ${order.control_number} has been sent`,
-        text: `Hello ${order.buyer_name},\n\n${message}\n\n${shipmentContents}\n\nMazaomarket`,
+        templateKey: hasConfirmedReceipt ? "buyer_shipment_confirmed" : "buyer_shipment_tracking",
+        values: {
+          buyerName: order.buyer_name,
+          orderNumber: order.control_number,
+          tracking,
+          itemCount: String(group.length),
+          items: group.map((groupItem) =>
+            `- ${groupItem.produce_name} · ${groupItem.weight} ${formatWeightUnit(groupItem.unit)}`,
+          ).join("\n"),
+          pendingCount: String(shipmentProgress.pendingItems.length),
+          pendingItems,
+        },
       });
     },
     "buyer shipment",
@@ -288,17 +278,23 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
         group,
       );
       const shipmentContents = group.map(shipmentItemDescription).join("\n");
-      const text = receiptConfirmed
-        ? `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. You already confirmed receipt for this shipment, so no further action is needed for it. Mazaomarket will continue processing the seller payment.`
+      const templateKey = receiptConfirmed
+        ? "buyer_delivery_receipt_confirmed"
         : sellerFavored
-          ? `Hello ${order.buyer_name},\n\nThe delivery issue for a shipment from order ${order.control_number} was reviewed and resolved in the seller's favor. Seller payout for this shipment is due. Contact Mazaomarket support if you need more information.`
+          ? "buyer_delivery_seller_favored"
           : payoutDue
-            ? `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. The seven-day response period for this shipment has ended and seller payout is now due. No further action is needed for this shipment.`
-            : `Hello ${order.buyer_name},\n\nCarrier delivery was confirmed for a shipment from order ${order.control_number}. In Orders and Cart > Buying, confirm receipt only if you have this shipment and everything is okay. If there is a problem, report it before confirming. If you do not confirm receipt or report an issue, seller payout for this shipment becomes due seven days after this delivery confirmation.`;
-      await sendGmailEmail({
+            ? "buyer_delivery_payout_due"
+            : "buyer_delivery_action_required";
+      await sendLocalizedEmail(admin, {
         to: order.buyer_email,
-        subject: `Delivery update for a shipment from order ${order.control_number}`,
-        text: `${text}\n\nThis update applies only to this shipment:\n${shipmentContents}\n\nOther shipment progress in this order:\n${otherShipmentProgress}\n\nMazaomarket`,
+        templateKey,
+        values: {
+          buyerName: order.buyer_name,
+          orderNumber: order.control_number,
+          shipmentContents,
+          otherShipmentCount: String(otherShipmentProgress.count),
+          otherShipmentItems: otherShipmentProgress.items,
+        },
       });
     },
     "buyer delivery",
@@ -337,11 +333,14 @@ export async function sendPendingMarketplaceOrderStatusEmails(options: { orderId
       const totalsText = [...payoutTotals.entries()]
         .map(([currency, amount]) => `${currency} ${amount.toLocaleString("en-US")}`)
         .join(" · ");
-      await sendGmailEmail({
+      await sendLocalizedEmail(admin, {
         to: sellerEmail,
-        subject: `Your payout is due for order ${order.control_number}`,
-        text: `Your payout for the following items in order ${order.control_number} is due:\n${lines.join("\n")}\n\nTotal payout due: ${totalsText}\n\nThe administrator will transfer it to your primary account and record the transaction reference.\n\nMazaomarket`,
-        html: `<p>Your payout for the following items in order <strong>${escapeHtml(order.control_number)}</strong> is due:</p><ul>${group.map((groupItem) => `<li>${escapeHtml(groupItem.produce_name)} (${escapeHtml(String(groupItem.weight))} ${escapeHtml(groupItem.unit)}): ${escapeHtml(groupItem.currency)} ${Number(groupItem.seller_amount).toLocaleString("en-US")}</li>`).join("")}</ul><p><strong>Total payout due:</strong> ${escapeHtml(totalsText)}</p><p>The administrator will transfer it to your primary account and record the transaction reference.</p><p>Mazaomarket</p>`,
+        templateKey: "seller_payout_due",
+        values: {
+          orderNumber: order.control_number,
+          items: lines.join("\n"),
+          totals: totalsText,
+        },
       });
     },
     "seller payout due",

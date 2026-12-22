@@ -8,7 +8,7 @@ export async function GET(request: Request) {
     const id = await getWebsiteAccountId(request);
     if (!id) return NextResponse.json({ account: null }, { headers: { "Cache-Control": "no-store" } });
     const { data, error } = await createSupabaseAdminClient().from("website_accounts")
-      .select("id, username, display_name, nin, sex, account_type, company_name, email, phone, delivery_country, delivery_region, delivery_district, delivery_address")
+      .select("id, username, display_name, nin, sex, account_type, company_name, email, phone, preferred_language, delivery_country, delivery_region, delivery_district, delivery_address")
       .eq("id", id)
       .maybeSingle();
     if (error || !data) return NextResponse.json({ account: null }, { headers: { "Cache-Control": "no-store" } });

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sendGmailEmail } from "@/lib/gmail";
+import { sendLocalizedEmail } from "@/lib/email-localization";
 import { getPublicAppUrl } from "@/lib/public-app-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -39,17 +39,6 @@ type DispatchItem = {
     delivery_address: string;
   }[] | null;
 };
-
-function escapeHtml(value: string) {
-  const entities: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;",
-  };
-  return value.replace(/[&<>"']/g, (character) => entities[character]);
-}
 
 function uniqueAddressParts(parts: (string | null | undefined)[]) {
   const seen = new Set<string>();
@@ -104,11 +93,10 @@ export async function sendPendingMarketplacePaymentEmails(orderId?: string) {
     if (!claimedOrder) continue;
 
     try {
-      await sendGmailEmail({
+      await sendLocalizedEmail(admin, {
         to: order.buyer_email,
-        subject: `Payment verified for order ${order.control_number}`,
-        text: `Hello ${order.buyer_name},\n\nYour payment for order ${order.control_number} has been verified. Sellers have been asked to dispatch your available produce. Follow shipping information in Orders and Cart > Buying.\n\nMazaomarket`,
-        html: `<p>Hello ${escapeHtml(order.buyer_name)},</p><p>Your payment for order <strong>${escapeHtml(order.control_number)}</strong> has been verified. Sellers have been asked to dispatch your available produce. Follow shipping information in <strong>Orders and Cart → Buying</strong>.</p><p>Mazaomarket</p>`,
+        templateKey: "buyer_payment_verified",
+        values: { buyerName: order.buyer_name, orderNumber: order.control_number },
       });
       const { error: sentError } = await admin.from("marketplace_orders")
         .update({
@@ -212,11 +200,18 @@ export async function sendPendingMarketplacePaymentEmails(orderId?: string) {
     ]).join(", ");
 
     try {
-      await sendGmailEmail({
+      await sendLocalizedEmail(admin, {
         to: sellerEmail,
-        subject: `Payment verified: dispatch order ${order.control_number}`,
-        text: `Payment for order ${order.control_number} is verified. Dispatch all the following produce and record courier tracking in Orders and Cart > Selling:\n${lines.join("\n")}\n\nBuyer: ${order.buyer_name}\nPhone: ${order.buyer_phone ?? ""}\nDelivery: ${deliveryAddress}\nTotal payout: ${payoutSummary}\n\nThe buyer email is intentionally not included. Sign in at ${publicAppUrl}.`,
-        html: `<p>Payment for order <strong>${escapeHtml(order.control_number)}</strong> is verified. Dispatch all the following produce and record courier tracking in <strong>Orders and Cart → Selling</strong>:</p><ul>${items.map((item) => `<li>${escapeHtml(item.produce_name)} (${escapeHtml(String(item.weight))} ${escapeHtml(item.unit)}) — ${escapeHtml(item.currency)} ${Number(item.seller_amount).toLocaleString("en-US")}</li>`).join("")}</ul><p><strong>Buyer:</strong> ${escapeHtml(order.buyer_name)}<br><strong>Phone:</strong> ${escapeHtml(order.buyer_phone ?? "")}<br><strong>Delivery:</strong> ${escapeHtml(deliveryAddress)}</p><p><strong>Total payout:</strong> ${escapeHtml(payoutSummary)}</p><p>The buyer email is intentionally not included. <a href="${escapeHtml(publicAppUrl)}">Sign in to Mazaomarket</a>.</p>`,
+        templateKey: "seller_dispatch",
+        values: {
+          orderNumber: order.control_number,
+          items: lines.join("\n"),
+          buyerName: order.buyer_name,
+          buyerPhone: order.buyer_phone ?? "",
+          deliveryAddress,
+          payoutSummary,
+          signInUrl: publicAppUrl,
+        },
       });
       const { data: sentItems, error: sentError } = await admin.from("marketplace_order_items")
         .update({ dispatch_email_sent_at: new Date().toISOString(), dispatch_email_claimed_at: null })

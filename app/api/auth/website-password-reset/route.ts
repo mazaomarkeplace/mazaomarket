@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 
-import { sendGmailEmail } from "@/lib/gmail";
+import { sendLocalizedEmail } from "@/lib/email-localization";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getPublicAppUrl } from "@/lib/public-app-url";
 import { normalizeWebsiteAccountUsername } from "@/lib/website-account-username";
@@ -65,10 +65,10 @@ export async function POST(request: Request) {
       if (recoveryError) throw recoveryError;
       const actionLink = recovery.properties?.action_link;
       if (!actionLink) throw new Error("Supabase did not return a staff password recovery link.");
-      await sendGmailEmail({
+      await sendLocalizedEmail(admin, {
         to: email,
-        subject: "Reset your Mazaomarket staff password",
-        text: `Hello ${staffProfile.display_name},\n\nUse this secure link to choose a new password for your staff account:\n\n${actionLink}\n\nIf you did not request this, you can ignore this email.`,
+        templateKey: "staff_password_reset",
+        values: { displayName: staffProfile.display_name, actionLink },
       });
       return NextResponse.json({ message: genericMessage }, { status: 202, headers: { "Cache-Control": "no-store" } });
     }
@@ -89,10 +89,10 @@ export async function POST(request: Request) {
       if (recoveryError) throw recoveryError;
       const actionLink = recovery.properties?.action_link;
       if (!actionLink) throw new Error("Supabase did not return an administrator password recovery link.");
-      await sendGmailEmail({
+      await sendLocalizedEmail(admin, {
         to: email,
-        subject: "Reset your Mazaomarket administrator password",
-        text: `Hello ${adminProfile.display_name},\n\nUse this secure link to choose a new password for your Mazaomarket administrator account:\n\n${actionLink}\n\nIf you did not request this, you can ignore this email.`,
+        templateKey: "administrator_password_reset",
+        values: { displayName: adminProfile.display_name, actionLink },
       });
       return NextResponse.json({ message: genericMessage }, { status: 202, headers: { "Cache-Control": "no-store" } });
     }
@@ -127,10 +127,10 @@ export async function POST(request: Request) {
     }
 
     try {
-      await sendGmailEmail({
+      await sendLocalizedEmail(admin, {
         to: account.email,
-        subject: "Reset your Mazaomarket password",
-        text: `Hello ${account.display_name},\n\nUse this one-time link to choose a new Mazaomarket password. It expires in 30 minutes:\n\n${resetUrl.toString()}\n\nIf you did not request this, you can ignore this email.`,
+        templateKey: "website_password_reset",
+        values: { displayName: account.display_name, resetUrl: resetUrl.toString() },
       });
     } catch (error) {
       const { error: cleanupError } = await admin.from("website_password_resets")

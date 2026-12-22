@@ -1,18 +1,8 @@
 import "server-only";
 
-import { sendGmailEmail } from "@/lib/gmail";
+import { sendLocalizedEmail } from "@/lib/email-localization";
 import { getPublicAppUrl } from "@/lib/public-app-url";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
-
-function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;",
-  })[character] ?? character);
-}
 
 export async function sendMarketplacePrivateOfferEmail(
   admin: ReturnType<typeof createSupabaseAdminClient>,
@@ -57,17 +47,20 @@ export async function sendMarketplacePrivateOfferEmail(
     const signInUrl = new URL("/", getPublicAppUrl());
     signInUrl.searchParams.set("signin", "1");
     signInUrl.searchParams.set("returnTo", "orders");
-    const destination = "Orders & Cart > Offers > Your offers as a buyer";
     const greetingName = buyer.display_name ?? "buyer";
-    const sellerName = seller?.username ?? "A seller";
+    const sellerName = seller?.username ?? "—";
     const totalPrice = `${offer.currency} ${Number(offer.total_price).toLocaleString("en-US")}`;
-    const reviewInstruction = `Sign in and open ${destination} to review the product details and quality certificate (if provided), then accept or decline the offer.`;
 
-    await sendGmailEmail({
+    await sendLocalizedEmail(admin, {
       to: buyer.email,
-      subject: `New private produce offer from ${seller?.username ?? "a Mazaomarket seller"}`,
-      text: `Hello ${greetingName},\n\n${sellerName} has sent you a private offer for ${offer.produce_name}. The total price is ${totalPrice}.\n\n${reviewInstruction} Accepting does not charge you; follow the checkout steps to create the order, then submit payment proof for verification from Orders and Cart > Buying.\n\n${signInUrl.toString()}\n\nMazaomarket`,
-      html: `<p>Hello ${escapeHtml(greetingName)},</p><p>${escapeHtml(sellerName)} has sent you a private offer for ${escapeHtml(offer.produce_name)}. The total price is ${escapeHtml(totalPrice)}.</p><p>Sign in and open <strong>${escapeHtml(destination)}</strong> to review the product details and quality certificate (if provided), then accept or decline the offer. Accepting does not charge you; follow the checkout steps to create the order, then submit payment proof for verification from Orders and Cart &gt; Buying.</p><p><a href="${escapeHtml(signInUrl.toString())}">Sign in to Mazaomarket</a></p><p>Mazaomarket</p>`,
+      templateKey: "buyer_private_offer",
+      values: {
+        buyerName: greetingName,
+        sellerName,
+        produceName: offer.produce_name,
+        totalPrice,
+        signInUrl: signInUrl.toString(),
+      },
     });
 
     const { error: sentUpdateError } = await admin.from("marketplace_private_offers")

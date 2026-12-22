@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { sendGmailEmail } from "@/lib/gmail";
+import { sendLocalizedEmail } from "@/lib/email-localization";
 import { getPublicAppUrl } from "@/lib/public-app-url";
 import { isStaffAccountActionPermission, isStaffPermission } from "@/lib/staff-permissions";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -247,20 +247,15 @@ export async function POST(request: Request) {
       if (!actionLink) throw new Error("Supabase did not return a staff setup link.");
       const roleNames = (assignments ?? []).flatMap((assignment) => assignment.role ?? []).map((role) => role.name);
 
-      await sendGmailEmail({
+      await sendLocalizedEmail(owner.admin, {
         to: profile.email,
-        subject: "Complete your Mazaomarket staff setup",
-        text: [
-          `Hello ${member.full_name},`,
-          "",
-          "Your staff account setup is not complete. Use the secure link below to set your password and activate your account:",
+        templateKey: "staff_setup_invitation",
+        values: {
+          fullName: member.full_name,
           actionLink,
-          "",
-          `Your staff username is: ${member.employee_code}`,
-          `Assigned role${roleNames.length === 1 ? "" : "s"}: ${roleNames.join(", ") || "Contact the administrator"}`,
-          "",
-          "If you were not expecting this email, please contact the Mazaomarket administrator.",
-        ].join("\n"),
+          username: member.employee_code,
+          assignedRoles: roleNames.join(", ") || "—",
+        },
       });
 
       const { error: auditError } = await owner.admin.from("staff_audit_log").insert({
@@ -401,21 +396,15 @@ export async function POST(request: Request) {
     if (invitedProfileError) throw invitedProfileError;
 
     try {
-      await sendGmailEmail({
+      await sendLocalizedEmail(owner.admin, {
         to: email,
-        subject: "Your Mazaomarket staff invitation",
-        text: [
-          `Hello ${fullName},`,
-          "",
-          "You have been invited to join the Mazaomarket staff team.",
-          `Your staff username is: ${member.employee_code}`,
-          `Assigned role${roles.length === 1 ? "" : "s"}: ${roles.map((role) => role.name).join(", ")}`,
-          "",
-          "Use this username (not your email address) to sign in after setting your password:",
-          invitation.properties.action_link,
-          "",
-          "If you were not expecting this invitation, please contact the Mazaomarket administrator.",
-        ].join("\n"),
+        templateKey: "staff_invitation",
+        values: {
+          fullName,
+          username: member.employee_code,
+          assignedRoles: roles.map((role) => role.name).join(", "),
+          actionLink: invitation.properties.action_link,
+        },
       });
     } catch (emailError) {
       const { error: auditCleanupError } = await owner.admin.from("staff_audit_log").delete()

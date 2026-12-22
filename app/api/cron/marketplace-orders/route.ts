@@ -1,7 +1,7 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
-import { sendGmailEmail } from "@/lib/gmail";
+import { sendLocalizedEmail } from "@/lib/email-localization";
 import { sendPendingSellerAvailabilityEmails } from "@/lib/marketplace-availability-email";
 import { sendPendingMarketplacePaymentEmails } from "@/lib/marketplace-payment-emails";
 import { sendPendingMarketplaceOrderStatusEmails } from "@/lib/marketplace-order-status-emails";
@@ -70,12 +70,16 @@ export async function GET(request: Request) {
       const order = Array.isArray(item.order) ? item.order[0] : item.order;
       const responseDeadline = order.seller_response_deadline
         ? new Date(order.seller_response_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
-        : "the seller response deadline";
+        : "—";
       try {
-        await sendGmailEmail({
+        await sendLocalizedEmail(admin, {
           to: item.seller_email,
-          subject: `Availability request expired for order ${order.control_number}`,
-          text: `The availability response deadline (${responseDeadline} Tanzania time) passed for ${item.produce_name} in order ${order.control_number}. This order item was cancelled for the buyer, and the listing has been released back to the public market for other buyers.\n\nMazaomarket`,
+          templateKey: "seller_availability_expired",
+          values: {
+            responseDeadline,
+            produceName: item.produce_name,
+            orderNumber: order.control_number,
+          },
         });
         const { error } = await admin.from("marketplace_order_items")
           .update({ seller_availability_timeout_email_sent_at: new Date().toISOString() })
@@ -128,19 +132,26 @@ export async function GET(request: Request) {
       if (!claimedItem) continue;
 
       const isUnavailable = item.status === "unavailable" && !item.availability_expired_at;
-      const statusText = isUnavailable
-        ? "The seller confirmed that this product is unavailable, so it has been removed from the public market."
-        : "The seller did not respond before the deadline. This item has been cancelled for you and released back to the market for other buyers.";
-      const orderNextStep = order.payment_status === "awaiting_payment"
-        ? "You can proceed with payment for the other confirmed items in Orders and Cart > Cart."
-        : order.payment_status === "cancelled"
-          ? "No items in this order were confirmed, so the order is cancelled."
-          : "Any other items in this order will be updated as their sellers respond.";
+      const templateKey = isUnavailable
+        ? order.payment_status === "awaiting_payment"
+          ? "buyer_product_unavailable_other_confirmed"
+          : order.payment_status === "cancelled"
+            ? "buyer_product_unavailable_order_cancelled"
+            : "buyer_product_unavailable_other_pending"
+        : order.payment_status === "awaiting_payment"
+          ? "buyer_seller_no_response_other_confirmed"
+          : order.payment_status === "cancelled"
+            ? "buyer_seller_no_response_order_cancelled"
+            : "buyer_seller_no_response_other_pending";
       try {
-        await sendGmailEmail({
+        await sendLocalizedEmail(admin, {
           to: order.buyer_email,
-          subject: `Availability update for ${item.produce_name} · order ${order.control_number}`,
-          text: `Hello ${order.buyer_name},\n\n${statusText}\n\nNo payment is due for this item. ${orderNextStep}\n\nView your order history in Orders and Cart > Buying.\n\nMazaomarket`,
+          templateKey,
+          values: {
+            buyerName: order.buyer_name,
+            produceName: item.produce_name,
+            orderNumber: order.control_number,
+          },
         });
         const { error: sentUpdateError } = await admin.from("marketplace_order_items")
           .update({
@@ -172,11 +183,15 @@ export async function GET(request: Request) {
       try {
         const paymentDeadline = order.payment_deadline
           ? new Date(order.payment_deadline).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
-          : "the deadline shown in Orders and Cart > Cart";
-        await sendGmailEmail({
+          : "—";
+        await sendLocalizedEmail(admin, {
           to: order.buyer_email,
-          subject: `Your order ${order.control_number} is ready for payment`,
-          text: `Hello ${order.buyer_name},\n\nOrder ${order.control_number} is ready for payment. Its items are reserved until ${paymentDeadline} Tanzania time. Sign in and open Orders and Cart > Cart to submit your payment reference before then.\n\nMazaomarket`,
+          templateKey: "buyer_order_ready_for_payment",
+          values: {
+            buyerName: order.buyer_name,
+            orderNumber: order.control_number,
+            paymentDeadline,
+          },
         });
         const { error } = await admin.from("marketplace_orders")
           .update({ payment_ready_email_sent_at: new Date().toISOString() }).eq("id", order.id).is("payment_ready_email_sent_at", null);
@@ -198,10 +213,13 @@ export async function GET(request: Request) {
     if (expiredError) throw expiredError;
     for (const order of expiredOrders ?? []) {
       try {
-        await sendGmailEmail({
+        await sendLocalizedEmail(admin, {
           to: order.buyer_email,
-          subject: `Payment window closed for order ${order.control_number}`,
-          text: `Hello ${order.buyer_name},\n\nThe two-hour payment window for order ${order.control_number} has ended. The order is expired and unpaid items have been released back to the market. Add the products to a new order if they are still available.\n\nMazaomarket`,
+          templateKey: "buyer_payment_window_expired",
+          values: {
+            buyerName: order.buyer_name,
+            orderNumber: order.control_number,
+          },
         });
         const { error } = await admin.from("marketplace_orders")
           .update({ buyer_expired_email_sent_at: new Date().toISOString() }).eq("id", order.id).is("buyer_expired_email_sent_at", null);

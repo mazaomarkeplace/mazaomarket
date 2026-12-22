@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { sendGmailEmail } from "@/lib/gmail";
+import { sendLocalizedEmail } from "@/lib/email-localization";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { isTanzaniaNinFormat } from "@/lib/tanzania-nin";
 import { generateWebsiteAccountUsername } from "@/lib/website-account-username";
@@ -36,6 +36,8 @@ export async function POST(request: Request) {
   const deliveryDistrict = typeof values.district === "string" ? values.district.trim() : "";
   const deliveryAddress = typeof values.address === "string" ? values.address.trim() : "";
   const password = typeof values.password === "string" ? values.password : "";
+  const preferredLanguage = values.preferredLanguage === "sw" ? "sw" : values.preferredLanguage === "en" || values.preferredLanguage === undefined ? "en" : null;
+  if (!preferredLanguage) return NextResponse.json({ error: "Choose English or Swahili." }, { status: 400 });
   if (values.termsAccepted !== true || values.privacySecurityAccepted !== true) {
     return NextResponse.json({ error: "Accept the Terms and Conditions and Privacy and Security Policy before creating an account." }, { status: 400 });
   }
@@ -92,6 +94,7 @@ export async function POST(request: Request) {
         delivery_region: deliveryRegion,
         delivery_district: deliveryDistrict,
         delivery_address: deliveryAddress,
+        preferred_language: preferredLanguage,
         terms_accepted_at: acceptedAt,
         terms_accepted_version: legalDocuments.terms_updated_at,
         privacy_security_accepted_at: acceptedAt,
@@ -101,10 +104,10 @@ export async function POST(request: Request) {
       if (data) {
         try {
           const greetingName = accountType === "company" ? companyRepresentativeName : firstName;
-          await sendGmailEmail({
+          await sendLocalizedEmail(admin, {
             to: email,
-            subject: "Your Mazaomarket username",
-            text: `Hello ${greetingName},\n\nYour Mazaomarket username is ${data.username}. Use it with the password you created to sign in.\n\nMazaomarket`,
+            templateKey: "website_account_username",
+            values: { greetingName, username: data.username },
           });
         } catch {
           const { error: cleanupError } = await admin.from("website_accounts").delete().eq("id", data.id);

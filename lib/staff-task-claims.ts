@@ -16,6 +16,7 @@ export const STAFF_TASK_PERMISSIONS: Record<string, readonly StaffPermission[]> 
   support_thread: ["customer_support"],
   website_account: ["accounts"],
   translation_pair: ["translations"],
+  email_template: ["translations"],
   homepage_headline: ["homepage_headlines"],
   homepage_setting: ["homepage_headlines"],
   subscription_payment: ["subscription_payment_confirmations"],
