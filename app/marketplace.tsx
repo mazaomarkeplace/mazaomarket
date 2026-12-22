@@ -2420,15 +2420,39 @@ export default function Marketplace() {
         if (active) setNotice(error instanceof Error ? error.message : "Could not load homepage and language settings.");
       }
     };
-    void refreshTranslations();
-    void refreshSiteContent();
+    let refreshInFlight = false;
+    let refreshQueued = false;
+    let realtimeRefreshTimeout: number | null = null;
+    const refreshAll = async () => {
+      if (refreshInFlight) {
+        refreshQueued = true;
+        return;
+      }
+      refreshInFlight = true;
+      try {
+        await Promise.all([refreshTranslations(), refreshSiteContent()]);
+      } finally {
+        refreshInFlight = false;
+        if (active && refreshQueued) {
+          refreshQueued = false;
+          void refreshAll();
+        }
+      }
+    };
+    const scheduleRealtimeRefresh = () => {
+      if (realtimeRefreshTimeout !== null) window.clearTimeout(realtimeRefreshTimeout);
+      realtimeRefreshTimeout = window.setTimeout(() => {
+        realtimeRefreshTimeout = null;
+        window.dispatchEvent(new Event("translation-catalog-changed"));
+        void refreshAll();
+      }, 300);
+    };
+    void refreshAll();
     const realtimeChannel = isSupabaseConfigured
       ? getSupabaseBrowserClient()
         .channel("public-translation-catalog")
         .on("broadcast", { event: "translation_catalog_changed" }, () => {
-          void refreshTranslations();
-          void refreshSiteContent();
-          window.dispatchEvent(new Event("translation-catalog-changed"));
+          scheduleRealtimeRefresh();
         })
         .subscribe((status) => {
           if (active && (status === "CHANNEL_ERROR" || status === "TIMED_OUT")) {
@@ -2438,17 +2462,16 @@ export default function Marketplace() {
       : null;
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void refreshTranslations();
-        void refreshSiteContent();
+        void refreshAll();
       }
     }, 60_000);
     const removeResumeListener = onBrowserResume(() => {
-      void refreshTranslations();
-      void refreshSiteContent();
+      void refreshAll();
     });
     return () => {
       active = false;
       window.clearInterval(interval);
+      if (realtimeRefreshTimeout !== null) window.clearTimeout(realtimeRefreshTimeout);
       removeResumeListener();
       if (realtimeChannel) void realtimeChannel.unsubscribe();
     };

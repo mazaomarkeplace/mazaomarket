@@ -36,7 +36,7 @@ drop trigger if exists broadcast_homepage_translation_setting_change
 create trigger broadcast_homepage_translation_setting_change
   after update of homepage_announcement, welcome_hero_settings
   on public.marketplace_settings
-  for each row
+  for each statement
   execute function public.broadcast_public_translation_catalog_change();
 
 drop trigger if exists broadcast_homepage_headline_translation_change
@@ -44,7 +44,7 @@ drop trigger if exists broadcast_homepage_headline_translation_change
 create trigger broadcast_homepage_headline_translation_change
   after insert or update or delete
   on public.homepage_headlines
-  for each row
+  for each statement
   execute function public.broadcast_public_translation_catalog_change();
 
 drop trigger if exists broadcast_translation_pair_change
@@ -52,5 +52,5 @@ drop trigger if exists broadcast_translation_pair_change
 create trigger broadcast_translation_pair_change
   after insert or update or delete
   on public.translation_pairs
-  for each row
+  for each statement
   execute function public.broadcast_public_translation_catalog_change();
