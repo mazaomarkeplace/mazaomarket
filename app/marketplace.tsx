@@ -2417,6 +2417,20 @@ export default function Marketplace() {
     };
     void refreshTranslations();
     void refreshSiteContent();
+    const realtimeChannel = isSupabaseConfigured
+      ? getSupabaseBrowserClient()
+        .channel("public-translation-catalog")
+        .on("broadcast", { event: "translation_catalog_changed" }, () => {
+          void refreshTranslations();
+          void refreshSiteContent();
+          window.dispatchEvent(new Event("translation-catalog-changed"));
+        })
+        .subscribe((status) => {
+          if (active && (status === "CHANNEL_ERROR" || status === "TIMED_OUT")) {
+            setNotice("Live homepage translation updates are unavailable. The page will continue refreshing periodically.");
+          }
+        })
+      : null;
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void refreshTranslations();
@@ -2431,6 +2445,7 @@ export default function Marketplace() {
       active = false;
       window.clearInterval(interval);
       removeResumeListener();
+      if (realtimeChannel) void realtimeChannel.unsubscribe();
     };
   }, []);
   useEffect(() => {
@@ -3898,13 +3913,27 @@ export default function Marketplace() {
     if (!session) throw new Error("Admin session expired.");
     setAdminCertificates(await loadAdminCertificates(session.access_token));
   };
-  const refreshAdminTranslations = async () => {
+  const refreshAdminTranslations = useCallback(async () => {
     const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
     if (!session) throw new Error("Admin session expired.");
     const catalog = await loadAdminTranslations(session.access_token);
     setTranslationPairs(catalog.translations);
     setPendingTranslationPhrases(catalog.pendingPhrases);
-  };
+  }, []);
+  useEffect(() => {
+    if (activeAdminPanel !== "translations") return;
+    let active = true;
+    const handleTranslationCatalogChange = () => {
+      void refreshAdminTranslations().catch((error) => {
+        if (active) setNotice(error instanceof Error ? error.message : "Could not refresh the translation catalog.");
+      });
+    };
+    window.addEventListener("translation-catalog-changed", handleTranslationCatalogChange);
+    return () => {
+      active = false;
+      window.removeEventListener("translation-catalog-changed", handleTranslationCatalogChange);
+    };
+  }, [activeAdminPanel, refreshAdminTranslations]);
   const refreshAdminSiteContent = async () => {
     const { data: { session }, error } = await getSupabaseBrowserClient().auth.getSession();
     if (error) throw error;
@@ -4201,6 +4230,7 @@ export default function Marketplace() {
         setHomepageAnnouncement(result.homepageAnnouncement);
         setHomepageAnnouncementDraft(result.homepageAnnouncement);
         homepageAnnouncementDirty.current = false;
+        await refreshAdminTranslations();
         setNotice(result.homepageAnnouncement ? "Homepage announcement saved." : "Homepage announcement cleared.");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not save the homepage message.");
@@ -4245,6 +4275,7 @@ export default function Marketplace() {
         setHomepageAnnouncement("");
         setHomepageAnnouncementDraft("");
         homepageAnnouncementDirty.current = false;
+        await refreshAdminTranslations();
         setNotice("Homepage announcement cleared.");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not clear the homepage message.");
@@ -4267,6 +4298,7 @@ export default function Marketplace() {
         if (!response.ok || !result.headline) throw new Error(result.error ?? "Could not save the homepage phrase.");
         setHomepageHeadlines((current) => [...current, result.headline as HomepageHeadline]);
         setHomepageHeadlineForm({ mainPhrase: "", accentPhrase: "" });
+        await refreshAdminTranslations();
         setNotice("Homepage phrase saved.");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not save the homepage phrase.");
@@ -4287,6 +4319,7 @@ export default function Marketplace() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not delete the homepage phrase.");
         setHomepageHeadlines((current) => current.filter((item) => item.id !== headline.id));
+        await refreshAdminTranslations();
         setNotice("Homepage phrase deleted.");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not delete the homepage phrase.");

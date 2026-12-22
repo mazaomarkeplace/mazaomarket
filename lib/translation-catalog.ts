@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { publicTranslationPhrases } from "@/lib/public-translation-catalog";
 import { normalizeTranslationPhrase } from "@/lib/translation-phrase-normalization";
-import type { WelcomeHeroSettings } from "@/lib/welcome-hero";
+import { parseWelcomeHeroSettings, type WelcomeHeroSettings } from "@/lib/welcome-hero";
 
 export type PendingTranslationPhrase = {
   english_phrase: string;
@@ -24,6 +25,79 @@ export function getWelcomeHeroTranslationPhrases(settings: WelcomeHeroSettings) 
     settings.exploreLinkLabel,
     settings.buyerBrowseLinkLabel,
   ].filter((phrase) => phrase.trim());
+}
+
+export async function syncDynamicTranslationSources(admin: SupabaseClient) {
+  const [{ data: headlines, error: headlinesError }, { data: settings, error: settingsError }] = await Promise.all([
+    admin.from("homepage_headlines").select("id, main_phrase, accent_phrase"),
+    admin.from("marketplace_settings").select("homepage_announcement, welcome_hero_settings").eq("id", true).single(),
+  ]);
+  if (headlinesError) throw headlinesError;
+  if (settingsError) throw settingsError;
+  const welcomeHeroSettings = parseWelcomeHeroSettings(settings.welcome_hero_settings, true);
+  if (!welcomeHeroSettings) throw new Error("Saved welcome hero settings are invalid.");
+
+  const sources = new Map<string, string>();
+  const addSource = (key: string, value: string) => {
+    const phrase = value.replace(/\s+/g, " ").trim();
+    if (phrase) sources.set(key, phrase);
+  };
+  for (const headline of headlines ?? []) {
+    addSource(`homepage_headline:${headline.id}:main`, headline.main_phrase);
+    addSource(`homepage_headline:${headline.id}:accent`, headline.accent_phrase);
+  }
+  addSource("homepage:announcement", settings.homepage_announcement ?? "");
+  addSource("welcome_hero:eyebrow", welcomeHeroSettings.eyebrow);
+  addSource("welcome_hero:headline", welcomeHeroSettings.headline);
+  addSource("welcome_hero:description", welcomeHeroSettings.description);
+  addSource("welcome_hero:sell_label", welcomeHeroSettings.sellLabel);
+  addSource("welcome_hero:request_label", welcomeHeroSettings.requestLabel);
+  addSource("welcome_hero:explore_link_label", welcomeHeroSettings.exploreLinkLabel);
+  addSource("welcome_hero:buyer_browse_link_label", welcomeHeroSettings.buyerBrowseLinkLabel);
+  for (const slide of welcomeHeroSettings.slides) {
+    const slideId = createHash("sha256").update(slide.path).digest("hex");
+    addSource(`welcome_hero:slide:${slideId}:headline`, slide.headline || welcomeHeroSettings.headline);
+    addSource(`welcome_hero:slide:${slideId}:description`, slide.description || welcomeHeroSettings.description);
+  }
+
+  const { data: existingSources, error: sourceError } = await admin.from("translation_phrase_sources")
+    .select("source_key, english_phrase");
+  if (sourceError) throw sourceError;
+
+  const activePhraseKeys = new Set([...sources.values()].map(normalizeTranslationPhrase));
+  const staticPhraseKeys = new Set(publicTranslationPhrases.map(normalizeTranslationPhrase));
+  const stalePhraseKeys = new Set((existingSources ?? [])
+    .map((source) => normalizeTranslationPhrase(source.english_phrase))
+    .filter((phrase) => !activePhraseKeys.has(phrase) && !staticPhraseKeys.has(phrase)));
+  const obsoleteSourceKeys = (existingSources ?? [])
+    .map((source) => source.source_key)
+    .filter((key) => !sources.has(key));
+
+  if (stalePhraseKeys.size) {
+    const { data: translations, error: translationError } = await admin.from("translation_pairs")
+      .select("id, english_phrase");
+    if (translationError) throw translationError;
+    const staleTranslationIds = (translations ?? [])
+      .filter((translation) => stalePhraseKeys.has(normalizeTranslationPhrase(translation.english_phrase)))
+      .map((translation) => translation.id);
+    if (staleTranslationIds.length) {
+      const { error } = await admin.from("translation_pairs").delete().in("id", staleTranslationIds);
+      if (error) throw error;
+    }
+  }
+  if (sources.size) {
+    const { error } = await admin.from("translation_phrase_sources").upsert(
+      [...sources].map(([source_key, english_phrase]) => ({ source_key, english_phrase })),
+      { onConflict: "source_key" },
+    );
+    if (error) throw error;
+  }
+  if (obsoleteSourceKeys.length) {
+    const { error } = await admin.from("translation_phrase_sources").delete().in("source_key", obsoleteSourceKeys);
+    if (error) throw error;
+  }
+
+  return [...sources.values()];
 }
 
 type ExistingTranslation = {

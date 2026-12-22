@@ -6,6 +6,7 @@ import { getStaffAccess } from "@/lib/staff-auth";
 import { ownsStaffTaskClaim } from "@/lib/staff-task-claims";
 import { recordStaffTaskCompletion } from "@/lib/staff-task-completions";
 import { parseMarketplaceCardAppearanceSettings } from "@/lib/marketplace-card-settings";
+import { syncDynamicTranslationSources } from "@/lib/translation-catalog";
 import { addWelcomeHeroImageUrls, parseWelcomeHeroSettings, WELCOME_HERO_BUCKET } from "@/lib/welcome-hero";
 
 function readObject(body: unknown): Record<string, unknown> | null {
@@ -232,13 +233,15 @@ export async function PATCH(request: Request) {
     }
     if (typeof values?.homepageAnnouncement === "string") {
       const announcement = values.homepageAnnouncement.trim().slice(0, 500);
-      const { data, error } = await createSupabaseAdminClient().from("marketplace_settings")
+      const admin = createSupabaseAdminClient();
+      const { data, error } = await admin.from("marketplace_settings")
         .update({ homepage_announcement: announcement })
         .eq("id", true)
         .select("homepage_announcement")
         .single();
       if (error) throw error;
       await recordStaffTaskCompletion(authorized, staff, taskType, "homepage", "update_announcement");
+      await syncDynamicTranslationSources(admin);
       return NextResponse.json({ homepageAnnouncement: data.homepage_announcement ?? "" }, { headers: { "Cache-Control": "no-store" } });
     }
     if (typeof values?.swahiliEnabled === "boolean") {
@@ -301,7 +304,8 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ buyerCardsPerColumn: data.buyer_cards_per_column }, { headers: { "Cache-Control": "no-store" } });
     }
     return NextResponse.json({ error: "Choose a valid site setting." }, { status: 400 });
-  } catch {
+  } catch (error) {
+    console.error("Could not update the site setting.", error);
     return NextResponse.json({ error: "Could not update the site setting." }, { status: 503 });
   }
 }
@@ -321,12 +325,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Add at least one phrase part and keep each part to 120 characters or fewer." }, { status: 400 });
     }
 
-    const { data, error } = await createSupabaseAdminClient().from("homepage_headlines").insert(headline)
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin.from("homepage_headlines").insert(headline)
       .select("id, main_phrase, accent_phrase").single();
     if (error) throw error;
     await recordStaffTaskCompletion(authorized, staff, "homepage_setting", data.id, "add_headline");
+    await syncDynamicTranslationSources(admin);
     return NextResponse.json({ headline: data }, { status: 201, headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    console.error("Could not save the homepage phrase.", error);
     return NextResponse.json({ error: "Could not save the homepage phrase." }, { status: 503 });
   }
 }
@@ -343,13 +350,16 @@ export async function DELETE(request: Request) {
     const id = parseId(values?.id);
     if (!id) return NextResponse.json({ error: "Choose a valid homepage phrase." }, { status: 400 });
 
-    const { data, error } = await createSupabaseAdminClient().from("homepage_headlines")
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin.from("homepage_headlines")
       .delete().eq("id", id).select("id").maybeSingle();
     if (error) throw error;
     if (!data) return NextResponse.json({ error: "Homepage phrase not found." }, { status: 404 });
     await recordStaffTaskCompletion(authorized, staff, "homepage_setting", id, "delete_headline");
+    await syncDynamicTranslationSources(admin);
     return NextResponse.json({ deleted: true }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
+    console.error("Could not delete the homepage phrase.", error);
     return NextResponse.json({ error: "Could not delete the homepage phrase." }, { status: 503 });
   }
 }

@@ -5,10 +5,9 @@ import { getAdminClient } from "@/lib/admin-auth";
 import { getStaffAccess } from "@/lib/staff-auth";
 import { ownsStaffTaskClaim } from "@/lib/staff-task-claims";
 import { recordStaffTaskCompletion } from "@/lib/staff-task-completions";
-import { getPendingTranslationPhrases, getTranslationPhraseTaskId, getWelcomeHeroTranslationPhrases } from "@/lib/translation-catalog";
+import { getPendingTranslationPhrases, getTranslationPhraseTaskId, syncDynamicTranslationSources } from "@/lib/translation-catalog";
 import { publicTranslationPhrases } from "@/lib/public-translation-catalog";
 import { normalizeTranslationPhrase } from "@/lib/translation-phrase-normalization";
-import { parseWelcomeHeroSettings } from "@/lib/welcome-hero";
 
 const publicPhraseCatalog = new Set(publicTranslationPhrases.map(normalizeTranslationPhrase));
 
@@ -33,19 +32,7 @@ function parseId(value: unknown) {
 }
 
 async function getDynamicTranslationPhrases(admin: SupabaseClient) {
-  const [{ data: headlines, error: headlinesError }, { data: settings, error: settingsError }] = await Promise.all([
-    admin.from("homepage_headlines").select("main_phrase, accent_phrase"),
-    admin.from("marketplace_settings").select("welcome_hero_settings").eq("id", true).single(),
-  ]);
-  if (headlinesError) throw headlinesError;
-  if (settingsError) throw settingsError;
-  const welcomeHeroSettings = parseWelcomeHeroSettings(settings.welcome_hero_settings, true);
-  if (!welcomeHeroSettings) throw new Error("Saved welcome hero settings are invalid.");
-  return [
-    ...(headlines ?? []).flatMap((headline) => [headline.main_phrase, headline.accent_phrase])
-      .filter((phrase): phrase is string => typeof phrase === "string"),
-    ...getWelcomeHeroTranslationPhrases(welcomeHeroSettings),
-  ];
+  return syncDynamicTranslationSources(admin);
 }
 
 function isCurrentTranslationPhrase(phrase: string, dynamicPhrases: readonly string[]) {

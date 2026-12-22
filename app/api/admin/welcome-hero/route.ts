@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAdminClient } from "@/lib/admin-auth";
+import { syncDynamicTranslationSources } from "@/lib/translation-catalog";
 import {
   addWelcomeHeroImageUrls,
   getWelcomeHeroImageMimeType,
@@ -204,6 +205,7 @@ export async function POST(request: Request) {
       }
     }
 
+    await syncDynamicTranslationSources(admin);
     const getPublicUrl = (path: string) => heroStorage.getPublicUrl(path).data.publicUrl;
     return NextResponse.json({
       settings: addWelcomeHeroImageUrls(saved, getPublicUrl),
