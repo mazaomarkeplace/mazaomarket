@@ -21,7 +21,6 @@ export default function WelcomeHero({
   marketHoursLoaded,
   marketHoursError,
   marketIsOpen,
-  canPostRequest = true,
   onSellProduce,
   onPostRequest,
   sellBusy = false,
@@ -34,7 +33,6 @@ export default function WelcomeHero({
   marketHoursLoaded: boolean;
   marketHoursError: string;
   marketIsOpen: boolean;
-  canPostRequest?: boolean;
   onSellProduce?: () => void;
   onPostRequest?: () => void;
   sellBusy?: boolean;
@@ -278,11 +276,11 @@ export default function WelcomeHero({
               {sellBusy ? "Opening…" : <>{settings.sellLabel} <ArrowRight size={16} aria-hidden="true" /></>}
             </button>}
         </div>
-        {canPostRequest && <div className="market-welcome-action market-welcome-request-action">
+        <div className="market-welcome-action market-welcome-request-action">
           <button className="button market-welcome-post-button" type="button" disabled={preview || postRequestBusy} onClick={onPostRequest}>
             {postRequestBusy ? "Opening…" : <><Plus size={16} aria-hidden="true" /> {settings.requestLabel}</>}
           </button>
-        </div>}
+        </div>
       </div>
       <div className="market-welcome-secondary-links">
         {settings.exploreLinkLabel.trim() && (preview

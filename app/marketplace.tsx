@@ -3298,10 +3298,6 @@ export default function Marketplace() {
   const openListing = async (type: "sell" | "buy") => {
     await withProgress(`open-${type}`, async () => {
     if (!user) { setNotice("Sign in first to post."); openDialog("signin"); return; }
-    if (type === "buy" && role === "user" && websiteAccountType === "farmer_producer") {
-      setNotice("Farmer/Producer accounts can sell produce and send private offers, but cannot post buying requests.");
-      return;
-    }
     if (type === "sell" && role !== "user") {
       setNotice("Sign in with a Farmer/Producer, Individual Trader, or Company account to submit a seller listing.");
       return;
@@ -6270,6 +6266,10 @@ export default function Marketplace() {
   };
   const addBuyer = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (websiteAccountType === "farmer_producer") {
+      setNotice("Farmer/Producer accounts can view buyer requests and send private offers, but cannot post buying requests.");
+      return;
+    }
     const formElement = event.currentTarget;
     await withProgress("buyer-submit", async () => {
     const form = new FormData(formElement);
@@ -7598,15 +7598,15 @@ export default function Marketplace() {
                 <button type="button" disabled={busyActions.has("load-my-market-produce")} onClick={() => void openAccountMarket("my-market-produce")}>
                   {busyActions.has("load-my-market-produce") ? "Loading produce…" : <>Selling <span className="account-menu-count"><strong>{sellingCount}</strong><small>listed</small></span></>}
                 </button>
-                {websiteAccountType !== "farmer_producer" && <button type="button" disabled={busyActions.has("load-my-wanted-produce")} onClick={() => void openAccountMarket("my-wanted-produce")}>
+                <button type="button" disabled={busyActions.has("load-my-wanted-produce")} onClick={() => void openAccountMarket("my-wanted-produce")}>
                   {busyActions.has("load-my-wanted-produce") ? "Loading requests…" : <>Buying <span className="account-menu-count"><strong>{buyingCount}</strong><small>requests</small></span></>}
-                </button>}
+                </button>
                 <button type="button" onClick={() => openDialog("submissions")}>
                   My submissions {accountSubmissionEntries.length > 0 && <span className="account-menu-count" aria-label={`${accountSubmissionEntries.length} pending or rejected submissions`}><strong>{accountSubmissionEntries.length}</strong></span>}
                   <ArrowUpRight size={15} />
                 </button>
                 {shouldShowCommerceMenu && <button type="button" onClick={() => { setDialog("commerce"); setMenuOpen(false); }}>
-                  {websiteAccountType === "farmer_producer" ? "Seller Orders and Offers" : "Orders and Cart"}
+                  Orders and Cart
                   <span className="account-menu-counts">
                     <small><strong>{privateOffersCount}</strong> offers</small>
                     <small><strong>{buyerOpenOrdersCount}</strong> buying active</small>
@@ -7680,7 +7680,6 @@ export default function Marketplace() {
         marketHoursLoaded={marketHoursLoaded}
         marketHoursError={marketHoursError}
         marketIsOpen={marketIsOpen}
-        canPostRequest={websiteAccountType !== "farmer_producer"}
         onSellProduce={() => void openListing("sell")}
         onPostRequest={() => void openListing("buy")}
         sellBusy={busyActions.has("open-sell")}
@@ -7785,7 +7784,7 @@ export default function Marketplace() {
               </div>
               {isOwnListing
                 ? <span className="button button-dark add-to-cart-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>Listed by you</span>
-                  : !marketplaceTransactionsDisabled && websiteAccountType !== "farmer_producer" && <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : role === "user" && !hasActiveBuyerSubscription ? userSubscriptionError ? "Check subscription" : userSubscriptionLoaded ? "Add to cart" : "Checking subscription…" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
+                  : !marketplaceTransactionsDisabled && <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : role === "user" && !hasActiveBuyerSubscription ? userSubscriptionError ? "Check subscription" : userSubscriptionLoaded ? "Add to cart" : "Checking subscription…" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
             </div>
           </article>;
         })}{Array.from({ length: sellerEmptySlotCount }, (_, index) => <article className="seller-card seller-empty-card" key={`empty-seller-slot-${index}`} aria-label="Empty product listing space"><div className="seller-photo seller-empty-photo"><Plus size={18} aria-hidden="true" /></div><div className="seller-card-info seller-empty-info" /></article>)}</div>}
@@ -7793,7 +7792,7 @@ export default function Marketplace() {
         <div className="rail-hint"><span>SCROLL TO EXPLORE</span><span className="rail-line" /><ArrowRight size={14} /></div>
       </section>
 
-      <section className="listing-section buyer-section" aria-labelledby="buyer-heading"><div className="section-head"><div className="section-title-wrap"><span className="section-index buyer-index">02</span><div><div className="section-kicker">MARKET DEMAND</div><div className="section-heading-line"><h2 id="buyer-heading">Buyer requests <span className="count-badge count-badge-light">{visibleBuyers.length}</span></h2><button className="produce-stats-trigger" type="button" aria-haspopup="dialog" onClick={(event) => openProduceStats("buyerRequests", event.currentTarget)}>Demand graph</button></div></div></div><div className="section-controls">{websiteAccountType !== "farmer_producer" && <button className="button button-lime section-post" type="button" disabled={busyActions.has("open-buy")} onClick={() => void openListing("buy")}>{busyActions.has("open-buy") ? "Opening…" : <><Plus size={15} /> Post a request</>}</button>}<button className="round-control round-control-light" type="button" aria-label="Scroll buyer requests left" onClick={() => scrollRail(buyerRail.current, -1)}><ArrowLeft size={17} /></button><button className="round-control round-control-light" type="button" aria-label="Scroll buyer requests right" onClick={() => scrollRail(buyerRail.current, 1)}><ArrowRight size={17} /></button></div></div>
+      <section className="listing-section buyer-section" aria-labelledby="buyer-heading"><div className="section-head"><div className="section-title-wrap"><span className="section-index buyer-index">02</span><div><div className="section-kicker">MARKET DEMAND</div><div className="section-heading-line"><h2 id="buyer-heading">Buyer requests <span className="count-badge count-badge-light">{visibleBuyers.length}</span></h2><button className="produce-stats-trigger" type="button" aria-haspopup="dialog" onClick={(event) => openProduceStats("buyerRequests", event.currentTarget)}>Demand graph</button></div></div></div><div className="section-controls"><button className="button button-lime section-post" type="button" disabled={busyActions.has("open-buy")} onClick={() => void openListing("buy")}>{busyActions.has("open-buy") ? "Opening…" : <><Plus size={15} /> Post a request</>}</button><button className="round-control round-control-light" type="button" aria-label="Scroll buyer requests left" onClick={() => scrollRail(buyerRail.current, -1)}><ArrowLeft size={17} /></button><button className="round-control round-control-light" type="button" aria-label="Scroll buyer requests right" onClick={() => scrollRail(buyerRail.current, 1)}><ArrowRight size={17} /></button></div></div>
         {query && !visibleBuyers.length ? <div className="empty-search empty-search-dark">{marketplaceSearchLoading ? "Searching requests…" : `No requests match “${query}”.`}</div> : <div className="buyer-rail" ref={buyerRail} style={{ gridTemplateRows: `repeat(${buyerCardsPerColumn}, max-content)` }}>{visibleBuyers.map((request) => {
           const isOwnRequest = role === "user" && (request.is_own || request.user_id === userId);
           const accountTypeBadge = getMarketplaceAccountTypeBadge(request.account_type);
@@ -8219,12 +8218,13 @@ export default function Marketplace() {
           {editingSeller && <button className="button button-outline form-submit" type="button" disabled={busyActions.has("seller-submit")} onClick={() => { setEditingSubmission(null); setSellerImagePreview(null); setDialog("submissions"); }}>Cancel</button>}
         </form>
       </>}
-      {dialog === "buy" && websiteAccountType !== "farmer_producer" && <>
+      {dialog === "buy" && <>
         <div className="dialog-kicker">POST A BUYING REQUEST</div>
         <h2 id="dialog-title">{editingBuyer ? "Edit your request." : "Submit a request."}</h2>
         <p className="dialog-copy">{autoPublishSubmissions
           ? "Eligible requests publish automatically after your active account subscription is confirmed."
           : "An admin must approve the request before it appears on the market."}</p>
+        {websiteAccountType === "farmer_producer" && <p className="form-footnote">Farmer/Producer accounts can view buyer requests and send private offers, but cannot post buying requests.</p>}
         <form className="form-stack form-scroll" data-submission-kind="buyer" onSubmit={addBuyer}>
           <Field label="Product name" name="produce" placeholder="e.g. Beans" defaultValue={editingBuyer?.produce ?? ""} required />
           <div className="field-row field-row-weight">
@@ -8259,7 +8259,7 @@ export default function Marketplace() {
             <Field label="Email address" name="email" type="email" defaultValue={editingBuyer?.email ?? buyerContactDefaults?.email ?? ""} required readOnly={buyerContactReadOnly} />
             <Field label="Phone number" name="phone" type="tel" defaultValue={editingBuyer?.phone ?? buyerContactDefaults?.phone ?? ""} required readOnly={buyerContactReadOnly} />
           </div>
-          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("buyer-submit")}>{busyActions.has("buyer-submit") ? (autoPublishSubmissions ? "Posting…" : editingBuyer ? "Updating request…" : "Submitting request…") : autoPublishSubmissions ? "Post on Market" : editingBuyer ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
+          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("buyer-submit") || websiteAccountType === "farmer_producer"}>{websiteAccountType === "farmer_producer" ? "Not available for Farmer/Producer accounts" : busyActions.has("buyer-submit") ? (autoPublishSubmissions ? "Posting…" : editingBuyer ? "Updating request…" : "Submitting request…") : autoPublishSubmissions ? "Post on Market" : editingBuyer ? "Resubmit for approval" : <>Submit for approval <ArrowUpRight size={16} /></>}</button>
           {editingBuyer && <button className="button button-outline form-submit" type="button" disabled={busyActions.has("buyer-submit")} onClick={() => { setEditingSubmission(null); setDialog("submissions"); }}>Cancel</button>}
         </form>
       </>}
@@ -8349,7 +8349,7 @@ export default function Marketplace() {
         </>}
       </>}
       {dialog === "support" && role === "user" && <SupportInbox onNotice={setNotice} onUnreadCount={setSupportUnreadCount} />}
-      {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} marketplaceTransactionsDisabled={marketplaceTransactionsDisabled} hasActiveSubscription={hasActiveBuyerSubscription} canPurchase={websiteAccountType !== "farmer_producer"} onOpenSubscription={() => setDialog("subscription")} />}
+      {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} marketplaceTransactionsDisabled={marketplaceTransactionsDisabled} hasActiveSubscription={hasActiveBuyerSubscription} onOpenSubscription={() => setDialog("subscription")} />}
       {dialog === "bank-information" && role === "user" && <BankInformationPanel onNotice={setNotice} />}
       {dialog === "private-offer" && privateOfferRequest && <><div className="dialog-kicker">PRIVATE OFFER · REQUEST #{privateOfferRequest.id}</div><h2 id="dialog-title">Private offer</h2><p className="dialog-copy">Send a produce listing and price to this buyer. Your contact details stay private.</p><div className="private-offer-request-summary"><strong>{privateOfferRequest.produce}</strong><span>{privateOfferRequest.weight} {formatWeightUnit(privateOfferRequest.unit)} · {produceDetails(privateOfferRequest.color, privateOfferRequest.quality)}</span><span>Buyer’s request offer: {money(privateOfferRequest.offer, privateOfferRequest.currency)}</span></div>{marketplaceTransactionsDisabled
         ? <p className="commerce-warning">Sending new private offers is paused.</p>
@@ -8370,7 +8370,7 @@ export default function Marketplace() {
               </> : <p data-no-translate>{item.weight} {formatWeightUnit(item.unit)} · {money(item.offer, item.currency)}</p>}
               {item.review_message && <p className="submission-message"><span>Admin message: </span><span data-no-translate>{item.review_message}</span></p>}
               <div className="submission-actions">
-                {!(kind === "buyer" && websiteAccountType === "farmer_producer") && <button type="button" className="button button-outline" onClick={() => void editSubmission(kind, item)} disabled={item.status === "pending" || busyActions.has(`submission-delete-${kind}-${item.id}`) || busyActions.has(`submission-edit-${kind}-${item.id}`)}>{busyActions.has(`submission-edit-${kind}-${item.id}`) ? "Loading submission…" : "Edit"}</button>}
+                <button type="button" className="button button-outline" onClick={() => void editSubmission(kind, item)} disabled={item.status === "pending" || kind === "buyer" && websiteAccountType === "farmer_producer" || busyActions.has(`submission-delete-${kind}-${item.id}`) || busyActions.has(`submission-edit-${kind}-${item.id}`)}>{busyActions.has(`submission-edit-${kind}-${item.id}`) ? "Loading submission…" : "Edit"}</button>
                 <button type="button" className="button button-danger" onClick={() => void withProgress(`submission-delete-${kind}-${item.id}`, () => deleteSubmission(kind, item))} disabled={item.status === "pending" || busyActions.has(`submission-delete-${kind}-${item.id}`)}>{busyActions.has(`submission-delete-${kind}-${item.id}`) ? "Deleting…" : "Delete"}</button>
               </div>
             </div>

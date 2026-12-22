@@ -427,12 +427,11 @@ function sellerOrderItemStatusLabel(item: OrderItem) {
   return orderItemStatusLabel(item);
 }
 
-export default function CommercePanel({ onNotice, onCounters, marketplaceTransactionsDisabled, hasActiveSubscription, canPurchase, onOpenSubscription }: {
+export default function CommercePanel({ onNotice, onCounters, marketplaceTransactionsDisabled, hasActiveSubscription, onOpenSubscription }: {
   onNotice: (message: string) => void;
   onCounters: (counts: CommerceCounters) => void;
   marketplaceTransactionsDisabled: boolean;
   hasActiveSubscription: boolean;
-  canPurchase: boolean;
   onOpenSubscription: () => void;
 }) {
   const [data, setData] = useState<CommerceData | null>(null);
@@ -440,8 +439,7 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [receiptConfirmationItemId, setReceiptConfirmationItemId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<CommercePanelTab>(canPurchase ? "cart" : "offers");
-  const visibleActiveTab = canPurchase || (activeTab !== "cart" && activeTab !== "buying") ? activeTab : "offers";
+  const [activeTab, setActiveTab] = useState<CommercePanelTab>("cart");
   const [autoOpenBuyerOrderId, setAutoOpenBuyerOrderId] = useState<string | null>(null);
   const [buyerOrderToScrollId, setBuyerOrderToScrollId] = useState<string | null>(null);
   const [buyerOlderOrders, setBuyerOlderOrders] = useState<BuyerOrder[]>([]);
@@ -615,12 +613,12 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
     const targetOrder = data.buyerOrders.find((order) => order.id === buyerOrderToScrollId);
     if (!targetOrder) return;
     const isAwaitingPayment = targetOrder.payment_status === "awaiting_payment";
-    if ((visibleActiveTab === "cart") !== isAwaitingPayment) return;
+    if ((activeTab === "cart") !== isAwaitingPayment) return;
     const target = autoOpenBuyerPaymentFormRef.current ?? autoOpenBuyerOrderRef.current;
     if (!target) return;
     target.scrollIntoView({ behavior: "smooth", block: "center" });
     setBuyerOrderToScrollId(null);
-  }, [visibleActiveTab, buyerOrderToScrollId, data]);
+  }, [activeTab, buyerOrderToScrollId, data]);
 
   const perform = async (key: string, action: string, values: Record<string, unknown>) => {
     setBusy(key);
@@ -1485,28 +1483,22 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
     return <>
       <div className="commerce-panel">
     <div className="dialog-kicker">BUYER & SELLER ORDERS</div>
-    <h2 id="dialog-title">{canPurchase ? "Orders and Cart" : "Seller Orders and Offers"}</h2>
+    <h2 id="dialog-title">Orders and Cart</h2>
     <nav className="commerce-tabs" aria-label="Orders and cart sections">
-      {(canPurchase
-        ? [
-          ["cart", "Cart", cartProductCount],
-          ["buying", "Buying", buyerBuyingOrderCount],
-          ["offers", "Offers", data.privateOffersCount],
-          ["selling", "Selling", data.sellerOpenOrdersCount],
-        ] as const
-        : [
-          ["offers", "Offers", data.privateOffersCount],
-          ["selling", "Selling", data.sellerOpenOrdersCount],
-        ] as const
-      ).map(([tab, label, count]) => <button
-        className={`commerce-tab${visibleActiveTab === tab ? " is-active" : ""}`}
+      {([
+        ["cart", "Cart", cartProductCount],
+        ["buying", "Buying", buyerBuyingOrderCount],
+        ["offers", "Offers", data.privateOffersCount],
+        ["selling", "Selling", data.sellerOpenOrdersCount],
+      ] as const).map(([tab, label, count]) => <button
+        className={`commerce-tab${activeTab === tab ? " is-active" : ""}`}
         type="button"
         key={tab}
-        aria-pressed={visibleActiveTab === tab}
+        aria-pressed={activeTab === tab}
         onClick={() => setActiveTab(tab)}
       >{label}<span>{count}</span></button>)}
     </nav>
-    {visibleActiveTab === "offers" && <section className="commerce-section commerce-order-section">
+    {activeTab === "offers" && <section className="commerce-section commerce-order-section">
       <h3>Private produce offers <span className="commerce-section-count">{data.privateOffersCount}</span></h3>
       {data.privateOffers.threads.length > 0 && <div className="commerce-order-tools commerce-order-tools-compact">
         <label className="commerce-order-search commerce-order-search-compact">
@@ -1541,7 +1533,7 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
         </details>
       </div> : <p className="commerce-note">No private produce offers yet. You can send offers to buyer requests directly from the market.</p>}
     </section>}
-    {canPurchase && visibleActiveTab === "cart" && <>
+    {activeTab === "cart" && <>
     <section className="commerce-section commerce-order-section">
       <h3>My cart ({data.cartItems.length})</h3>
       {data.cartItems.length ? <div className="commerce-cart-layout">
@@ -1724,7 +1716,7 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
       </div>
     </section>}
     </>}
-    {canPurchase && visibleActiveTab === "buying" && <>
+    {activeTab === "buying" && <>
       <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
         <div><h3>Buying orders</h3><p>Track payment, delivery, and completed purchases.</p></div>
@@ -1761,7 +1753,7 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
         {buyerHistoryHasMore && <button className="button button-outline commerce-history-more" type="button" disabled={historyLoading !== ""} onClick={() => void loadOlderHistory("buyer")}>{historyLoading === "buyer" ? "Loading…" : "Load older orders"}</button>}
       </details>
     </>}
-    {visibleActiveTab === "selling" && <>
+    {activeTab === "selling" && <>
       <section className="commerce-section commerce-order-section">
       <div className="commerce-section-heading">
         <div><h3>Selling orders</h3><p>Confirm product availability, dispatch paid orders, and track payouts.</p></div>
