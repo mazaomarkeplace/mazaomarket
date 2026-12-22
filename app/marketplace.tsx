@@ -48,7 +48,7 @@ type AdminPanel = "review" | "seller-reviews" | "buyer-reviews" | "ledger" | "tr
 function getSavedLanguagePreference(): Language | null {
   if (typeof window === "undefined") return null;
   try {
-    const saved = localStorage.getItem("mazaomarket:language:v1");
+    const saved = sessionStorage.getItem("mazaomarket:language:v1");
     return saved === "en" || saved === "sw" ? saved : null;
   } catch {
     return null;
@@ -2349,10 +2349,13 @@ export default function Marketplace() {
         const result = response.ok ? await response.json() : null;
         if (!active) return;
         if (result?.account) {
-          if (result.account.preferred_language === "en" || result.account.preferred_language === "sw") {
+          const savedLanguagePreference = getSavedLanguagePreference();
+          if (savedLanguagePreference) {
+            setLanguage(savedLanguagePreference);
+          } else if (result.account.preferred_language === "en" || result.account.preferred_language === "sw") {
             setLanguage(result.account.preferred_language);
             try {
-              localStorage.setItem("mazaomarket:language:v1", result.account.preferred_language);
+              sessionStorage.setItem("mazaomarket:language:v1", result.account.preferred_language);
             } catch {
               setNotice("This browser could not save your language preference.");
             }
@@ -2467,13 +2470,13 @@ export default function Marketplace() {
         if (!result.swahiliEnabled) {
           setLanguage("en");
           try {
-            localStorage.setItem("mazaomarket:language:v1", "en");
+            sessionStorage.setItem("mazaomarket:language:v1", "en");
           } catch {
             setNotice("This browser could not update its language preference.");
           }
         } else {
           try {
-            if (localStorage.getItem("mazaomarket:language:v1") === "sw") setLanguage("sw");
+            if (sessionStorage.getItem("mazaomarket:language:v1") === "sw") setLanguage("sw");
           } catch {
             setNotice("This browser could not load your language preference.");
           }
@@ -2714,7 +2717,7 @@ export default function Marketplace() {
     if (!swahiliEnabled && nextLanguage === "sw") return;
     setLanguage(nextLanguage);
     try {
-      localStorage.setItem("mazaomarket:language:v1", nextLanguage);
+      sessionStorage.setItem("mazaomarket:language:v1", nextLanguage);
     } catch {
       setNotice("This browser could not save your language preference.");
     }
@@ -2791,21 +2794,25 @@ export default function Marketplace() {
             if (profileError) throw profileError;
             isAdmin = profile?.role === "admin";
             isStaff = profile?.role === "staff";
+            const savedLanguagePreference = getSavedLanguagePreference();
+            const hasProfileLanguage = profile?.preferred_language === "en" || profile?.preferred_language === "sw";
             if (isAdmin && active) {
-              if (profile?.preferred_language === "en" || profile?.preferred_language === "sw") {
+              if (savedLanguagePreference) {
+                setLanguage(savedLanguagePreference);
+                if (savedLanguagePreference === "sw" && !hasProfileLanguage) {
+                  void persistEmailLanguagePreference("sw", session.access_token).catch((error) => {
+                    setNotice(error instanceof Error
+                      ? `${error.message} Your existing Swahili choice could not be saved for emails.`
+                      : "Your existing Swahili choice could not be saved for emails.");
+                  });
+                }
+              } else if (hasProfileLanguage) {
                 setLanguage(profile.preferred_language);
                 try {
-                  localStorage.setItem("mazaomarket:language:v1", profile.preferred_language);
+                  sessionStorage.setItem("mazaomarket:language:v1", profile.preferred_language);
                 } catch {
                   setNotice("This browser could not save your language preference.");
                 }
-              } else if (getSavedLanguagePreference() === "sw") {
-                setLanguage("sw");
-                void persistEmailLanguagePreference("sw", session.access_token).catch((error) => {
-                  setNotice(error instanceof Error
-                    ? `${error.message} Your existing Swahili choice could not be saved for emails.`
-                    : "Your existing Swahili choice could not be saved for emails.");
-                });
               }
               staffAccessCache.current = null;
               setStaffAccessStatus("idle");
@@ -2817,20 +2824,22 @@ export default function Marketplace() {
               setRole("admin");
             }
             if (isStaff && active) {
-              if (profile?.preferred_language === "en" || profile?.preferred_language === "sw") {
+              if (savedLanguagePreference) {
+                setLanguage(savedLanguagePreference);
+                if (savedLanguagePreference === "sw" && !hasProfileLanguage) {
+                  void persistEmailLanguagePreference("sw", session.access_token).catch((error) => {
+                    setNotice(error instanceof Error
+                      ? `${error.message} Your existing Swahili choice could not be saved for emails.`
+                      : "Your existing Swahili choice could not be saved for emails.");
+                  });
+                }
+              } else if (hasProfileLanguage) {
                 setLanguage(profile.preferred_language);
                 try {
-                  localStorage.setItem("mazaomarket:language:v1", profile.preferred_language);
+                  sessionStorage.setItem("mazaomarket:language:v1", profile.preferred_language);
                 } catch {
                   setNotice("This browser could not save your language preference.");
                 }
-              } else if (getSavedLanguagePreference() === "sw") {
-                setLanguage("sw");
-                void persistEmailLanguagePreference("sw", session.access_token).catch((error) => {
-                  setNotice(error instanceof Error
-                    ? `${error.message} Your existing Swahili choice could not be saved for emails.`
-                    : "Your existing Swahili choice could not be saved for emails.");
-                });
               }
               setUser(profile?.username ?? "");
               setDisplayName(profile?.display_name ?? profile?.username ?? "");
@@ -2851,20 +2860,24 @@ export default function Marketplace() {
             hasWebsiteAccount = Boolean(result?.account && !accountDetailsRequired);
             if (!result?.account) clearWebsiteSessionToken();
             if (active) {
-              if (result?.account?.preferred_language === "en" || result?.account?.preferred_language === "sw") {
+              const savedLanguagePreference = getSavedLanguagePreference();
+              const hasAccountLanguage = result?.account?.preferred_language === "en" || result?.account?.preferred_language === "sw";
+              if (savedLanguagePreference) {
+                setLanguage(savedLanguagePreference);
+                if (savedLanguagePreference === "sw" && !hasAccountLanguage) {
+                  void persistEmailLanguagePreference("sw").catch((error) => {
+                    setNotice(error instanceof Error
+                      ? `${error.message} Your existing Swahili choice could not be saved for emails.`
+                      : "Your existing Swahili choice could not be saved for emails.");
+                  });
+                }
+              } else if (hasAccountLanguage) {
                 setLanguage(result.account.preferred_language);
                 try {
-                  localStorage.setItem("mazaomarket:language:v1", result.account.preferred_language);
+                  sessionStorage.setItem("mazaomarket:language:v1", result.account.preferred_language);
                 } catch {
                   setNotice("This browser could not save your language preference.");
                 }
-              } else if (getSavedLanguagePreference() === "sw") {
-                setLanguage("sw");
-                void persistEmailLanguagePreference("sw").catch((error) => {
-                  setNotice(error instanceof Error
-                    ? `${error.message} Your existing Swahili choice could not be saved for emails.`
-                    : "Your existing Swahili choice could not be saved for emails.");
-                });
               }
               setUser(result?.account?.username ?? "");
               setDisplayName(result?.account?.display_name ?? "");
@@ -4275,7 +4288,7 @@ export default function Marketplace() {
         if (!result.swahiliEnabled) {
           setLanguage("en");
           try {
-            localStorage.setItem("mazaomarket:language:v1", "en");
+            sessionStorage.setItem("mazaomarket:language:v1", "en");
           } catch {
             setNotice("Language access was updated, but this browser could not save its English preference.");
             return;
