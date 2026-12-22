@@ -37,7 +37,15 @@ export async function POST(request: Request) {
   try {
     const admin = createSupabaseAdminClient();
     const now = new Date().toISOString();
-    const [{ data: settings, error: settingsError }, { data: subscription, error: subscriptionError }] = await Promise.all([
+    const [
+      { data: viewer, error: viewerError },
+      { data: settings, error: settingsError },
+      { data: subscription, error: subscriptionError },
+    ] = await Promise.all([
+      admin.from("website_accounts")
+        .select("account_type")
+        .eq("id", accountId)
+        .maybeSingle(),
       admin.from("marketplace_settings")
         .select("marketplace_transactions_disabled, marketplace_contact_details_enabled, market_open_days, market_open_time, market_close_time, market_manually_closed")
         .eq("id", true)
@@ -51,7 +59,8 @@ export async function POST(request: Request) {
         .limit(1)
         .maybeSingle(),
     ]);
-    if (settingsError || subscriptionError) throw settingsError ?? subscriptionError;
+    if (viewerError || settingsError || subscriptionError) throw viewerError ?? settingsError ?? subscriptionError;
+    if (!viewer) return NextResponse.json({ error: "Your account could not be found." }, { status: 404 });
     const schedule: MarketHoursSchedule = {
       openDays: settings.market_open_days,
       openTime: settings.market_open_time.slice(0, 5),
@@ -118,6 +127,7 @@ export async function POST(request: Request) {
 
     const sellerContacts: Record<number, { name: string; phone: string }> = {};
     for (const listing of listings) {
+      if (viewer.account_type === "farmer_producer" && listing.website_user_id !== accountId) continue;
       const owner = listing.website_user_id ? ownerById.get(listing.website_user_id) : null;
       const name = owner?.account_type === "company"
         ? owner.company_name?.trim() || owner.display_name.trim()

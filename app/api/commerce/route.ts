@@ -554,6 +554,18 @@ export async function POST(request: Request) {
   try {
     const admin = createSupabaseAdminClient();
     if (action === "add_to_cart" || action === "checkout") {
+      const { data: buyerAccount, error: buyerAccountError } = await admin.from("website_accounts")
+        .select("account_type")
+        .eq("id", accountId)
+        .maybeSingle();
+      if (buyerAccountError) throw buyerAccountError;
+      if (!buyerAccount) return NextResponse.json({ error: "Your account could not be found." }, { status: 404 });
+      if (buyerAccount.account_type === "farmer_producer") {
+        return NextResponse.json(
+          { error: "Farmer/Producer accounts can sell produce and send private offers, but cannot buy listings." },
+          { status: 403 },
+        );
+      }
       const { data: settings, error: settingsError } = await admin.from("marketplace_settings")
         .select("marketplace_transactions_disabled")
         .eq("id", true)

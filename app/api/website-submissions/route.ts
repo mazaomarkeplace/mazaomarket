@@ -290,6 +290,20 @@ export async function POST(request: Request) {
   const table = kind === "seller" ? "listings" : "buy_requests";
   const admin = createSupabaseAdminClient();
   let sellerProfile: WebsiteSellerProfile | null = null;
+  if (kind === "buyer") {
+    const { data: account, error } = await admin.from("website_accounts")
+      .select("account_type")
+      .eq("id", accountId)
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: "Could not verify your account type." }, { status: 503 });
+    if (!account) return NextResponse.json({ error: "Your account could not be found." }, { status: 404 });
+    if (account.account_type === "farmer_producer") {
+      return NextResponse.json(
+        { error: "Farmer/Producer accounts can sell produce and send private offers, but cannot post buying requests." },
+        { status: 403 },
+      );
+    }
+  }
   if (kind === "seller") {
     const { data, error } = await admin.from("website_accounts")
       .select("display_name, account_type, company_name, email, phone, delivery_country, delivery_region, delivery_district, delivery_address")
