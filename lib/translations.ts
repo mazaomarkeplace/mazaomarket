@@ -20,6 +20,8 @@ type TranslationTemplate = {
   swahiliPhrase: string;
   matcher: RegExp;
   tokens: string[];
+  prefixPhrase?: string;
+  prefixTranslation?: string;
 };
 
 function preserveCase(source: string, translation: string) {
@@ -40,7 +42,8 @@ function escapeRegularExpression(value: string) {
 }
 
 function createTranslationTemplate(englishPhrase: string, swahiliPhrase: string): TranslationTemplate | null {
-  const tokens = [...englishPhrase.matchAll(translationTemplateTokenPattern)].map((match) => match[0].toLowerCase());
+  const tokenMatches = [...englishPhrase.matchAll(translationTemplateTokenPattern)];
+  const tokens = tokenMatches.map((match) => match[0].toLowerCase());
   if (!tokens.length) return null;
 
   let source = "^";
@@ -55,11 +58,26 @@ function createTranslationTemplate(englishPhrase: string, swahiliPhrase: string)
   const trailingLiteral = englishPhrase.slice(offset);
   source += trailingLiteral.split(/(\s+)/).map((part) => /^\s+$/.test(part) ? "\\s+" : escapeRegularExpression(part)).join("");
 
+  let prefixPhrase: string | undefined;
+  let prefixTranslation: string | undefined;
+  if (tokens.length === 1 && !trailingLiteral.trim()) {
+    const tokenMatch = tokenMatches[0];
+    const candidatePhrase = englishPhrase.slice(0, tokenMatch.index).trimEnd();
+    const translatedTokenIndex = swahiliPhrase.toLowerCase().lastIndexOf(tokens[0]);
+    if (candidatePhrase && translatedTokenIndex >= 0 &&
+      !swahiliPhrase.slice(translatedTokenIndex + tokens[0].length).trim()) {
+      prefixPhrase = candidatePhrase;
+      prefixTranslation = swahiliPhrase.slice(0, translatedTokenIndex).trimEnd();
+    }
+  }
+
   return {
     englishPhrase,
     swahiliPhrase,
     matcher: new RegExp(`${source}$`, "i"),
     tokens,
+    prefixPhrase,
+    prefixTranslation,
   };
 }
 
@@ -87,6 +105,14 @@ function createTranslator(pairs: TranslationPair[]) {
       const translated = preserveCase(template.englishPhrase, template.swahiliPhrase)
         .replace(translationTemplateTokenPattern, (token) => values.get(token.toLowerCase()) ?? token);
       return `${value.slice(0, start)}${translated}${value.slice(start + phrase.length)}`;
+    }
+
+    for (const template of templates) {
+      if (template.prefixPhrase && template.prefixTranslation !== undefined &&
+        normalizeTranslationPhrase(phrase) === normalizeTranslationPhrase(template.prefixPhrase)) {
+        const translated = preserveCase(phrase, template.prefixTranslation);
+        return `${value.slice(0, start)}${translated}${value.slice(start + phrase.length)}`;
+      }
     }
     return value;
   };

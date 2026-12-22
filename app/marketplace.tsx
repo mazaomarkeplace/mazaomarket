@@ -2755,20 +2755,23 @@ export default function Marketplace() {
     })();
   };
   useEffect(() => {
-    const root = document.querySelector<HTMLElement>(".market-shell");
-    if (!root) return;
-    const apply = () => applyVisibleTranslations(root, language, translationPairs);
-    apply();
-    const observer = new MutationObserver(apply);
-    observer.observe(root, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ["alt", "aria-description", "aria-label", "placeholder", "title"],
+    const roots = Array.from(document.querySelectorAll<HTMLElement>(".market-shell, .modal-backdrop"));
+    if (!roots.length) return;
+    const observers = roots.map((root) => {
+      const apply = () => applyVisibleTranslations(root, language, translationPairs);
+      apply();
+      const observer = new MutationObserver(apply);
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["alt", "aria-description", "aria-label", "placeholder", "title"],
+      });
+      return observer;
     });
-    return () => observer.disconnect();
-  }, [language, translationPairs, role]);
+    return () => observers.forEach((observer) => observer.disconnect());
+  }, [language, translationPairs, role, dialog]);
   useEffect(() => {
     if (isSupabaseConfigured) {
       let active = true;
