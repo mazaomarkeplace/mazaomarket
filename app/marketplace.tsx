@@ -1144,7 +1144,7 @@ export default function Marketplace() {
   const [translationForm, setTranslationForm] = useState({ english_phrase: "", swahili_phrase: "" });
   const [editingTranslationId, setEditingTranslationId] = useState<string | null>(null);
   const [selectedTranslationPhrase, setSelectedTranslationPhrase] = useState<PendingTranslationPhrase | null>(null);
-  const [translationPendingSearch, setTranslationPendingSearch] = useState("");
+  const [translationSearch, setTranslationSearch] = useState("");
   const [translationPendingPage, setTranslationPendingPage] = useState(1);
   const [swahiliEnabled, setSwahiliEnabled] = useState(true);
   const [accountCreationDisabled, setAccountCreationDisabled] = useState(false);
@@ -1303,11 +1303,16 @@ export default function Marketplace() {
     activeSubscriptionLedgerPage * SALES_LEDGER_PAGE_SIZE,
   );
   const filteredPendingTranslationPhrases = useMemo(() => {
-    const search = translationPendingSearch.trim().toLocaleLowerCase();
+    const search = translationSearch.trim().toLocaleLowerCase();
     return pendingTranslationPhrases.filter((phrase) =>
       !search || phrase.english_phrase.toLocaleLowerCase().includes(search));
-  }, [pendingTranslationPhrases, translationPendingSearch]);
+  }, [pendingTranslationPhrases, translationSearch]);
   const visiblePendingTranslationPhrases = filteredPendingTranslationPhrases.slice(0, translationPendingPage * 50);
+  const filteredTranslationPairs = useMemo(() => {
+    const search = translationSearch.trim().toLocaleLowerCase();
+    return translationPairs.filter((pair) =>
+      !search || pair.english_phrase.toLocaleLowerCase().includes(search));
+  }, [translationPairs, translationSearch]);
   const homepageHeadlineStyle = {
     "--homepage-headline-font-size": `${homepageHeadlineFontSize}px`,
   } as CSSProperties & { "--homepage-headline-font-size": string };
@@ -6912,12 +6917,12 @@ export default function Marketplace() {
             <button className={`admin-currency-switch${swahiliEnabled ? " is-on" : ""}`} type="button" role="switch" aria-checked={swahiliEnabled} aria-label="Allow visitors to switch to Swahili" disabled={!siteContentLoaded || busyActions.has("swahili-setting")} onClick={() => void updateSwahiliAvailability(!swahiliEnabled)}><span /></button>
           </div>}
           <p className="admin-translation-help">Fixed phrases across the customer interface and customer-facing messages are collected during build. Current homepage headlines and editable welcome-hero text—including slide headlines and descriptions, button labels, and links—are detected from saved settings and appear below until translated. When editable text changes, translations for phrases no longer in use are removed. Error messages and accessibility labels are included; user-submitted names and descriptions are not collected. Keep any {"{{valueN}}"} placeholders unchanged in the Swahili phrase.</p>
+          <label className="field-label">Search all English phrases
+            <input className="text-input" type="search" value={translationSearch} onChange={(event) => { setTranslationSearch(event.target.value); setTranslationPendingPage(1); }} />
+          </label>
           <div className="admin-translation-pending">
             <div className="admin-queue-heading"><div><span>WAITING FOR SWAHILI</span><h3>English phrases awaiting translation</h3></div><strong>{pendingTranslationPhrases.length}</strong></div>
             {pendingTranslationPhrases.length ? <>
-              <label className="field-label">Search pending phrases
-                <input className="text-input" type="search" value={translationPendingSearch} onChange={(event) => { setTranslationPendingSearch(event.target.value); setTranslationPendingPage(1); }} />
-              </label>
               <div className="admin-translation-list">
                 {visiblePendingTranslationPhrases.length ? visiblePendingTranslationPhrases.map((phrase) => (
                   <StaffTaskClaim type="translation_pair" taskId={phrase.taskId} enabled={role === "staff"} controlInChildren onNotice={setNotice} key={phrase.taskId}>
@@ -6954,7 +6959,11 @@ export default function Marketplace() {
             <label className="field-label">Swahili translation<input className="text-input" value={translationForm.swahili_phrase} maxLength={1000} required onChange={(event) => setTranslationForm((current) => ({ ...current, swahili_phrase: event.target.value }))} /></label>
             <div className="admin-translation-form-actions"><button className="button button-dark" type="submit" disabled={busyActions.has("translation-save")}>{busyActions.has("translation-save") ? "Saving…" : editingTranslationId ? "Update pair" : "Add pair"}</button>{editingTranslationId && <button className="button button-outline" type="button" onClick={() => { setEditingTranslationId(null); setSelectedTranslationPhrase(null); setTranslationForm({ english_phrase: "", swahili_phrase: "" }); }}>Cancel</button>}</div>
           </form>}
-          {translationPairs.length ? <div className="admin-translation-list">{translationPairs.map((pair) => <StaffTaskClaim type="translation_pair" taskId={pair.id} enabled={role === "staff"} onNotice={setNotice} key={pair.id}>{({ canAct }) => <article className="admin-translation-row"><div><strong>{pair.english_phrase}</strong><span>{pair.swahili_phrase}</span></div><button className="button button-outline" type="button" disabled={!canAct} onClick={() => { setSelectedTranslationPhrase(null); setEditingTranslationId(pair.id); setTranslationForm({ english_phrase: pair.english_phrase, swahili_phrase: pair.swahili_phrase }); }}>Edit</button><button className="button button-danger" type="button" disabled={!canAct || busyActions.has(`translation-delete-${pair.id}`)} onClick={() => void deleteTranslation(pair)}>{busyActions.has(`translation-delete-${pair.id}`) ? "Deleting…" : "Delete"}</button></article>}</StaffTaskClaim>)}</div> : <p className="admin-empty">No translation pairs have been added.</p>}
+          <div className="admin-translation-pairs">
+            <div className="admin-queue-heading"><div><span>ALREADY TRANSLATED</span><h3>English–Swahili pairs</h3></div><strong>{translationPairs.length}</strong></div>
+            {filteredTranslationPairs.length ? <div className="admin-translation-list">{filteredTranslationPairs.map((pair) => <StaffTaskClaim type="translation_pair" taskId={pair.id} enabled={role === "staff"} onNotice={setNotice} key={pair.id}>{({ canAct }) => <article className="admin-translation-row"><div><strong>{pair.english_phrase}</strong><span>{pair.swahili_phrase}</span></div><button className="button button-outline" type="button" disabled={!canAct} onClick={() => { setSelectedTranslationPhrase(null); setEditingTranslationId(pair.id); setTranslationForm({ english_phrase: pair.english_phrase, swahili_phrase: pair.swahili_phrase }); }}>Edit</button><button className="button button-danger" type="button" disabled={!canAct || busyActions.has(`translation-delete-${pair.id}`)} onClick={() => void deleteTranslation(pair)}>{busyActions.has(`translation-delete-${pair.id}`) ? "Deleting…" : "Delete"}</button></article>}</StaffTaskClaim>)}</div>
+              : <p className="admin-empty">{translationPairs.length ? "No translated phrases match this search." : "No translation pairs have been added."}</p>}
+          </div>
         </section>}
         {activeAdminPanel === "homepage" && (role === "admin" || staffCan("homepage_headlines")) && <section className="admin-homepage-panel" aria-labelledby="admin-homepage-headlines-heading">
           <div className="admin-queue-heading"><div><span>HOMEPAGE DISPLAY</span><h2 id="admin-homepage-headlines-heading">Rotating headline phrases</h2></div><strong>{homepageHeadlines.length}</strong></div>
