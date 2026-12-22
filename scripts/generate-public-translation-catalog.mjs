@@ -398,6 +398,23 @@ for (const sourcePath of sourcePaths) {
   "Marked unavailable. The buyer will be updated when sellers finish responding.",
   "Attach a receipt",
   "Multiple item statuses",
+  "PRODUCT DETAILS",
+  "Product details",
+  "Product information and dispatch time.",
+  "More details",
+  "Product name",
+  "Available stock",
+  "Minimum order allowed to purchase",
+  "Price per {{value1}}",
+  "Product is located in",
+  "Dispatch time",
+  "Within {{value1}} calendar day after receiving the order",
+  "Within {{value1}} calendar days after receiving the order",
+  "Other details",
+  "Seller contact",
+  "Loading contact details…",
+  "Contact details are unavailable for this listing.",
+  "Seller contact details are available to signed-in users with an active subscription.",
 ].forEach(addPhrase);
 
 const output = `export const publicTranslationPhrases = ${JSON.stringify([...phrases].sort(), null, 2)} as const;\n`;

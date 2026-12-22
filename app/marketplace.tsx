@@ -7609,9 +7609,9 @@ export default function Marketplace() {
             {listingDetailsSeller.comment && <div><dt>Grade</dt><dd data-no-translate>{listingDetailsSeller.comment}</dd></div>}
             <div><dt>Available stock</dt><dd>{availableWeight} {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
             <div><dt>Minimum order allowed to purchase</dt><dd>{minimumWeight} {formatWeightUnit(minimumUnit)}</dd></div>
-            <div><dt>Price per {formatWeightUnit(listingDetailsSeller.unit)}</dt><dd>{money(marketplaceTransactionsDisabled ? sellerBasePrice(listingDetailsSeller) : listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
+            <div><dt>{`Price per ${formatWeightUnit(listingDetailsSeller.unit)}`}</dt><dd>{money(marketplaceTransactionsDisabled ? sellerBasePrice(listingDetailsSeller) : listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
             <div><dt>Product is located in</dt><dd data-no-translate>{listingDetailsSeller.location}</dd></div>
-            <div><dt>Dispatch time</dt><dd>Within {deliveryDays} calendar {deliveryDays === 1 ? "day" : "days"} after receiving the order</dd></div>
+            <div><dt>Dispatch time</dt><dd>{`Within ${deliveryDays} calendar ${deliveryDays === 1 ? "day" : "days"} after receiving the order`}</dd></div>
             {listingDetailsSeller.other_details && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsSeller.other_details}</dd></div>}
             {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
               <dt>Seller contact</dt>
