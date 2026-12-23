@@ -34,6 +34,7 @@ values
   ('Posting…', 'Inachapisha…'),
   ('Not available for Farmer/Producer accounts', 'Haipatikani kwa akaunti za Mkulima/Mzalishaji')
 on conflict (lower(btrim(english_phrase)))
-do nothing;
+do update set
+  swahili_phrase = excluded.swahili_phrase;
 
 commit;
