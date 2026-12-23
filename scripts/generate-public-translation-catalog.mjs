@@ -150,6 +150,76 @@ const sellProducePhrases = [
   "Posting…",
 ];
 
+const cartAndOrdersPhrases = [
+  "Private produce offers",
+  "Search private offers",
+  "Product, seller, or request number",
+  "Filter private offers by status",
+  "All offers",
+  "Open",
+  "Closed",
+  "Clear closed offers",
+  "Your offers as a buyer",
+  "Your offers as a seller",
+  "Buyer request",
+  "View request vs. offer comparison",
+  "View request vs. offer comparison →",
+  "Seller @{{value1}}",
+  "Buyer · Request #{{value1}}",
+  "Seller · Request #{{value1}}",
+  "No private produce offers yet. You can send offers to buyer requests directly from the market.",
+  "My cart",
+  "Items to order",
+  "Search cart",
+  "Filter cart by market status",
+  "All items",
+  "Currently listed",
+  "Unavailable",
+  "Listed",
+  "Reserved",
+  "Refresh needed",
+  "Update quantity",
+  "View photos",
+  "Variety:",
+  "Available:",
+  "Min order:",
+  "Grade:",
+  "Price:",
+  "Location:",
+  "Location not provided",
+  "Refresh stock",
+  "Remove",
+  "Remove unavailable item from cart",
+  "You are ordering",
+  "For the total price of",
+  "Change quantity",
+  "Enter a quantity from {{value1}} to {{value2}} {{value3}}.",
+  "Listing no longer available",
+  "This item can no longer be ordered.",
+  "No cart items match your search and status filter.",
+  "Delivery and order form",
+  "Items included in this order",
+  "Buying orders",
+  "Track payment, delivery, and completed purchases.",
+  "Search buying orders",
+  "Order number or product",
+  "Filter buying orders by status",
+  "All statuses",
+  "Active orders",
+  "Buying history",
+  "Selling orders",
+  "Confirm product availability, dispatch paid orders, and track payouts.",
+  "Search selling orders",
+  "Filter selling orders by status",
+  "Selling history",
+  "Load older orders",
+  "Loading…",
+  "Clear all buying history",
+  "Clear all selling history",
+  "No active buying orders.",
+  "No completed or closed orders yet.",
+];
+
 function isCustomerTranslationSource(sourcePath) {
   const relativePath = path.relative(root, sourcePath).split(path.sep).join("/");
   return customerUiFiles.has(relativePath) || customerApiFiles.has(relativePath);
@@ -486,6 +556,7 @@ const marketplaceSourcePath = path.join(root, "app", "marketplace.tsx");
 for (const phrase of menuAndFooterPhrases) addPhrase(phrase);
 for (const phrase of submitRequestPhrases) addPhrase(phrase);
 for (const phrase of sellProducePhrases) addPhrase(phrase);
+for (const phrase of cartAndOrdersPhrases) addPhrase(phrase);
 for (const sourcePath of sourcePaths) {
   const source = fs.readFileSync(sourcePath, "utf8");
   sourceFile = ts.createSourceFile(
