@@ -38,6 +38,49 @@ const templateTokenPattern = /\{\{value\d+\}\}/gi;
 const phrases = new Set();
 let sourceFile;
 
+const menuAndFooterPhrases = [
+  "YOUR ACCOUNT",
+  "Selling",
+  "Loading produce…",
+  "listed",
+  "Buying",
+  "Loading requests…",
+  "requests",
+  "My submissions",
+  "Orders and Cart",
+  "My Profile",
+  "Help / Contact support",
+  "Sign out",
+  "About Mazaomarket",
+  "User Guide & FAQ",
+  "Buyer & Seller Guide",
+  "Frequently Asked Questions",
+  "Account creation suspended",
+  "Create account",
+  "Sign in",
+  "Language",
+  "English",
+  "Swahili",
+  "One account. Buy or sell.",
+  "FAQ",
+  "Terms and Conditions",
+  "Privacy and Security",
+  "Contact:",
+  "Call",
+  "Chat on WhatsApp",
+  "Email",
+  "Checking market hours",
+  "Checking market hours…",
+  "Market status unavailable",
+  "Market open",
+  "Market closed",
+  "Tanzania time",
+  "Please try again shortly.",
+  "Today's hours are unavailable.",
+  "No upcoming opening is scheduled.",
+  "Reopens {{value1}} Tanzania time",
+];
+
 function isCustomerTranslationSource(sourcePath) {
   const relativePath = path.relative(root, sourcePath).split(path.sep).join("/");
   return customerUiFiles.has(relativePath) || customerApiFiles.has(relativePath);
@@ -329,6 +372,20 @@ function findPublicMarketplaceRoot(node) {
   return match;
 }
 
+function findNamedJsxRoot(node, tagName, className) {
+  if (ts.isJsxElement(node) &&
+    node.openingElement.tagName.getText(sourceFile) === tagName &&
+    node.openingElement.attributes.properties.some((attribute) =>
+      ts.isJsxAttribute(attribute) &&
+      attribute.name.getText(sourceFile) === "className" &&
+      attribute.initializer?.getText(sourceFile).includes(className))) return node;
+  let match = null;
+  ts.forEachChild(node, (child) => {
+    if (!match) match = findNamedJsxRoot(child, tagName, className);
+  });
+  return match;
+}
+
 function findVariableInitializer(node, variableName) {
   if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === variableName) {
     return node.initializer ?? null;
@@ -351,6 +408,7 @@ function visitJsxExpressions(node) {
 
 const sourcePaths = listSourceFiles(sourceRoot);
 const marketplaceSourcePath = path.join(root, "app", "marketplace.tsx");
+for (const phrase of menuAndFooterPhrases) addPhrase(phrase);
 for (const sourcePath of sourcePaths) {
   const source = fs.readFileSync(sourcePath, "utf8");
   sourceFile = ts.createSourceFile(
@@ -364,6 +422,10 @@ for (const sourcePath of sourcePaths) {
     const publicRoot = findPublicMarketplaceRoot(sourceFile);
     if (!publicRoot) throw new Error("Could not find the public marketplace translation root.");
     visitJsx(publicRoot);
+    const menuRoot = findNamedJsxRoot(sourceFile, "div", "menu-popover");
+    if (menuRoot) visitJsx(menuRoot);
+    const footerRoot = findNamedJsxRoot(sourceFile, "footer", "site-footer");
+    if (footerRoot) visitJsx(footerRoot);
     const produceStatsOverlay = findVariableInitializer(sourceFile, "produceStatsOverlay");
     if (!produceStatsOverlay) throw new Error("Could not find the marketplace produce statistics overlay.");
     visitSourceNode(produceStatsOverlay);
