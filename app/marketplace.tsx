@@ -2762,7 +2762,9 @@ export default function Marketplace() {
     })();
   };
   useEffect(() => {
-    const roots = Array.from(document.querySelectorAll<HTMLElement>(".market-shell, .modal-backdrop"));
+    const roots = Array.from(document.querySelectorAll<HTMLElement>(
+      ".market-shell, .modal-backdrop, .menu-popover, .site-footer",
+    ));
     if (!roots.length) return;
     const observers = roots.map((root) => {
       const apply = () => applyVisibleTranslations(root, language, translationPairs);
