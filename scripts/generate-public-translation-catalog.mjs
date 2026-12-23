@@ -115,6 +115,41 @@ const submitRequestPhrases = [
   "Not available for Farmer/Producer accounts",
 ];
 
+const sellProducePhrases = [
+  "Submit a listing.",
+  "Edit your listing.",
+  "Eligible listings publish automatically after your active account subscription is confirmed. Farmer/Producer accounts do not require a business licence.",
+  "Eligible listings publish automatically. An approved seller licence and active account subscription are still required.",
+  "An admin must approve the listing before it appears on the market. Farmer/Producer accounts do not require a business licence.",
+  "An admin must approve the listing before it appears on the market.",
+  "e.g. Maize",
+  "e.g. White maize",
+  "Add any other useful product information",
+  "Total available stock",
+  "Minimum purchase quantity",
+  "Dispatch time (calendar days)",
+  "1 calendar day",
+  "2 calendar days",
+  "3 calendar days",
+  "How many calendar days you need to prepare and send the order after receiving it.",
+  "This existing listing uses a discontinued unit. Enter its weight again in kg or t before resubmitting.",
+  "Your price per kg",
+  "Your price per ton",
+  "Choose product photo",
+  "Replace product photo",
+  "Add product photo",
+  "Add or replace additional product photos",
+  "Replace up to two additional product photos",
+  "Add up to two additional product photos",
+  "Saving additional photos…",
+  "Replace additional photos",
+  "Add more photos",
+  "Remove selected photos",
+  "Resubmitting listing…",
+  "Submitting for approval…",
+  "Posting…",
+];
+
 function isCustomerTranslationSource(sourcePath) {
   const relativePath = path.relative(root, sourcePath).split(path.sep).join("/");
   return customerUiFiles.has(relativePath) || customerApiFiles.has(relativePath);
@@ -450,6 +485,7 @@ const sourcePaths = listSourceFiles(sourceRoot);
 const marketplaceSourcePath = path.join(root, "app", "marketplace.tsx");
 for (const phrase of menuAndFooterPhrases) addPhrase(phrase);
 for (const phrase of submitRequestPhrases) addPhrase(phrase);
+for (const phrase of sellProducePhrases) addPhrase(phrase);
 for (const sourcePath of sourcePaths) {
   const source = fs.readFileSync(sourcePath, "utf8");
   sourceFile = ts.createSourceFile(
