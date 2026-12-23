@@ -81,6 +81,40 @@ const menuAndFooterPhrases = [
   "Reopens {{value1}} Tanzania time",
 ];
 
+const submitRequestPhrases = [
+  "Submit a request.",
+  "Edit your request.",
+  "Eligible requests publish automatically after your active account subscription is confirmed.",
+  "An admin must approve the request before it appears on the market.",
+  "Farmer/Producer accounts can view buyer requests and send private offers, but cannot post buying requests.",
+  "Unit",
+  "e.g. Beans",
+  "e.g. 25–50",
+  "e.g. Red kidney beans",
+  "e.g. Grade 1",
+  "Other details (optional)",
+  "e.g. Unprocessed, dried, milled, or other relevant details",
+  "Total offer price",
+  "Contact details",
+  "Use my account details",
+  "Prefill the form with your saved account information.",
+  "Enter different details",
+  "Provide another name, location, email, or phone number.",
+  "These account details are read-only. Choose Enter different details to edit them.",
+  "Buyer name",
+  "Location",
+  "City, region",
+  "Email address",
+  "Phone number",
+  "Submit for approval",
+  "Post on Market",
+  "Resubmit for approval",
+  "Submitting request…",
+  "Updating request…",
+  "Posting…",
+  "Not available for Farmer/Producer accounts",
+];
+
 function isCustomerTranslationSource(sourcePath) {
   const relativePath = path.relative(root, sourcePath).split(path.sep).join("/");
   return customerUiFiles.has(relativePath) || customerApiFiles.has(relativePath);
@@ -126,6 +160,10 @@ function isNoTranslate(element) {
 
 function visitExpression(node) {
   if (!node) return;
+  if (ts.isArrayLiteralExpression(node)) {
+    for (const element of node.elements) visitExpression(element);
+    return;
+  }
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
     addPhrase(node.text);
     return;
@@ -233,7 +271,9 @@ function getInlineJsxPhrase(node, sequence = { value: 0 }) {
 
 function visitTranslatableAttributes(element) {
   for (const attribute of element.attributes.properties) {
-    if (!ts.isJsxAttribute(attribute) || !translatableAttributes.has(attribute.name.getText(sourceFile))) continue;
+    if (!ts.isJsxAttribute(attribute) ||
+      (!translatableAttributes.has(attribute.name.getText(sourceFile)) &&
+       !["label", "legend"].includes(attribute.name.getText(sourceFile)))) continue;
     if (attribute.initializer && ts.isStringLiteral(attribute.initializer)) {
       addPhrase(attribute.initializer.text);
     } else if (attribute.initializer && ts.isJsxExpression(attribute.initializer)) {
@@ -409,6 +449,7 @@ function visitJsxExpressions(node) {
 const sourcePaths = listSourceFiles(sourceRoot);
 const marketplaceSourcePath = path.join(root, "app", "marketplace.tsx");
 for (const phrase of menuAndFooterPhrases) addPhrase(phrase);
+for (const phrase of submitRequestPhrases) addPhrase(phrase);
 for (const sourcePath of sourcePaths) {
   const source = fs.readFileSync(sourcePath, "utf8");
   sourceFile = ts.createSourceFile(
