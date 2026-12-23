@@ -2418,15 +2418,22 @@ export default function Marketplace() {
   }, []);
   useEffect(() => {
     let active = true;
+    let translationsLoaded = false;
+    let siteContentLoadedOnce = false;
     const refreshTranslations = async () => {
       try {
-        const response = await fetch("/api/translations");
+        const response = await fetch("/api/translations", { cache: "no-store" });
         const result = await readApiObject(response, "Language translations");
         if (!response.ok) throw new Error(getApiError(result, "Could not load language translations."));
         if (!Array.isArray(result.translations)) throw new Error("Language translations returned an invalid response.");
-        if (active) setTranslationPairs(result.translations as TranslationPair[]);
+        if (active) {
+          translationsLoaded = true;
+          setTranslationPairs(result.translations as TranslationPair[]);
+        }
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "Could not load language translations.");
+        if (active && !translationsLoaded) {
+          setNotice(error instanceof Error ? error.message : "Could not load language translations.");
+        }
       }
     };
     const refreshSiteContent = async () => {
@@ -2445,6 +2452,7 @@ export default function Marketplace() {
           throw new Error(getApiError(result, "Could not load homepage and language settings."));
         }
         if (!active) return;
+        siteContentLoadedOnce = true;
         setSwahiliEnabled(result.swahiliEnabled);
         setAccountCreationDisabled(Boolean(result.accountCreationDisabled));
         setNonAdminSignInDisabled(Boolean(result.nonAdminSignInDisabled));
@@ -2486,7 +2494,9 @@ export default function Marketplace() {
           }
         }
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "Could not load homepage and language settings.");
+        if (active && !siteContentLoadedOnce) {
+          setNotice(error instanceof Error ? error.message : "Could not load homepage and language settings.");
+        }
       }
     };
     let refreshInFlight = false;
