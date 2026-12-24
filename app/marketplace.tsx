@@ -702,6 +702,7 @@ function BuyerOfferPerUnit({ rate, unit, positionStyle }: {
 }
 const formatTanzaniaDateTime = (value: string | null | undefined) =>
   value ? new Date(value).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "—";
+const formatSubscriptionMonths = (months: number) => `${months} month${months === 1 ? "" : "s"}`;
 const produceDetails = (variety: string | null | undefined, grade: string | null | undefined) => {
   const details = [
     variety && `Variety: ${variety}`,
@@ -8285,18 +8286,18 @@ export default function Marketplace() {
             {subscriptionPaymentInstructions && <div className="commerce-payment-general-instructions"><strong>Additional instructions</strong><p>{subscriptionPaymentInstructions}</p></div>}
           </section>
           {activeSubscription && <div className="user-subscription-status is-active">
-            <strong>Subscription active · {activeSubscription.months} month{activeSubscription.months === 1 ? "" : "s"}</strong>
+            <strong>Subscription active · {formatSubscriptionMonths(activeSubscription.months)}</strong>
             <span>Started {formatTanzaniaDateTime(activeSubscription.starts_at)} Tanzania time · Expires {formatTanzaniaDateTime(activeSubscription.expires_at)} Tanzania time</span>
             <span>Paid {money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}</span>
           </div>}
           {scheduledSubscription && <div className="user-subscription-status is-scheduled">
-            <strong>Next subscription scheduled · {scheduledSubscription.months} month{scheduledSubscription.months === 1 ? "" : "s"}</strong>
+            <strong>Next subscription scheduled · {formatSubscriptionMonths(scheduledSubscription.months)}</strong>
             <span>Starts {formatTanzaniaDateTime(scheduledSubscription.starts_at)} Tanzania time · Expires {formatTanzaniaDateTime(scheduledSubscription.expires_at)} Tanzania time</span>
             <span>Your current subscription remains active until its expiry. Paid {money(Number(scheduledSubscription.amount).toFixed(scheduledSubscription.currency === "USD" ? 2 : 0), scheduledSubscription.currency)}.</span>
           </div>}
           {pendingUserSubscription && <div className="user-subscription-status is-pending">
             <strong>Payment awaiting admin confirmation</strong>
-            <span>{pendingUserSubscription.months} month{pendingUserSubscription.months === 1 ? "" : "s"} · {money(Number(pendingUserSubscription.amount).toFixed(pendingUserSubscription.currency === "USD" ? 2 : 0), pendingUserSubscription.currency)} · Requested {formatTanzaniaDateTime(pendingUserSubscription.requested_at)} Tanzania time</span>
+            <span>{formatSubscriptionMonths(pendingUserSubscription.months)} · {money(Number(pendingUserSubscription.amount).toFixed(pendingUserSubscription.currency === "USD" ? 2 : 0), pendingUserSubscription.currency)} · Requested {formatTanzaniaDateTime(pendingUserSubscription.requested_at)} Tanzania time</span>
             {pendingUserSubscription.payment_reference && <span>Payment reference number: {pendingUserSubscription.payment_reference}</span>}
             <span>Your subscription period starts after the admin confirms the payment.</span>
           </div>}
@@ -8474,14 +8475,14 @@ export default function Marketplace() {
         </div>
         {filteredWantedProduce.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredWantedProduce.length)} of {filteredWantedProduce.length} requests</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
-      {dialog === "my-licenses" && role === "user" && websiteAccountType !== "farmer_producer" && <><div className="dialog-kicker">SELLER VERIFICATION</div><h2 id="dialog-title">Your licence</h2><p className="dialog-copy">An approved {userLicenceLabel.toLowerCase()} is required to list produce or send private offers.</p><div className="certificate-options certificate-options-account">{(() => {
+      {dialog === "my-licenses" && role === "user" && websiteAccountType !== "farmer_producer" && <><div className="dialog-kicker">SELLER VERIFICATION</div><h2 id="dialog-title">Your licence</h2><p className="dialog-copy">{`An approved ${userLicenceLabel.toLowerCase()} is required to list produce or send private offers.`}</p><div className="certificate-options certificate-options-account">{(() => {
         const certificate = userLicence;
         const canUpload = !certificate || certificate.status === "rejected";
         return <details className="certificate-option user-license-disclosure" key="trader-licence">
           <summary className="certificate-option-heading"><h3>{userLicenceLabel}</h3><span className={`submission-status status-${certificate?.status ?? "empty"}`}>{certificate?.status ?? "Not submitted"}</span><ChevronDown size={16} aria-hidden="true" /></summary>
           {certificate?.review_message && <p className="submission-message">Admin rejection reason: {certificate.review_message}</p>}
           {certificate && <a className="certificate-file-link" href={certificate.signed_url} target="_blank" rel="noreferrer">View {certificate.file_name}</a>}
-          {canUpload && websiteAccountType === "company" && <p className="certificate-business-licence-help">You can submit a <strong>BRELA certificate</strong>, a <strong>TIN certificate</strong>, or another <strong>relevant business document</strong>.</p>}
+          {canUpload && websiteAccountType === "company" && <p className="certificate-business-licence-help">You can submit a BRELA certificate, a TIN certificate, or another relevant business document.</p>}
           {canUpload && <><div className="certificate-file-picker">
             <input ref={licenceFileInputRef} id="user-licence-file-input" className="file-input" type="file" aria-label={`Upload your ${userLicenceLabel.toLowerCase()}`} accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" onChange={(event) => {
             const file = event.currentTarget.files?.[0];

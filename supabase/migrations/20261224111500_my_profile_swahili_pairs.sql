@@ -1,0 +1,57 @@
+begin;
+
+insert into public.translation_pairs (english_phrase, swahili_phrase)
+values
+  ('Account Holder Name', 'Jina la mwenye akaunti'),
+  ('Add a payout method', 'Ongeza njia ya kupokea malipo'),
+  ('Add another payout method', 'Ongeza njia nyingine ya kupokea malipo'),
+  ('After saving, payout information cannot be edited or deleted for six (6) months unless an administrator grants a one-time edit. Verify all methods and choose the primary method carefully.', 'Baada ya kuhifadhi, taarifa za malipo hazitaweza kuhaririwa au kufutwa kwa miezi sita (6) isipokuwa msimamizi atoe ruhusa ya uhariri mara moja. Hakikisha taarifa zote ni sahihi uchague kwa uangalifu njia kuu ya malipo.'),
+  ('An active subscription is required for your approved listings and buying requests to appear on the market, to add products to your cart, and to check out. Your subscription begins when an administrator confirms payment.', 'Unahitaji kuwa na akaunti hai (iliyolipiwa ada ya mwezi) ili matangazo yako ya bidhaa na maombi yako ya manunuzi yaliyoidhinishwa yaweze kuonekana sokoni, uweze kuongeza bidhaa kwenye kikapu cha manunuzi na kukamilisha manunuzi. Akaunti yako itakua hai baada ya msimamizi kuthibitisha malipo yako.'),
+  ('An approved business licence is required to list produce or send private offers.', 'Ili kuuza mazao sokoni au kutuma ofa binafsi kwa wanunuzi, unahitaji leseni ya biashara iliyoidhinishwa.'),
+  ('An approved trader licence is required to list produce or send private offers.', 'Ili kuuza mazao sokoni au kutuma ofa binafsi kwa wanunuzi, unahitaji leseni ya mfanyabiashara iliyoidhinishwa.'),
+  ('Bank Account', 'Akaunti ya benki'),
+  ('Bank Account Number', 'Namba ya akaunti ya benki'),
+  ('Bank Name', 'Jina la benki'),
+  ('Business / Registered Name', 'Jina la biashara / jina lililosajiliwa'),
+  ('Business licence', 'Leseni ya biashara'),
+  ('Could not load subscription options.', 'Haikuweza kupakia machaguo ya ada.'),
+  ('Could not request this subscription.', 'Haikuweza kuomba chagua hili.'),
+  ('Could not submit the licence.', 'Haikuwezekana kuwasilisha leseni.'),
+  ('Important:', 'Muhimu:'),
+  ('Licence received by the admin for verification.', 'Leseni imepokelewa na msimamizi kwa ajili ya uthibitishaji.'),
+  ('Lipa / Till / Paybill Number', 'Lipa namba / Till / Paybill number'),
+  ('Lipa Number', 'Lipa namba'),
+  ('Lipa Number Provider', 'Mtandao wa malipo'),
+  ('Manage your bank details and subscription.', 'Dhibiti taarifa zako za benki na ada.'),
+  ('Manage your bank details, subscription, and licence.', 'Dhibiti taarifa zako za benki, ada na leseni.'),
+  ('Maximum of 3 payout methods. Remove extras before saving.', 'Umefikia idadi ya juu ya njia 3 za kupokea malipo. Ondoa za ziada kabla ya kuhifadhi.'),
+  ('Maximum of 3 payout methods. Remove one to add another.', 'Umefikia idadi ya juu ya njia 3 za kupokea malipo. Ondoa moja ili kuongeza nyingine.'),
+  ('Mobile Money', 'Malipo kwa mtandao wa simu'),
+  ('Mobile Money Phone Number', 'Namba ya simu'),
+  ('Mobile Network / Provider', 'Mtandao wa simu / mtoa huduma'),
+  ('My licence', 'Leseni yangu'),
+  ('Not submitted', 'Haijawasilishwa'),
+  ('Payout information first added:', 'Taarifa za malipo ziliongezwa kwanza:'),
+  ('Registered Name', 'Jina lililosajiliwa'),
+  ('Save payout information', 'Hifadhi taarifa ya malipo'),
+  ('Save payout methods', 'Hifadhi njia za malipo'),
+  ('Saving…', 'Inahifadhi…'),
+  ('SELLER VERIFICATION', 'UTHIBITISHO WA MUUZAJI'),
+  ('Seller/buyer subscription', 'Ada za muuzaji/mnunuzi'),
+  ('Subscription requested. Your plan starts after the admin confirms your payment.', 'Taarifa za ada zimetumwa. Mpango wako utaanza baada ya msimamizi kuthibitisha malipo yako.'),
+  ('Trader licence', 'Leseni ya mfanyabiashara'),
+  ('unless an administrator grants a one-time edit.', 'isipokuwa msimamizi atoe ruhusa ya uhariri mara moja.'),
+  ('You can edit these details after', 'Unaweza kuhariri maelezo haya baada ya'),
+  ('You can submit a BRELA certificate, a TIN certificate, or another relevant business document.', 'Unaweza kuwasilisha cheti cha BRELA, cheti cha TIN, au hati nyingine husika ya biashara.'),
+  ('Your licence', 'Leseni yako'),
+  ('approved', 'imeidhinishwa'),
+  ('pending', 'inasubiri'),
+  ('rejected', 'imekataliwa'),
+  ('{{value1}} month', 'mwezi {{value1}}'),
+  ('{{value1}} months', 'miezi {{value1}}'),
+  ('· Primary', '· Kuu')
+on conflict (lower(btrim(english_phrase)))
+do update set
+  swahili_phrase = excluded.swahili_phrase;
+
+commit;

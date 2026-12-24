@@ -330,6 +330,57 @@ const supportInboxPhrases = [
   "This support conversation had already been deleted.",
 ];
 
+const myProfilePhrases = [
+  "Manage your bank details and subscription.",
+  "Manage your bank details, subscription, and licence.",
+  "My licence",
+  "Seller/buyer subscription",
+  "An active subscription is required for your approved listings and buying requests to appear on the market, to add products to your cart, and to check out. Your subscription begins when an administrator confirms payment.",
+  "Could not load subscription options.",
+  "Could not request this subscription.",
+  "Subscription requested. Your plan starts after the admin confirms your payment.",
+  "{{value1}} month",
+  "{{value1}} months",
+  "SELLER VERIFICATION",
+  "Your licence",
+  "Business licence",
+  "Trader licence",
+  "An approved business licence is required to list produce or send private offers.",
+  "An approved trader licence is required to list produce or send private offers.",
+  "Not submitted",
+  "pending",
+  "approved",
+  "rejected",
+  "You can submit a BRELA certificate, a TIN certificate, or another relevant business document.",
+  "Could not submit the licence.",
+  "Licence received by the admin for verification.",
+  "Bank Account",
+  "Mobile Money",
+  "Lipa Number",
+  "Important:",
+  "After saving, payout information cannot be edited or deleted for six (6) months unless an administrator grants a one-time edit. Verify all methods and choose the primary method carefully.",
+  "You can edit these details after",
+  "unless an administrator grants a one-time edit.",
+  "Bank Name",
+  "Mobile Network / Provider",
+  "Lipa Number Provider",
+  "Account Holder Name",
+  "Registered Name",
+  "Business / Registered Name",
+  "Bank Account Number",
+  "Mobile Money Phone Number",
+  "Lipa / Till / Paybill Number",
+  "Maximum of 3 payout methods. Remove extras before saving.",
+  "Maximum of 3 payout methods. Remove one to add another.",
+  "Add another payout method",
+  "Add a payout method",
+  "Payout information first added:",
+  "Saving…",
+  "Save payout information",
+  "Save payout methods",
+  "· Primary",
+];
+
 function isCustomerTranslationSource(sourcePath) {
   const relativePath = path.relative(root, sourcePath).split(path.sep).join("/");
   return customerUiFiles.has(relativePath) || customerApiFiles.has(relativePath);
@@ -668,6 +719,7 @@ for (const phrase of submitRequestPhrases) addPhrase(phrase);
 for (const phrase of sellProducePhrases) addPhrase(phrase);
 for (const phrase of cartAndOrdersPhrases) addPhrase(phrase);
 for (const phrase of supportInboxPhrases) addPhrase(phrase);
+for (const phrase of myProfilePhrases) addPhrase(phrase);
 for (const sourcePath of sourcePaths) {
   const source = fs.readFileSync(sourcePath, "utf8");
   sourceFile = ts.createSourceFile(
