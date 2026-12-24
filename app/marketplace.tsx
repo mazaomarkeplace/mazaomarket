@@ -7605,7 +7605,7 @@ export default function Marketplace() {
             {user ? <>
               {role === "user" ? <>
                 <button type="button" disabled={busyActions.has("load-my-market-produce")} onClick={() => void openAccountMarket("my-market-produce")}>
-                  {busyActions.has("load-my-market-produce") ? "Loading produce…" : <>Selling <span className="account-menu-count"><strong>{sellingCount}</strong><small>listed</small></span></>}
+                  {busyActions.has("load-my-market-produce") ? "Loading produce…" : <>Selling <span className="account-menu-count"><strong>{sellingCount}</strong><small>On market</small></span></>}
                 </button>
                 <button type="button" disabled={busyActions.has("load-my-wanted-produce")} onClick={() => void openAccountMarket("my-wanted-produce")}>
                   {busyActions.has("load-my-wanted-produce") ? "Loading requests…" : <>Buying <span className="account-menu-count"><strong>{buyingCount}</strong><small>requests</small></span></>}

@@ -48,7 +48,7 @@ const menuAndFooterPhrases = [
   "YOUR ACCOUNT",
   "Selling",
   "Loading produce…",
-  "listed",
+  "On market",
   "Buying",
   "Loading requests…",
   "requests",
