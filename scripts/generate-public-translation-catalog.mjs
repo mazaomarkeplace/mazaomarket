@@ -130,6 +130,7 @@ const accountAccessPhrases = [
   "Good to see you.",
   "Sign in with your Mazaomarket username. Email addresses cannot be used to sign in.",
   "Username",
+  "Password",
   "Signing in…",
   "Forgot your password?",
   "Account creation is currently suspended",
