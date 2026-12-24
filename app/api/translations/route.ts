@@ -8,12 +8,20 @@ export async function GET() {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15_000);
   try {
-    const { data, error } = await createSupabaseAdminClient().from("translation_pairs")
-      .select("id, english_phrase, swahili_phrase")
-      .order("english_phrase", { ascending: true })
-      .abortSignal(controller.signal);
-    if (error) throw error;
-    return NextResponse.json({ translations: data ?? [] }, {
+    const admin = createSupabaseAdminClient();
+    const pageSize = 500;
+    const translations: { id: string; english_phrase: string; swahili_phrase: string }[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await admin.from("translation_pairs")
+        .select("id, english_phrase, swahili_phrase")
+        .order("english_phrase", { ascending: true })
+        .range(offset, offset + pageSize - 1)
+        .abortSignal(controller.signal);
+      if (error) throw error;
+      translations.push(...(data ?? []));
+      if (!data || data.length < pageSize) break;
+    }
+    return NextResponse.json({ translations }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

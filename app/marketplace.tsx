@@ -28,7 +28,7 @@ import PrivateOfferForm from "./private-offer-form";
 import WelcomeHero from "./welcome-hero";
 import { getSupabaseBrowserClient, isSupabaseConfigured, SUPABASE_PASSWORD_RECOVERY_KEY, SUPABASE_PASSWORD_RECOVERY_LIFETIME } from "@/lib/supabase";
 import { clearWebsiteSessionToken, fetchWithWebsiteSession, getWebsiteSessionToken, setWebsiteSessionToken } from "@/lib/client-website-session";
-import { applyVisibleTranslations, type Language, type TranslationPair } from "@/lib/translations";
+import { applyVisibleTranslations, translateText, type Language, type TranslationPair } from "@/lib/translations";
 import { calculateListingPrice } from "@/lib/listing-pricing";
 import { convertWeight, convertWeightUnitPrice, formatWeightUnit, isWeightUnit, normalizeWeight, type WeightUnit } from "@/lib/weight-units";
 import { MARKET_TIME_ZONE, type MarketHoursSchedule } from "@/lib/market-hours";
@@ -5165,11 +5165,10 @@ export default function Marketplace() {
     }
   };
   const deleteSubmission = async (kind: "seller" | "buyer", item: { id: number; produce: string }) => {
-    const description = kind === "seller" ? "produce listing" : "buyer request";
-    const eligibility = kind === "seller"
-      ? "Only an available listing that is not in a cart or order can be deleted."
-      : "Only a request with no seller offer or purchase activity can be deleted.";
-    if (!window.confirm(`Permanently delete this ${description} for ${item.produce}? ${eligibility} This cannot be undone.`)) return;
+    const confirmation = kind === "seller"
+      ? `Permanently delete this produce listing for ${item.produce}? Only an available listing that is not in a cart or order can be deleted. This cannot be undone.`
+      : `Permanently delete this buyer request for ${item.produce}? Only a request with no seller offer or purchase activity can be deleted. This cannot be undone.`;
+    if (!window.confirm(language === "sw" ? translateText(confirmation, translationPairs) : confirmation)) return;
 
     if (isSupabaseConfigured) {
       if (role !== "user") {
@@ -5186,14 +5185,16 @@ export default function Marketplace() {
         if (!response.ok) { setNotice(result.error ?? "The post could not be deleted."); return; }
         if (kind === "seller") setMyMarketProduce((current) => current.filter((listing) => listing.id !== item.id));
         else setMyWantedProduce((current) => current.filter((request) => request.id !== item.id));
-        let warning = typeof result.warning === "string" ? result.warning : "";
+        const warnings = typeof result.warning === "string" && result.warning ? [result.warning] : [];
         try {
           await refreshRemoteListings();
         } catch {
-          warning = [warning, "The post was deleted, but marketplace listings could not be refreshed."].filter(Boolean).join(" ");
+          warnings.push("The post was deleted, but marketplace listings could not be refreshed.");
         }
         await refreshAccountListingCounts();
-        setNotice(warning || "Post permanently deleted.");
+        setNotice(warnings.length
+          ? warnings.map((warning) => language === "sw" ? translateText(warning, translationPairs) : warning).join(" ")
+          : "Post permanently deleted.");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "The post could not be deleted.");
       }
@@ -8370,13 +8371,13 @@ export default function Marketplace() {
         </div>
         <div className="submission-list account-scroll-list user-account-records" ref={submissionsListRef} onScroll={(event) => { accountListScroll.current.submissions = event.currentTarget.scrollTop; }}>
           {visibleAccountSubmissions.map(({ kind, item }) => <details className="user-account-record" key={`${kind}-${item.id}`}>
-            <summary><span><strong data-no-translate>{item.produce}</strong><small>{kind === "seller" ? "Seller listing" : "Buyer request"}</small>{item.status === "pending" && item.pending_reason && <small className="user-account-pending-reason">Pending reason: {item.pending_reason}</small>}</span><span className={`submission-status status-${item.status}`}>{item.status}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <summary><span><strong data-no-translate>{item.produce}</strong><small>{kind === "seller" ? "Seller listing" : "Buyer request"}</small>{item.status === "pending" && item.pending_reason && <small className="user-account-pending-reason">{`Pending reason: ${item.pending_reason}`}</small>}</span><span className={`submission-status status-${item.status}`}>{item.status}</span><ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="user-account-record-details">
               {kind === "seller" ? <>
-                <p data-no-translate>{item.weight} {formatWeightUnit(item.unit)}{marketplaceTransactionsDisabled ? "" : ` · Market price: ${money(item.price, item.currency)}`}</p>
-                {!marketplaceTransactionsDisabled && item.platform_fee_rate ? <p data-no-translate>{sellerPriceDetails(item)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)</p> : null}
+                <p><span data-no-translate>{item.weight} {formatWeightUnit(item.unit)}</span>{marketplaceTransactionsDisabled ? null : <> · <span>{`Market price: ${money(item.price, item.currency)}`}</span></>}</p>
+                {!marketplaceTransactionsDisabled && item.platform_fee_rate ? <p>{`${sellerPriceDetails(item)} (${(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}% fee)`}</p> : null}
               </> : <p data-no-translate>{item.weight} {formatWeightUnit(item.unit)} · {money(item.offer, item.currency)}</p>}
-              {item.review_message && <p className="submission-message"><span>Admin message: </span><span data-no-translate>{item.review_message}</span></p>}
+              {item.review_message && <p className="submission-message">{`Admin message: ${item.review_message}`}</p>}
               <div className="submission-actions">
                 <button type="button" className="button button-outline" onClick={() => void editSubmission(kind, item)} disabled={item.status === "pending" || kind === "buyer" && websiteAccountType === "farmer_producer" || busyActions.has(`submission-delete-${kind}-${item.id}`) || busyActions.has(`submission-edit-${kind}-${item.id}`)}>{busyActions.has(`submission-edit-${kind}-${item.id}`) ? "Loading submission…" : "Edit"}</button>
                 <button type="button" className="button button-danger" onClick={() => void withProgress(`submission-delete-${kind}-${item.id}`, () => deleteSubmission(kind, item))} disabled={item.status === "pending" || busyActions.has(`submission-delete-${kind}-${item.id}`)}>{busyActions.has(`submission-delete-${kind}-${item.id}`) ? "Deleting…" : "Delete"}</button>
@@ -8386,7 +8387,7 @@ export default function Marketplace() {
           {!accountSubmissionEntries.length && <div className="empty-search">You have no pending or rejected submissions.</div>}
           {accountSubmissionEntries.length > 0 && !visibleAccountSubmissions.length && <div className="empty-search">No submissions match your search and status filter.</div>}
         </div>
-        {filteredAccountSubmissions.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredAccountSubmissions.length)} of {filteredAccountSubmissions.length} submissions</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.submissions = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.submissions = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
+        {filteredAccountSubmissions.length > 0 && <div className="user-account-pagination"><span>{`Showing ${userAccountListStart + 1}–${Math.min(userAccountListStart + userAccountPageSize, filteredAccountSubmissions.length)} of ${filteredAccountSubmissions.length} submissions`}</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.submissions = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>{`Page ${activeUserAccountPage} of ${userAccountPageCount}`}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.submissions = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
       {dialog === "my-market-produce" && <><div className="dialog-kicker">SELLING</div><h2 id="dialog-title">My produce listings</h2><p className="dialog-copy">Your active, approved listings on the market. Manage price and stock, or remove an available listing.</p>
         <div className="user-account-panel-tools">

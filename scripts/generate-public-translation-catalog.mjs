@@ -424,6 +424,56 @@ const myProfilePhrases = [
   "· Primary",
 ];
 
+const mySubmissionsPhrases = [
+  "Your submissions",
+  "Pending items are waiting for required account eligibility checks and will publish automatically when eligible. Rejected items can be edited or deleted.",
+  "Pending items are waiting for admin review. Rejected items can be edited or deleted.",
+  "Search submissions by product",
+  "Search submissions",
+  "Filter submissions",
+  "All",
+  "Seller listing",
+  "Pending reason: {{value1}}",
+  "Pending reason: Your submission is waiting for admin review.",
+  "Pending reason: To publish automatically, you still need: active account subscription.",
+  "Pending reason: To publish automatically, you still need: approved trader licence.",
+  "Pending reason: To publish automatically, you still need: approved business licence.",
+  "Pending reason: To publish automatically, you still need: approved trader licence, active account subscription.",
+  "Pending reason: To publish automatically, you still need: approved business licence, active account subscription.",
+  "Pending reason: All account requirements are met. This submission will publish automatically.",
+  "Admin message: {{value1}}",
+  "Loading submission…",
+  "Edit",
+  "Deleting…",
+  "You have no pending or rejected submissions.",
+  "No submissions match your search and status filter.",
+  "Showing {{value1}}–{{value2}} of {{value3}} submissions",
+  "Page {{value1}} of {{value2}}",
+  "Market price: {{value1}}",
+  "Seller receives {{value1}} · Mazaomarket fee {{value2}} ({{value3}}% fee)",
+  "Could not load your submissions.",
+  "Permanently delete this produce listing for {{value1}}? Only an available listing that is not in a cart or order can be deleted. This cannot be undone.",
+  "Permanently delete this buyer request for {{value1}}? Only a request with no seller offer or purchase activity can be deleted. This cannot be undone.",
+  "This submission is no longer available to edit.",
+  "This submission is still waiting for review and cannot be edited yet.",
+  "Could not load the latest submission. Please try again.",
+  "Sign in as the account that owns this post to delete it.",
+  "The post could not be deleted.",
+  "The post was deleted, but its produce photo could not be removed from storage.",
+  "The post was deleted, but its additional produce photos could not be removed from storage.",
+  "The post was deleted, but its produce photo and additional produce photos could not be removed from storage.",
+  "The post was deleted, but marketplace listings could not be refreshed.",
+  "Post permanently deleted.",
+  "This produce listing no longer exists or does not belong to your account.",
+  "This produce listing is in a buyer cart. It cannot be changed or deleted until it is removed from the cart.",
+  "This produce listing is linked to an order and cannot be changed or deleted.",
+  "This produce listing is reserved or unavailable, so it cannot be changed or deleted.",
+  "This produce listing can no longer be changed or deleted.",
+  "This buyer request no longer exists or does not belong to your account.",
+  "A seller has already started a private offer for this request. It cannot be changed or deleted.",
+  "This buyer request can no longer be changed or deleted.",
+];
+
 function isCustomerTranslationSource(sourcePath) {
   const relativePath = path.relative(root, sourcePath).split(path.sep).join("/");
   return customerUiFiles.has(relativePath) || customerApiFiles.has(relativePath);
@@ -763,6 +813,7 @@ for (const phrase of sellProducePhrases) addPhrase(phrase);
 for (const phrase of cartAndOrdersPhrases) addPhrase(phrase);
 for (const phrase of supportInboxPhrases) addPhrase(phrase);
 for (const phrase of myProfilePhrases) addPhrase(phrase);
+for (const phrase of mySubmissionsPhrases) addPhrase(phrase);
 for (const sourcePath of sourcePaths) {
   const source = fs.readFileSync(sourcePath, "utf8");
   sourceFile = ts.createSourceFile(
