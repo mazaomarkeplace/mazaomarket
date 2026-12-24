@@ -701,6 +701,9 @@ button.admin-account-status.is-license-unavailable { border: 0; font: inherit; c
 .menu-kicker, .section-kicker, .dialog-kicker { display: block; color: #859084; font-size: 9px; font-weight: 700; }
 .menu-popover > button { width: 100%; padding: 13px 0; display: flex; align-items: center; justify-content: space-between; border: 0; border-bottom: 1px solid #edf0eb; background: transparent; text-align: left; font-size: 13px; cursor: pointer; }
 .menu-popover > button:hover, .menu-popover > a:hover { color: #577962; }
+.menu-popover > .menu-action-button { min-height: 38px; justify-content: center; gap: 8px; margin-top: 9px; padding: 9px 12px; border: 1px solid var(--forest); border-radius: 3px; background: var(--forest); color: #fff; font-size: 12px; font-weight: 650; text-align: center; }
+.menu-popover > .menu-action-button:hover { border-color: #254c3f; background: #254c3f; color: #fff; }
+.menu-popover > .menu-action-button:disabled { opacity: .55; cursor: not-allowed; }
 .menu-popover > .menu-about-link { width: 100%; padding: 13px 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #edf0eb; color: inherit; font-size: 13px; text-decoration: none; }
 .menu-guide-group { border-bottom: 1px solid #edf0eb; }
 .menu-guide-group > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; color: inherit; font-size: 13px; list-style: none; cursor: pointer; }

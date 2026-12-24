@@ -7638,7 +7638,7 @@ export default function Marketplace() {
                   Help / Contact support{supportUnreadCount > 0 && <span className="staff-chat-unread-badge" aria-label={`${supportUnreadCount} unread support messages`}>{supportUnreadCount}</span>} <ArrowUpRight size={15} />
                 </button>
               </>}
-              <button type="button" onClick={() => openDialog("signout")}>
+              <button className="menu-action-button" type="button" onClick={() => openDialog("signout")}>
                 Sign out <ArrowUpRight size={15} />
               </button>
             </> : <>
@@ -7650,10 +7650,10 @@ export default function Marketplace() {
                   <Link href="/faq" onClick={() => setMenuOpen(false)}>Frequently Asked Questions <ArrowUpRight size={14} /></Link>
                 </div>
               </details>
-              <button type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>
+              <button className="menu-action-button" type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>
                 {accountCreationDisabled ? "Account creation suspended" : <>Create account <ArrowUpRight size={15} /></>}
               </button>
-              <button type="button" onClick={() => openDialog("signin")}>
+              <button className="menu-action-button" type="button" onClick={() => openDialog("signin")}>
                 Sign in <ArrowUpRight size={15} />
               </button>
             </>}
