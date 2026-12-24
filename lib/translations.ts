@@ -123,7 +123,10 @@ export function translateText(value: string, pairs: TranslationPair[]) {
 }
 
 function isExcluded(element: Element | null) {
-  return Boolean(element?.closest("[data-no-translate], input, textarea, select, script, style, [contenteditable='true']"));
+  return Boolean(
+    element?.closest("[data-no-translate], input, textarea, script, style, [contenteditable='true']") ||
+    (!element?.closest("option") && element?.closest("select")),
+  );
 }
 
 export function applyVisibleTranslations(root: HTMLElement, language: Language, pairs: TranslationPair[]) {
