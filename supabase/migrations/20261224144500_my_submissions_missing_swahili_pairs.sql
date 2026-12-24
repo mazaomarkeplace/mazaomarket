@@ -1,0 +1,51 @@
+begin;
+
+insert into public.translation_pairs (english_phrase, swahili_phrase)
+values
+  ('Pending items are waiting for required account eligibility checks and will publish automatically when eligible. Rejected items can be edited or deleted.', 'Bidhaa au matangazo yako yatawekwa sokoni kiotomatiki baada ya akaunti yako kukidhi vigezo vinavyohitajika. Unaweza kuhariri au kufuta mawasilisho yaliyokataliwa.'),
+  ('Pending items are waiting for admin review. Rejected items can be edited or deleted.', 'Mawasilisho yaliyosubilishwa yanasubuli kukaguliwa na msimamizi. Yaliyokataliwa yanaweza kuhaririwa au kufutwa.'),
+  ('Search submissions by product', 'Tafuta mawasilisho kwa bidhaa'),
+  ('Search submissions', 'Tafuta mawasilisho'),
+  ('Filter submissions', 'Chuja mawasilisho'),
+  ('All', 'Yote'),
+  ('Seller listing', 'Tangazo la muuzaji'),
+  ('Pending reason: {{value1}}', 'Sababu ya kusubirishwa: {{value1}}'),
+  ('Pending reason: Your submission is waiting for admin review.', 'Sababu ya kusubirishwa: Wasilisho lako linasubiri ukaguzi wa msimamizi.'),
+  ('Pending reason: To publish automatically, you still need: active account subscription.', 'Sababu ya kusubirishwa: Ili tangazo lako lichapishwe sokoni kiotomatiki, Akaunti yako inahitaji kwanza kulipiwa ada ya mwezi.'),
+  ('Pending reason: To publish automatically, you still need: approved trader licence.', 'Sababu ya kusubirishwa: Ili tangazo lako lichapishwe sokoni kiotomatiki, Akaunti yako inahitaji kwanza leseni ya mfanyabiashara.'),
+  ('Pending reason: To publish automatically, you still need: approved business licence.', 'Sababu ya kusubirishwa: Ili tangazo lako lichapishwe sokoni kiotomatiki, Akaunti yako inahitaji kwanza leseni ya biashara.'),
+  ('Pending reason: To publish automatically, you still need: approved trader licence, active account subscription.', 'Sababu ya kusubirishwa: Ili tangazo lako lichapishwe kiotomatiki, Akaunti yako inahitaji kwanza leseni ya mfanyabiashara na malipo ya ada ya mwezi.'),
+  ('Pending reason: To publish automatically, you still need: approved business licence, active account subscription.', 'Sababu ya kusubirishwa: Ili tangazo lako lichapishwe kiotomatiki, Akaunti yako inahitaji kwanza leseni ya biashara na malipo ya ada ya mwezi.'),
+  ('Pending reason: All account requirements are met. This submission will publish automatically.', 'Sababu ya kusubirishwa: Akaunti yako imekizi vigezo. Tangazo lako hili litachapishwa sokoni kiotomatiki.'),
+  ('Admin message: {{value1}}', 'Ujumbe wa msimamizi: {{value1}}'),
+  (U&'Loading submission\2026', U&'Inapakia wasilisho\2026'),
+  ('Edit', 'Hariri'),
+  (U&'Deleting\2026', U&'Inafuta\2026'),
+  ('You have no pending or rejected submissions.', 'Huna mawasilisho linalosubirishwa kukataliwa.'),
+  ('No submissions match your search and status filter.', 'Hakuna wasilisho linalolingana na utafutaji wako.'),
+  (U&'Showing {{value1}}\2013{{value2}} of {{value3}} submissions', U&'Inaonyesha {{value1}}\2013{{value2}} kati ya mawasilisho {{value3}}'),
+  ('Market price: {{value1}}', 'Bei ya soko: {{value1}}'),
+  (U&'Seller receives {{value1}} \00B7 Mazaomarket fee {{value2}} ({{value3}}% fee)', U&'Muuzaji anapokea {{value1}} \00B7 Tozo ya Mazaomarket {{value2}} ({{value3}}% tozo)'),
+  ('Permanently delete this produce listing for {{value1}}? Only an available listing that is not in a cart or order can be deleted. This cannot be undone.', 'Futa kabisa tangazo hili la mazao ya {{value1}}? Tangazo hai tu ambalo bado halijawekwa kwenye kikapu au halijawekewa oda ndilo linaloweza kufutwa.'),
+  ('Permanently delete this buyer request for {{value1}}? Only a request with no seller offer or purchase activity can be deleted. This cannot be undone.', 'Futa kabisa ombi hili la manunuzi la {{value1}}? Ombi lisilo na ofa ya muuzaji au shughuli ya ununuzi pekee ndilo linaweza kufutwa.'),
+  ('This submission is no longer available to edit.', 'Wasilisho hili haliwezi tena kuhaririwa.'),
+  ('This submission is still waiting for review and cannot be edited yet.', 'Wasilisho hili bado linasubiri ukaguzi na haliwezi kuhaririwa kwa sasa.'),
+  ('Could not load the latest submission. Please try again.', 'Haikuweza kupakia wasilisho la hivi karibuni. Tafadhali jaribu tena.'),
+  ('Sign in as the account that owns this post to delete it.', 'Ingia kwa kutumia akaunti inayomiliki chapisho hili ili kulifuta.'),
+  ('The post could not be deleted.', 'Chapisho halikuweza kufutwa.'),
+  ('The post was deleted, but its produce photo could not be removed from storage.', 'Chapisho limefutwa, lakini picha yake ya mazao haikuweza kuondolewa kwenye hifadhi.'),
+  ('The post was deleted, but its additional produce photos could not be removed from storage.', 'Chapisho limefutwa, lakini picha zake za ziada hazikuweza kuondolewa kwenye hifadhi.'),
+  ('The post was deleted, but its produce photo and additional produce photos could not be removed from storage.', 'Chapisho limefutwa, lakini picha yake kuu na picha zake za ziada hazikuweza kuondolewa kwenye hifadhi.'),
+  ('The post was deleted, but marketplace listings could not be refreshed.', 'Chapisho limefutwa, lakini matangazo ya soko hayakuweza kuonyeshwa upya.'),
+  ('Post permanently deleted.', 'Chapisho limefutwa kabisa.'),
+  ('This produce listing is in a buyer cart. It cannot be changed or deleted until it is removed from the cart.', 'Tangazo hili la mazao limo kwenye kikapu cha mnunuzi. Haliwezi kubadilishwa au kufutwa hadi liondolewe kwenye kikapu.'),
+  ('This produce listing is linked to an order and cannot be changed or deleted.', 'Tangazo hili la mazao lipo katika oda hivyo haliwezi kubadilishwa au kufutwa.'),
+  ('This produce listing is reserved or unavailable, so it cannot be changed or deleted.', 'Tangazo hili la mazao limehifadhiwa au halipatikani, hivyo haliwezi kubadilishwa au kufutwa.'),
+  ('This produce listing can no longer be changed or deleted.', 'Tangazo hili la mazao haliwezi tena kubadilishwa au kufutwa.'),
+  ('This buyer request no longer exists or does not belong to your account.', 'Ombi hili la manunuzi halipo tena au si la akaunti yako.'),
+  ('A seller has already started a private offer for this request. It cannot be changed or deleted.', 'Muuzaji tayari ameanzisha ofa binafsi kwa ombi hili. Haliwezi kubadilishwa au kufutwa.'),
+  ('This buyer request can no longer be changed or deleted.', 'Ombi hili la manunuzi haliwezi tena kubadilishwa au kufutwa.')
+on conflict (lower(btrim(english_phrase))) do update
+set swahili_phrase = excluded.swahili_phrase;
+
+commit;
