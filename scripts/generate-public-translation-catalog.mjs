@@ -154,6 +154,16 @@ const accountAccessPhrases = [
   "Signed in as {{value1}}.",
 ];
 
+const signOutDialogPhrases = [
+  "ACCOUNT",
+  "Close dialog",
+  "Sign out?",
+  "Are you sure you want to sign out?",
+  "Cancel",
+  "Sign out",
+  "Signing out…",
+];
+
 const submitRequestPhrases = [
   "Submit a request.",
   "Edit your request.",
@@ -1065,6 +1075,7 @@ const sourcePaths = listSourceFiles(sourceRoot);
 const marketplaceSourcePath = path.join(root, "app", "marketplace.tsx");
 for (const phrase of menuAndFooterPhrases) addPhrase(phrase);
 for (const phrase of accountAccessPhrases) addPhrase(phrase);
+for (const phrase of signOutDialogPhrases) addPhrase(phrase);
 for (const phrase of submitRequestPhrases) addPhrase(phrase);
 for (const phrase of sellProducePhrases) addPhrase(phrase);
 for (const phrase of cartAndOrdersPhrases) addPhrase(phrase);
