@@ -2774,7 +2774,7 @@ export default function Marketplace() {
   };
   useEffect(() => {
     const roots = Array.from(document.querySelectorAll<HTMLElement>(
-      ".market-shell, .modal-backdrop, .menu-popover, .site-footer",
+      ".market-shell, .modal-backdrop, .menu-popover, .site-footer, .gallery-viewer-backdrop",
     ));
     if (!roots.length) return;
     const observers = roots.map((root) => {
@@ -2791,7 +2791,7 @@ export default function Marketplace() {
       return observer;
     });
     return () => observers.forEach((observer) => observer.disconnect());
-  }, [language, translationPairs, role, dialog]);
+  }, [language, translationPairs, role, dialog, galleryViewer]);
   useEffect(() => {
     if (isSupabaseConfigured) {
       let active = true;
@@ -8401,20 +8401,20 @@ export default function Marketplace() {
             <div className={`user-account-record-details account-market-item${item.image ? "" : " has-no-image"}`}>
               {item.image && <button className="account-market-image" type="button" aria-label={`View ${item.produce} photos`} onClick={() => showSellerGallery(item)}><Image src={item.image} alt={`${item.produce} listing`} fill sizes="88px" unoptimized /></button>}
               <div className="account-market-details">
-                <p data-no-translate><strong>Available:</strong> {item.available_weight ?? item.weight} {formatWeightUnit(item.unit)}</p>
-                <p data-no-translate><strong>Min order:</strong> {item.minimum_purchase_weight ?? "1"} {formatWeightUnit(item.minimum_purchase_unit ?? item.unit)}</p>
-                {item.color && <p data-no-translate><strong>Variety:</strong> {item.color}</p>}
+                <p>{`Available: ${item.available_weight ?? item.weight} ${formatWeightUnit(item.unit)}`}</p>
+                <p>{`Min order: ${item.minimum_purchase_weight ?? "1"} ${formatWeightUnit(item.minimum_purchase_unit ?? item.unit)}`}</p>
+                {item.color && <p>{`Variety: ${item.color}`}</p>}
                 {item.comment && <p data-no-translate>{item.comment}</p>}
                 {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
               </div>
               <div className="account-market-summary">
-                <p data-no-translate><strong>Your price:</strong> {money(sellerBasePrice(item), item.currency)} per {formatWeightUnit(item.unit)}</p>
-                {!marketplaceTransactionsDisabled && <p data-no-translate><strong>Market price:</strong> {money(item.price, item.currency)} per {formatWeightUnit(item.unit)}</p>}
-                {!marketplaceTransactionsDisabled && item.platform_fee_rate ? <p data-no-translate><strong>Market fee:</strong> {money(sellerPlatformFeeAmount(item), item.currency)} ({(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%)</p> : null}
-                <p data-no-translate><strong>Location:</strong> {item.location}</p>
+                <p>{`Your price: ${money(sellerBasePrice(item), item.currency)} per ${formatWeightUnit(item.unit)}`}</p>
+                {!marketplaceTransactionsDisabled && <p>{`Market price: ${money(item.price, item.currency)} per ${formatWeightUnit(item.unit)}`}</p>}
+                {!marketplaceTransactionsDisabled && item.platform_fee_rate ? <p>{`Market fee: ${money(sellerPlatformFeeAmount(item), item.currency)} (${(item.platform_fee_rate * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%)`}</p> : null}
+                <p>{`Location: ${item.location}`}</p>
               </div>
               <div className="submission-actions account-market-actions">
-                <button className="account-market-action" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>View photos ({1 + (item.image_gallery?.filter(Boolean).length ?? 0)})</button>
+                <button className="account-market-action" type="button" disabled={!item.image} onClick={() => showSellerGallery(item)}>{`View photos (${1 + (item.image_gallery?.filter(Boolean).length ?? 0)})`}</button>
                 <button className="account-market-action" type="button" disabled={!item.can_manage || busyActions.has(marketPostActionKey("seller", item.id, "save")) || busyActions.has(marketPostActionKey("seller", item.id, "delete"))} onClick={() => void editMarketPost("seller", item)}>Edit listing</button>
                 <button className="account-market-action is-danger" type="button" disabled={!item.can_manage || busyActions.has(marketPostActionKey("seller", item.id, "save")) || busyActions.has(marketPostActionKey("seller", item.id, "delete"))} onClick={() => void withProgress(marketPostActionKey("seller", item.id, "delete"), () => deleteSubmission("seller", item))}>{busyActions.has(marketPostActionKey("seller", item.id, "delete")) ? "Deleting…" : "Delete permanently"}</button>
               </div>
@@ -8423,7 +8423,7 @@ export default function Marketplace() {
           {!busyActions.has("load-my-market-produce") && !accountMarketError && !myMarketProduce.length && <div className="empty-search">You have no approved produce listings on the market.</div>}
           {myMarketProduce.length > 0 && !visibleMarketProduce.length && <div className="empty-search">No listings match your search.</div>}
         </div>
-        {filteredMarketProduce.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredMarketProduce.length)} of {filteredMarketProduce.length} listings</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.market = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.market = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
+        {filteredMarketProduce.length > 0 && <div className="user-account-pagination"><span>{`Showing ${userAccountListStart + 1}–${Math.min(userAccountListStart + userAccountPageSize, filteredMarketProduce.length)} of ${filteredMarketProduce.length} listings`}</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.market = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>{`Page ${activeUserAccountPage} of ${userAccountPageCount}`}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.market = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
       {dialog === "my-wanted-produce" && <><div className="dialog-kicker">BUYING</div><h2 id="dialog-title">My buying requests</h2><p className="dialog-copy">Your approved requests on the market. Sellers with matching produce can send you offers.</p>
         <div className="user-account-panel-tools">
