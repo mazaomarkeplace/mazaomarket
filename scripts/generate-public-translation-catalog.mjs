@@ -260,6 +260,8 @@ const cartAndOrdersPhrases = [
   "The seller confirmed availability when sending this offer. Confirm your delivery details to create the order; the payment deadline starts after checkout.",
   "The seller confirmed availability with this offer. Confirming your delivery details starts the payment window.",
   "The seller will confirm availability after checkout.",
+  "1 cart item has been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.",
+  "{{value1}} cart items have been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.",
   "Seller’s offer — buyer should pay a total of:",
   "Private offer",
   "Private produce offer",

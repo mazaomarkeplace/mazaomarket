@@ -1691,7 +1691,9 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
             <p className="commerce-total"><strong><span>Cart total</span> ({data.cartItems.length} <span>{data.cartItems.length === 1 ? "item" : "items"}</span>)</strong> <strong className="commerce-cart-total-value">{amount(total, cartCurrency)}</strong></p>
             {marketplaceTransactionsDisabled && <p className="commerce-warning">New platform checkouts are paused. You can still manage existing orders and payment requests below.</p>}
             {!hasActiveSubscription && <div className="commerce-warning"><p>An active subscription is required to check out. Your cart is saved until you subscribe.</p><button className="button button-outline" type="button" onClick={onOpenSubscription}>View subscription options</button></div>}
-            {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{`${staleCartItemsCount} cart ${staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.`}</p>}
+            {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount === 1
+              ? "1 cart item has been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed."
+              : `${staleCartItemsCount} cart items have been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.`}</p>}
             {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
               <label className="field-label">Your name (Buyer)<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>

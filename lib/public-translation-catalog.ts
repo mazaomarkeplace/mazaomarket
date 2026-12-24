@@ -1,5 +1,6 @@
 export const publicTranslationPhrases = [
   "1 calendar day",
+  "1 cart item has been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.",
   "2 calendar days",
   "3 calendar days",
   "A NIN is already saved. Contact support if it needs correction.",
@@ -816,7 +817,7 @@ export const publicTranslationPhrases = [
   "selling history orders",
   "{{value1}} ({{value2}}/3 used)",
   "{{value1}} active",
-  "{{value1}} cart {{value2}} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.",
+  "{{value1}} cart items have been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.",
   "{{value1}} of {{value2}}",
   "{{value1}} pending or rejected submissions",
   "{{value1}} photo gallery",
