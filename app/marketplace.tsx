@@ -8117,7 +8117,10 @@ export default function Marketplace() {
                       </span>
                     </label>
                   </div>
-                  <button className="button button-dark form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create") || !termsAccepted || !privacySecurityAccepted}>{busyActions.has("account-create") ? "Creating account…" : <>Create account <ArrowUpRight size={16} /></>}</button>
+                  <button className="button account-access-submit form-submit" type="submit" disabled={accountCreationDisabled || busyActions.has("account-create") || !termsAccepted || !privacySecurityAccepted}>
+                    {busyActions.has("account-create") ? "Creating account…" : "Create account"}
+                    <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span>
+                  </button>
                 </form>
                 <p className="form-footnote create-account-email-note">We’ll email your username to the email address you provide.</p>
               </>}
@@ -8134,8 +8137,9 @@ export default function Marketplace() {
         <form className="form-stack" onSubmit={signIn}>
           <Field label="Username" name="username" required autoComplete="username" />
           <Field label="Password" name="password" type="password" required autoComplete="current-password" />
-          <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("account-signin")}>
-            {busyActions.has("account-signin") ? "Signing in…" : <>Sign in <ArrowUpRight size={16} /></>}
+          <button className="button account-access-submit form-submit" type="submit" disabled={busyActions.has("account-signin")}>
+            {busyActions.has("account-signin") ? "Signing in…" : "Sign in"}
+            <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span>
           </button>
         </form>
         <div className="account-dialog-actions signin-dialog-actions">
