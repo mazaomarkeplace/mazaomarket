@@ -2034,7 +2034,7 @@ h1, h2, h3, p { margin-top: 0; }
   .admin-brand span.staff-role-badge { display: block; max-width: 92px; }
   .admin-header-actions { gap: 7px; }
   .admin-account { max-width: 82px; }
-  .admin-header-actions .text-button { font-size: 10px; }
+  .admin-header-actions .button { min-height: 34px; padding: 0 9px; font-size: 10px; }
   .admin-menu-trigger { width: 38px; height: 38px; }
   .admin-header-staff .admin-account { max-width: 25vw; }
   .commerce-tabs { gap: 4px; padding: 4px; }
