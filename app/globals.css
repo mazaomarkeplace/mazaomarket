@@ -1595,6 +1595,9 @@ h1, h2, h3, p { margin-top: 0; }
 .switch-dialog { margin-top: 20px; padding: 0; color: #777f75; font-size: 10px; }
 .account-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 4px; }
 .account-dialog-actions .switch-dialog { margin-top: 0; white-space: nowrap; }
+.account-dialog-actions .switch-dialog:not(:disabled) { color: #355340; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.account-dialog-actions .switch-dialog:not(:disabled):hover { color: #203b2a; }
+.account-dialog-actions .switch-dialog:disabled { color: #777f75; cursor: not-allowed; text-decoration: none; }
 .signin-dialog-actions { flex-wrap: nowrap; gap: 12px; }
 .switch-dialog strong { color: #3b6448; }
 .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
