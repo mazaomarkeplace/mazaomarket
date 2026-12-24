@@ -38,6 +38,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-brand span.staff-role-badge { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-brand span.admin-brand-name { margin-left: 0; padding: 0; background: transparent; color: inherit; font-size: 11px; }
 .admin-header-actions { display: flex; align-items: center; gap: 18px; }
+.admin-header-actions .admin-signout-button { min-height: 32px; padding: 0 8px; font-size: 10px; }
 .admin-account { color: #717b70; font-size: 11px; }
 .admin-account strong, .admin-account small { display: block; }
 .admin-account strong { color: var(--ink); font-size: 11px; font-weight: 650; }
@@ -2034,7 +2035,7 @@ h1, h2, h3, p { margin-top: 0; }
   .admin-brand span.staff-role-badge { display: block; max-width: 92px; }
   .admin-header-actions { gap: 7px; }
   .admin-account { max-width: 82px; }
-  .admin-header-actions .button { min-height: 34px; padding: 0 9px; font-size: 10px; }
+  .admin-header-actions .admin-signout-button { min-height: 30px; padding: 0 7px; }
   .admin-menu-trigger { width: 38px; height: 38px; }
   .admin-header-staff .admin-account { max-width: 25vw; }
   .commerce-tabs { gap: 4px; padding: 4px; }
