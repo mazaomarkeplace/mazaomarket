@@ -1,0 +1,56 @@
+begin;
+
+insert into public.translation_pairs (english_phrase, swahili_phrase)
+values
+  ('cart', 'kikapu'),
+  ('offer', 'ofa'),
+  ('offers', 'ofa'),
+  ('buying active', 'Manunuzi yanayoendelea'),
+  ('selling active', 'Mauzo yanayoendelea'),
+  ('active buying orders', 'oda za manunuzi zinazoendelea'),
+  ('active selling orders', 'oda za mauzo zinazoendelea'),
+  ('buying history orders', 'historia ya manunuzi'),
+  ('selling history orders', 'historia ya mauzo'),
+  ('Cart total', 'Ndani ya kikapu'),
+  ('item', 'bidhaa'),
+  ('items', 'bidhaa'),
+  ('Checkout paused', 'Mchakato umesitishwa'),
+  ('An active subscription is required to check out. Your cart is saved until you subscribe.', 'Unahitaji akaunti iliyolipiwa ada ya mwezi ili kuendelea na mchakato. Kikapu chako kimehifadhiwa mpaka utakapo lipia ada ya akaunti.'),
+  ('View subscription options', 'Tazama machaguo ya ada za mwezi'),
+  ('No active buying orders match your search and status filter.', 'Hakuna oda za manunuzi zinazoendelea zinazolingana na utafutaji wako.'),
+  ('No active buying orders. Orders awaiting payment are in Cart.', 'Hakuna oda za manunuzi zinazoendelea. Oda zinazosubiri malipo ziko kwenye kikapu.'),
+  ('No active selling orders match your search and status filter.', 'Hakuna oda za mauzo zinazoendelea zinazolingana na utafutaji wako.'),
+  ('No active selling orders.', 'Hakuna oda za mauzo zinazoendelea.'),
+  ('Some older active orders are outside the recent list. Open Buying order history and load older orders to find them.', 'Baadhi ya oda za zamani hazipo kwenye orodha ya hivi karibuni. Fungua historia ya oda za manunuzi na utafute oda za zamani ili kuziona.'),
+  ('Some older active orders are outside the recent list. Open Selling order history and load older orders to find them.', 'Baadhi ya oda za zamani hazipo kwenye orodha ya hivi karibuni. Fungua historia ya oda za mauzo na utafute oda za zamani ili kuziona.'),
+  ('Close offer panel', 'Funga dirisha la ofa'),
+  ('New private-offer purchases are paused. You can still decline this offer.', 'Ununuzi wa ofa binafsi umesitishwa. Bado unaweza kukataa ofa hii.'),
+  ('Order total', 'Jumla ya oda'),
+  ('Ship this Order', 'Safirisha oda hii'),
+  ('Private offer sent, and the buyer was notified by email.', 'Ofa binafsi imetumwa, na mnunuzi amearifiwa kupitia barua pepe.'),
+  ('Private offer sent. The buyer’s email notification is queued for delivery or automatic retry.', 'Ofa binafsi imetumwa. Arifa ya barua pepe ya mnunuzi ipo kwenye foleni ya kutumwa au itajaribiwa tena kiotomatiki.'),
+  ('Cancel accepted offer', 'Ghairisha ofa iliyokubaliwa'),
+  ('Cancel this accepted offer and make your buyer request available for new offers again?', 'Ungependa kughairisha ofa hii iliyokubaliwa na kufanya ombi lako la mnunuzi liwe wazi kwaajili ya ofa mpya?'),
+  ('Clear all closed private offers from your view?', 'Ondoa ofa zote binafsi zilizokamilika kwenye orodha yako?'),
+  ('Close offer', 'Sitisha ofa'),
+  ('Close this private offer? No more offers or revised attempts can be sent.', 'Sitisha ofa hii binafsi? Hakuna ofa nyingine zitakazoweza kutumwa.'),
+  ('Delete this closed private offer from your view?', 'Ungependa kuondoa ofa hii binafsi iliyofungwa kwenye orodha yako?'),
+  ('Withdraw offer', 'Batilisha ofa'),
+  ('Withdraw this offer? The buyer will no longer be able to accept it.', 'Batilisha ofa hii? Mnunuzi hataweza tena kuikubali.'),
+  ('Confirm your delivery details to create the order. The seller must confirm availability before the payment window begins.', 'Thibitisha taarifa zako za anwani ili kuunda oda. Muuzaji lazima athibitishe uwepo wa bidhaa kabla ya muda wa malipo kuanza.'),
+  ('The seller confirmed availability when sending this offer. Confirm your delivery details to create the order; the payment deadline starts after checkout.', 'Muuzaji alithibitisha uwepo wa bidhaa alipotuma ofa hii. Thibitisha taarifa anuani yako ili kuunda oda; muda wa mwisho wa malipo utaanza baada ya mchakato huu.'),
+  ('The seller confirmed availability with this offer. Confirming your delivery details starts the payment window.', 'Muuzaji alithibitisha uwepo wa bidhaa hii. Muda wa malipo utaanza kuhesabiwa ukisha thibitisha anuani yako.'),
+  ('The seller will confirm availability after checkout.', 'Muuzaji atathibitisha uwepo wa bidhaa baada ya mchakato huu.'),
+  ('Seller’s offer — buyer should pay a total of:', 'Ofa ya muuzaji — mnunuzi anatakiwa kulipa jumla ya:'),
+  ('Private offer', 'Ofa binafsi'),
+  ('Private produce offer', 'Ofa binafsi ya mazao'),
+  ('Offer {{value1}} details', 'Taarifa za ofa {{value1}}'),
+  ('OFFERS AS BUYER', 'OFA KAMA MNUNUZI'),
+  ('OFFERS AS SELLER', 'OFA KAMA MUUZAJI'),
+  ('Send a new offer', 'Tuma ofa mpya'),
+  ('Send a revised offer', 'Tuma ofa iliyorekebishwa')
+on conflict (lower(btrim(english_phrase)))
+do update set
+  swahili_phrase = excluded.swahili_phrase;
+
+commit;

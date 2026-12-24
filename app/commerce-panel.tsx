@@ -1510,7 +1510,7 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
       </div>}
       {data.privateOffers.threads.length ? <div className="commerce-private-board">
         <details className="commerce-private-role-group" open>
-          <summary className="commerce-private-group-heading"><span><strong>Your offers as a buyer</strong><small>{visibleBuyerPrivateThreads.length} offer{visibleBuyerPrivateThreads.length === 1 ? "" : "s"}</small></span><span className="commerce-private-group-count">{visibleBuyerPrivateThreads.length}</span><span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span></summary>
+          <summary className="commerce-private-group-heading"><span><strong>Your offers as a buyer</strong><small>{visibleBuyerPrivateThreads.length} {visibleBuyerPrivateThreads.length === 1 ? "offer" : "offers"}</small></span><span className="commerce-private-group-count">{visibleBuyerPrivateThreads.length}</span><span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span></summary>
           <div className="commerce-private-card-list">
             {visibleBuyerPrivateThreads.map((thread) => { const latest = thread.offers[thread.offers.length - 1]; return <button type="button" className="commerce-private-card" key={thread.id} onClick={() => setSelectedPrivateThreadId(thread.id)}>
               {latest?.signed_image_url ? <Image className="commerce-private-card-image" src={latest.signed_image_url} alt={`${latest.produce_name} private offer`} width={90} height={90} unoptimized /> : <span className="commerce-private-card-image-placeholder" aria-hidden="true">M</span>}
@@ -1521,7 +1521,7 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
           {!visibleBuyerPrivateThreads.length && <p className="commerce-note">No offers received as a buyer match the current filter.</p>}
         </details>
         <details className="commerce-private-role-group" open>
-          <summary className="commerce-private-group-heading"><span><strong>Your offers as a seller</strong><small>{visibleSellerPrivateThreads.length} offer{visibleSellerPrivateThreads.length === 1 ? "" : "s"}</small></span><span className="commerce-private-group-count">{visibleSellerPrivateThreads.length}</span><span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span></summary>
+          <summary className="commerce-private-group-heading"><span><strong>Your offers as a seller</strong><small>{visibleSellerPrivateThreads.length} {visibleSellerPrivateThreads.length === 1 ? "offer" : "offers"}</small></span><span className="commerce-private-group-count">{visibleSellerPrivateThreads.length}</span><span className="commerce-disclosure-chevron" aria-hidden="true">⌄</span></summary>
           <div className="commerce-private-card-list">
             {visibleSellerPrivateThreads.map((thread) => { const latest = thread.offers[thread.offers.length - 1]; const remaining = Math.max(0, 3 - thread.attempt_count); return <button type="button" className="commerce-private-card" key={thread.id} onClick={() => setSelectedPrivateThreadId(thread.id)}>
               {latest?.signed_image_url ? <Image className="commerce-private-card-image" src={latest.signed_image_url} alt={`${latest.produce_name} private offer`} width={90} height={90} unoptimized /> : <span className="commerce-private-card-image-placeholder" aria-hidden="true">M</span>}
@@ -1535,12 +1535,12 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
     </section>}
     {activeTab === "cart" && <>
     <section className="commerce-section commerce-order-section">
-      <h3>My cart ({data.cartItems.length})</h3>
+      <h3><span>My cart</span> ({data.cartItems.length})</h3>
       {data.cartItems.length ? <div className="commerce-cart-layout">
           <div className="commerce-cart-items">
             <div className="commerce-cart-items-heading">
               <h4>Items to order</h4>
-              <span>{filteredCartItems.length} shown · {data.cartItems.length} total</span>
+              <span>{`${filteredCartItems.length} shown · ${data.cartItems.length} total`}</span>
             </div>
             <div className="commerce-order-tools commerce-order-tools-compact">
               <label className="commerce-order-search commerce-order-search-compact">
@@ -1688,10 +1688,10 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
                 <strong>{item.listing ? `${getCartQuantity(item)} ${formatWeightUnit(item.listing.unit)} · ${amount(getCartQuantity(item) * Number(item.listing.price), item.listing.currency)}` : "Unavailable"}</strong>
               </li>)}
             </ul>
-            <p className="commerce-total"><strong>Cart total ({data.cartItems.length} {data.cartItems.length === 1 ? "item" : "items"})</strong> <strong className="commerce-cart-total-value">{amount(total, cartCurrency)}</strong></p>
+            <p className="commerce-total"><strong><span>Cart total</span> ({data.cartItems.length} <span>{data.cartItems.length === 1 ? "item" : "items"}</span>)</strong> <strong className="commerce-cart-total-value">{amount(total, cartCurrency)}</strong></p>
             {marketplaceTransactionsDisabled && <p className="commerce-warning">New platform checkouts are paused. You can still manage existing orders and payment requests below.</p>}
             {!hasActiveSubscription && <div className="commerce-warning"><p>An active subscription is required to check out. Your cart is saved until you subscribe.</p><button className="button button-outline" type="button" onClick={onOpenSubscription}>View subscription options</button></div>}
-            {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount} cart {staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.</p>}
+            {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{`${staleCartItemsCount} cart ${staleCartItemsCount === 1 ? "item has" : "items have"} been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.`}</p>}
             {unavailableCartItemsCount > staleCartItemsCount && <p className="commerce-warning commerce-cart-unavailable-note">Update the selected quantity or remove unavailable items before submitting the order.</p>}
             <form className="commerce-checkout" onSubmit={checkout}>
               <label className="field-label">Your name (Buyer)<input className="text-input" required maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} /></label>
