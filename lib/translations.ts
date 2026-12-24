@@ -98,11 +98,22 @@ function createTranslator(pairs: TranslationPair[]) {
       return `${value.slice(0, start)}${preserveCase(phrase, translation)}${value.slice(start + phrase.length)}`;
     }
 
+    let matchedTemplate: TranslationTemplate | undefined;
+    let matchedValues: RegExpExecArray | undefined;
+    let matchedSpecificity = -1;
     for (const template of templates) {
       const match = template.matcher.exec(phrase);
       if (!match) continue;
-      const values = new Map(template.tokens.map((token, index) => [token, match[index + 1] ?? ""]));
-      const translated = preserveCase(template.englishPhrase, template.swahiliPhrase)
+      const specificity = template.englishPhrase.replace(translationTemplateTokenPattern, "").length;
+      if (specificity <= matchedSpecificity) continue;
+      matchedTemplate = template;
+      matchedValues = match;
+      matchedSpecificity = specificity;
+    }
+
+    if (matchedTemplate && matchedValues) {
+      const values = new Map(matchedTemplate.tokens.map((token, index) => [token, matchedValues[index + 1] ?? ""]));
+      const translated = preserveCase(matchedTemplate.englishPhrase, matchedTemplate.swahiliPhrase)
         .replace(translationTemplateTokenPattern, (token) => values.get(token.toLowerCase()) ?? token);
       return `${value.slice(0, start)}${translated}${value.slice(start + phrase.length)}`;
     }

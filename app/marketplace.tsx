@@ -8280,31 +8280,31 @@ export default function Marketplace() {
             <h3 id="subscription-payment-heading">Payment methods and instructions</h3>
             {subscriptionPaymentMethods.length ? <div className="commerce-payment-method-list">{subscriptionPaymentMethods.map((method, index) => <details className="commerce-payment-method" key={`${method.method}-${index}`}>
               <summary>{method.method}</summary>
-              {method.holderName && <span>Account holder name: <strong>{method.holderName}</strong></span>}
-              <span>Account number / payment number: <strong>{method.accountNumber}</strong></span>
+              {method.holderName && <span>{`Account holder name: ${method.holderName}`}</span>}
+              <span>{`Account number / payment number: ${method.accountNumber}`}</span>
             </details>)}</div> : <p>No payment methods have been added yet. Please check back later.</p>}
             {subscriptionPaymentInstructions && <div className="commerce-payment-general-instructions"><strong>Additional instructions</strong><p>{subscriptionPaymentInstructions}</p></div>}
           </section>
           {activeSubscription && <div className="user-subscription-status is-active">
-            <strong>Subscription active · {formatSubscriptionMonths(activeSubscription.months)}</strong>
-            <span>Started {formatTanzaniaDateTime(activeSubscription.starts_at)} Tanzania time · Expires {formatTanzaniaDateTime(activeSubscription.expires_at)} Tanzania time</span>
-            <span>Paid {money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}</span>
+            <strong>{`Subscription active · ${formatSubscriptionMonths(activeSubscription.months)}`}</strong>
+            <span>{`Started ${formatTanzaniaDateTime(activeSubscription.starts_at)} Tanzania time · Expires ${formatTanzaniaDateTime(activeSubscription.expires_at)} Tanzania time`}</span>
+            <span>{`Paid ${money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}`}</span>
           </div>}
           {scheduledSubscription && <div className="user-subscription-status is-scheduled">
-            <strong>Next subscription scheduled · {formatSubscriptionMonths(scheduledSubscription.months)}</strong>
-            <span>Starts {formatTanzaniaDateTime(scheduledSubscription.starts_at)} Tanzania time · Expires {formatTanzaniaDateTime(scheduledSubscription.expires_at)} Tanzania time</span>
-            <span>Your current subscription remains active until its expiry. Paid {money(Number(scheduledSubscription.amount).toFixed(scheduledSubscription.currency === "USD" ? 2 : 0), scheduledSubscription.currency)}.</span>
+            <strong>{`Next subscription scheduled · ${formatSubscriptionMonths(scheduledSubscription.months)}`}</strong>
+            <span>{`Starts ${formatTanzaniaDateTime(scheduledSubscription.starts_at)} Tanzania time · Expires ${formatTanzaniaDateTime(scheduledSubscription.expires_at)} Tanzania time`}</span>
+            <span>{`Your current subscription remains active until its expiry. Paid ${money(Number(scheduledSubscription.amount).toFixed(scheduledSubscription.currency === "USD" ? 2 : 0), scheduledSubscription.currency)}.`}</span>
           </div>}
           {pendingUserSubscription && <div className="user-subscription-status is-pending">
             <strong>Payment awaiting admin confirmation</strong>
-            <span>{formatSubscriptionMonths(pendingUserSubscription.months)} · {money(Number(pendingUserSubscription.amount).toFixed(pendingUserSubscription.currency === "USD" ? 2 : 0), pendingUserSubscription.currency)} · Requested {formatTanzaniaDateTime(pendingUserSubscription.requested_at)} Tanzania time</span>
-            {pendingUserSubscription.payment_reference && <span>Payment reference number: {pendingUserSubscription.payment_reference}</span>}
+            <span>{`${pendingUserSubscription.months} ${pendingUserSubscription.months === 1 ? "month" : "months"} · ${money(Number(pendingUserSubscription.amount).toFixed(pendingUserSubscription.currency === "USD" ? 2 : 0), pendingUserSubscription.currency)} · Requested ${formatTanzaniaDateTime(pendingUserSubscription.requested_at)} Tanzania time`}</span>
+            {pendingUserSubscription.payment_reference && <span>{`Payment reference number: ${pendingUserSubscription.payment_reference}`}</span>}
             <span>Your subscription period starts after the admin confirms the payment.</span>
           </div>}
           {!activeSubscription && !pendingUserSubscription && previousSubscription && <div className={`user-subscription-status is-${previousSubscription.status}`}>
             <strong>{previousSubscription.status === "expired" ? "Your subscription has expired" : "Subscription request rejected — you are not subscribed"}</strong>
-            {previousSubscription.status === "expired" && previousSubscription.expires_at && <span>It expired {formatTanzaniaDateTime(previousSubscription.expires_at)} Tanzania time.</span>}
-            {previousSubscription.status === "rejected" && previousSubscription.review_note && <span>Admin’s reason: {previousSubscription.review_note}</span>}
+            {previousSubscription.status === "expired" && previousSubscription.expires_at && <span>{`It expired ${formatTanzaniaDateTime(previousSubscription.expires_at)} Tanzania time.`}</span>}
+            {previousSubscription.status === "rejected" && previousSubscription.review_note && <span>{`Admin’s reason: ${previousSubscription.review_note}`}</span>}
             {previousSubscription.status === "rejected" && <span>The rejection ends that payment request. Submit a corrected request with a new payment reference and receipt.</span>}
           </div>}
           <div className="user-subscription-plan-list">
@@ -8326,7 +8326,7 @@ export default function Marketplace() {
                     ? "Awaiting confirmation"
                     : null;
               return <article className={`user-subscription-plan${isCurrentPlan ? " is-current" : ""}`} key={plan.id}>
-                <div className="user-subscription-plan-heading"><strong>{plan.months} month{plan.months === 1 ? "" : "s"}</strong>{planStatus && <span>{planStatus}</span>}</div>
+                <div className="user-subscription-plan-heading"><strong>{formatSubscriptionMonths(plan.months)}</strong>{planStatus && <span>{planStatus}</span>}</div>
                 <div className="user-subscription-prices"><span><strong>{money(Number(plan.price_tzs).toFixed(0), "TZS")}</strong></span>{showUsdOption && <span><strong>{money(Number(plan.price_usd).toFixed(2), "USD")}</strong></span>}</div>
                 <div className={`user-subscription-actions${showUsdOption ? "" : " is-single-option"}`}>
                   <button className="button button-dark" type="button" disabled={planLocked || busyActions.has(`subscription-request-${plan.id}`)} onClick={() => { setSelectedSubscriptionRequest({ planId: plan.id, currency: "TZS" }); setSubscriptionReceiptName(""); }}>{currentActive ? "Already subscribed" : hasValidScheduled ? "Already scheduled" : isPendingPlan ? "Awaiting confirmation" : "Choose plan"}</button>
@@ -8337,7 +8337,7 @@ export default function Marketplace() {
                   <form className="user-subscription-request-form" onSubmit={(event) => void requestSubscription(event, plan)}>
                   <input type="hidden" name="planId" value={plan.id} />
                   <input type="hidden" name="currency" value={selectedSubscriptionRequest.currency} />
-                  <p>After paying <strong>{money(Number(selectedSubscriptionRequest.currency === "USD" ? plan.price_usd : plan.price_tzs).toFixed(selectedSubscriptionRequest.currency === "USD" ? 2 : 0), selectedSubscriptionRequest.currency)}</strong>, enter the transaction reference and attach the receipt.</p>
+                  <p>{`After paying ${money(Number(selectedSubscriptionRequest.currency === "USD" ? plan.price_usd : plan.price_tzs).toFixed(selectedSubscriptionRequest.currency === "USD" ? 2 : 0), selectedSubscriptionRequest.currency)}, enter the transaction reference and attach the receipt.`}</p>
                   <label className="field-label">Payment reference number<input className="text-input" name="paymentReference" type="text" minLength={3} maxLength={120} required autoComplete="off" /></label>
                   <div className="field-label">
                     <span id={`subscription-receipt-label-${plan.id}`}>Payment receipt (PDF, JPEG, or PNG)</span>
