@@ -6688,6 +6688,11 @@ export default function Marketplace() {
                 {staffCanRefunds && <button className={activeAdminPanel === "buyer-refunds" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("buyer-refunds"); setAdminMenuOpen(false); }}>Buyer Refunds<span aria-label={`${staffBuyerRefundCount} buyer refunds due`}>{staffBuyerRefundCount}</span></button>}
                 {staffCan("delivery_confirmation") && <button className={activeAdminPanel === "delivery" ? "is-active" : ""} type="button" onClick={() => { setActiveAdminPanel("delivery"); setAdminMenuOpen(false); }}>Delivery confirmation<span aria-label={`${staffDeliveryConfirmationCount} shipments awaiting carrier delivery confirmation`}>{staffDeliveryConfirmationCount}</span></button>}
               </>}
+              <div className="admin-menu-signout">
+                <button className="button account-access-submit" type="button" onClick={() => { setAdminMenuOpen(false); setDialog("signout"); }}>
+                  Sign out <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span>
+                </button>
+              </div>
             </nav>
           </>}
         </div>
