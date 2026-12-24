@@ -701,9 +701,10 @@ button.admin-account-status.is-license-unavailable { border: 0; font: inherit; c
 .menu-kicker, .section-kicker, .dialog-kicker { display: block; color: #859084; font-size: 9px; font-weight: 700; }
 .menu-popover > button { width: 100%; padding: 13px 0; display: flex; align-items: center; justify-content: space-between; border: 0; border-bottom: 1px solid #edf0eb; background: transparent; text-align: left; font-size: 13px; cursor: pointer; }
 .menu-popover > button:hover, .menu-popover > a:hover { color: #577962; }
-.menu-popover > .menu-action-button { min-height: 38px; justify-content: center; gap: 8px; margin-top: 9px; padding: 9px 12px; border: 1px solid var(--forest); border-radius: 3px; background: var(--forest); color: #fff; font-size: 12px; font-weight: 650; text-align: center; }
-.menu-popover > .menu-action-button:hover { border-color: #254c3f; background: #254c3f; color: #fff; }
+.menu-popover > .menu-action-button { min-height: 38px; justify-content: space-between; gap: 8px; margin-top: 9px; padding: 5px 6px 5px 12px; border: 1px solid #dfe3db; border-radius: 19px; background: #f0f2ed; color: #345b3d; font-size: 12px; font-weight: 650; text-align: left; }
+.menu-popover > .menu-action-button:hover { border-color: #d3ddcc; background: #e8ece5; color: #254c3f; }
 .menu-popover > .menu-action-button:disabled { opacity: .55; cursor: not-allowed; }
+.menu-action-thumb { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center; border: 1px solid #d3ddcc; border-radius: 50%; background: #fff; color: #345b3d; box-shadow: 0 1px 3px #1e2c2012; }
 .menu-popover > .menu-about-link { width: 100%; padding: 13px 0; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #edf0eb; color: inherit; font-size: 13px; text-decoration: none; }
 .menu-guide-group { border-bottom: 1px solid #edf0eb; }
 .menu-guide-group > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; color: inherit; font-size: 13px; list-style: none; cursor: pointer; }
@@ -1452,7 +1453,6 @@ h1, h2, h3, p { margin-top: 0; }
 .account-type-description { color: #687368; font-size: 10px; line-height: 1.4; }
 .account-type-cta { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; padding: 6px 8px; border-radius: 3px; background: #526e58; color: #fff; font-size: 9px; font-weight: 700; line-height: 1; }
 .account-type-option:hover .account-type-cta { background: #3e5944; }
-.create-account-selected-copy strong { display: inline-block; padding: 2px 6px; border-radius: 3px; background: #e7efe6; color: #36583f; font-weight: 750; }
 .account-type-back { display: inline-flex; align-items: center; gap: 5px; margin: -7px 0 14px; padding: 4px 0; border: 0; background: transparent; color: #526e58; font: inherit; font-size: 10px; font-weight: 650; cursor: pointer; }
 .field-label { display: grid; gap: 6px; color: #465148; font-size: 10px; font-weight: 650; }
 .text-input { width: 100%; height: 40px; padding: 0 11px; border: 1px solid #d8ded5; border-radius: 2px; background: #fff; color: #263128; font-size: 11px; font-weight: 400; }

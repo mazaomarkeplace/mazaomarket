@@ -7639,7 +7639,7 @@ export default function Marketplace() {
                 </button>
               </>}
               <button className="menu-action-button" type="button" onClick={() => openDialog("signout")}>
-                Sign out <ArrowUpRight size={15} />
+                Sign out <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span>
               </button>
             </> : <>
               <Link className="menu-about-link" href="/about" onClick={() => setMenuOpen(false)}>About Mazaomarket <ArrowUpRight size={14} /></Link>
@@ -7651,10 +7651,11 @@ export default function Marketplace() {
                 </div>
               </details>
               <button className="menu-action-button" type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>
-                {accountCreationDisabled ? "Account creation suspended" : <>Create account <ArrowUpRight size={15} /></>}
+                {accountCreationDisabled ? "Account creation suspended" : "Create account"}
+                <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span>
               </button>
               <button className="menu-action-button" type="button" onClick={() => openDialog("signin")}>
-                Sign in <ArrowUpRight size={15} />
+                Sign in <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span>
               </button>
             </>}
             {siteContentLoaded && swahiliEnabled && <div className="menu-language">
@@ -8024,12 +8025,12 @@ export default function Marketplace() {
         {accountCreationDisabled
           ? <p className="dialog-copy">Account creation is suspended for now. Please try again later.</p>
           : <>
-            <p className={`dialog-copy${registrationAccountType ? " create-account-selected-copy" : ""}`}>{registrationAccountType
+            <p className="dialog-copy">{registrationAccountType
               ? registrationAccountType === "company"
-                ? <>Create your <strong>Company Account</strong> to buy, sell, or both.</>
+                ? "Create your Company Account to buy, sell, or both."
                 : registrationAccountType === "farmer_producer"
-                  ? <>Create your <strong>Farmer/Producer Account</strong>. A business licence is not required.</>
-                  : <>Create your <strong>Individual Trader Account</strong> to buy, sell, or both.</>
+                  ? "Create your Farmer/Producer Account. A business licence is not required."
+                  : "Create your Individual Trader Account to buy, sell, or both."
               : "Choose the type of account you want to create."}</p>
             {!registrationAccountType
               ? <div className="account-type-options">
@@ -8122,7 +8123,7 @@ export default function Marketplace() {
               </>}
             <div className="account-dialog-actions">
               <Link className="switch-dialog" href="/user-guide">Read the Buyer &amp; Seller Guide</Link>
-              <button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Already registered? <strong>Sign in</strong></button>
+              <button className="switch-dialog" type="button" onClick={() => setDialog("signin")}>Already registered? Sign in</button>
             </div>
           </>}
       </>}
@@ -8140,7 +8141,7 @@ export default function Marketplace() {
         <div className="account-dialog-actions signin-dialog-actions">
           <button className="switch-dialog" type="button" onClick={() => setDialog("forgot-password")}>Forgot your password?</button>
           <button className="switch-dialog" type="button" disabled={accountCreationDisabled} onClick={openAccountCreation}>
-            {accountCreationDisabled ? "Account creation is currently suspended" : <>New to the market? <strong>Create account</strong></>}
+            {accountCreationDisabled ? "Account creation is currently suspended" : "New to the market? Create account"}
           </button>
         </div>
       </>}
