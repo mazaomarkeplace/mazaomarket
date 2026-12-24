@@ -12,6 +12,7 @@ const customerUiFiles = new Set([
   "app/marketplace.tsx",
   "app/private-offer-form.tsx",
   "app/reset-password/reset-password-form.tsx",
+  "app/support-inbox.tsx",
   "app/welcome-hero.tsx",
 ]);
 const customerApiFiles = new Set([
@@ -25,6 +26,8 @@ const customerApiFiles = new Set([
   "app/api/commerce/route.ts",
   "app/api/marketplace-produce-stats/route.ts",
   "app/api/marketplace-offers/route.ts",
+  "app/api/support/[id]/route.ts",
+  "app/api/support/route.ts",
   "app/api/subscriptions/route.ts",
   "app/api/website-bank-information/route.ts",
   "app/api/website-certificates/route.ts",
@@ -270,6 +273,29 @@ const cartAndOrdersPhrases = [
   "OFFERS AS SELLER",
   "Send a new offer",
   "Send a revised offer",
+];
+
+const supportInboxPhrases = [
+  "Account",
+  "Subscription",
+  "Payment",
+  "Product listing",
+  "Order",
+  "Other",
+  "Open",
+  "Admin replied",
+  "Waiting for user",
+  "Resolved",
+  "Are you sure you want to submit this support request?",
+  "Permanently delete this support request, including all messages and attachments, for everyone? This cannot be undone.",
+  "Remove this support request from your inbox? Support staff will still be able to see it.",
+  "Permanently delete this message for everyone? This cannot be undone.",
+  "Permanently delete {{value1}} selected messages for everyone? This cannot be undone.",
+  "Hide this message from your inbox? Support staff will still be able to see it.",
+  "Hide {{value1}} selected messages from your inbox? Support staff will still be able to see them.",
+  "This support conversation is no longer available. The inbox has been refreshed.",
+  "This support request is no longer available.",
+  "This support conversation had already been deleted.",
 ];
 
 function isCustomerTranslationSource(sourcePath) {
@@ -609,6 +635,7 @@ for (const phrase of menuAndFooterPhrases) addPhrase(phrase);
 for (const phrase of submitRequestPhrases) addPhrase(phrase);
 for (const phrase of sellProducePhrases) addPhrase(phrase);
 for (const phrase of cartAndOrdersPhrases) addPhrase(phrase);
+for (const phrase of supportInboxPhrases) addPhrase(phrase);
 for (const sourcePath of sourcePaths) {
   const source = fs.readFileSync(sourcePath, "utf8");
   sourceFile = ts.createSourceFile(

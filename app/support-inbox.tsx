@@ -6,6 +6,7 @@ import Image from "next/image";
 import { LoaderCircle, Paperclip, Send } from "lucide-react";
 import { fetchWithWebsiteSession } from "@/lib/client-website-session";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { translateText, type Language, type TranslationPair } from "@/lib/translations";
 import { SUPPORT_INBOX_REALTIME_EVENT, type SupportInboxRealtimeChange } from "@/lib/support-realtime";
 import StaffTaskClaim from "./staff-task-claim";
 
@@ -83,7 +84,7 @@ function isMissingConversationResponse(response: Response, result: { error?: unk
   return response.status === 404 && result.error === "Conversation not found.";
 }
 
-export default function SupportInbox({ admin = false, staffClaims = false, onNotice, onUnreadCount }: { admin?: boolean; staffClaims?: boolean; onNotice: (message: string) => void; onUnreadCount?: (count: number) => void }) {
+export default function SupportInbox({ admin = false, staffClaims = false, language, translationPairs, onNotice, onUnreadCount }: { admin?: boolean; staffClaims?: boolean; language: Language; translationPairs: TranslationPair[]; onNotice: (message: string) => void; onUnreadCount?: (count: number) => void }) {
   const [threads, setThreads] = useState<SupportThread[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mobileConversationOpen, setMobileConversationOpen] = useState(false);
@@ -102,8 +103,10 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
   const [submittingRequest, setSubmittingRequest] = useState(false);
   const [submittingReply, setSubmittingReply] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [requestFiles, setRequestFiles] = useState<File[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(() => new Set());
+  const requestFileInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentUrlRefreshAt = useRef(new Map<string, number>());
   const selectedIdRef = useRef<string | null>(null);
@@ -130,6 +133,8 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
     if (notice) onNotice(notice);
     return true;
   }, [onNotice, updateSelectedId]);
+  const confirmSupportAction = (message: string) =>
+    window.confirm(language === "sw" ? translateText(message, translationPairs) : message);
 
   const getFreshAdminHeaders = useCallback(async (includeJson = false) => {
     const { data, error } = await getSupabaseBrowserClient().auth.getSession();
@@ -278,7 +283,7 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
   const submitTicket = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submittingRequest) return;
-    if (!window.confirm("Are you sure you want to submit this support request?")) return;
+    if (!confirmSupportAction("Are you sure you want to submit this support request?")) return;
 
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
@@ -288,6 +293,7 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not submit support request.");
       formElement.reset();
+      setRequestFiles([]);
       setCreating(false);
       await loadThreads();
       if (result.thread?.id) updateSelectedId(result.thread.id);
@@ -342,7 +348,7 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
     const confirmation = admin
       ? "Permanently delete this support request, including all messages and attachments, for everyone? This cannot be undone."
       : "Remove this support request from your inbox? Support staff will still be able to see it.";
-    if (!window.confirm(confirmation)) return;
+    if (!confirmSupportAction(confirmation)) return;
     deletingConversationIds.current.add(deletingId);
     try {
       const response = admin
@@ -378,11 +384,18 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
   };
   const deleteMessages = async (messageIds: string[]) => {
     if (!selectedId || !messageIds.length) return;
-    const itemLabel = messageIds.length === 1 ? "this message" : `${messageIds.length} selected messages`;
+    const isSingleMessage = messageIds.length === 1;
     const confirmation = admin
-      ? `Permanently delete ${itemLabel} for everyone? This cannot be undone.`
-      : `Hide ${itemLabel} from your inbox? Support staff will still be able to see them.`;
-    if (!window.confirm(confirmation)) return;
+      ? isSingleMessage
+        ? "Permanently delete this message for everyone? This cannot be undone."
+        : "Permanently delete {{value1}} selected messages for everyone? This cannot be undone."
+      : isSingleMessage
+        ? "Hide this message from your inbox? Support staff will still be able to see it."
+        : "Hide {{value1}} selected messages from your inbox? Support staff will still be able to see them.";
+    const translatedConfirmation = language === "sw"
+      ? translateText(confirmation, translationPairs)
+      : confirmation;
+    if (!window.confirm(translatedConfirmation.replace("{{value1}}", String(messageIds.length)))) return;
     try {
       const response = admin
         ? await fetch("/api/admin/support", {
@@ -476,7 +489,7 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
   const paginatedThreads = visibleThreads.slice((safePage - 1) * threadsPerPage, safePage * threadsPerPage);
   return <div className={`support-inbox${mobileConversationOpen ? " is-conversation-open" : ""}`}>
     <aside className="support-thread-list">
-      <div className="support-list-heading"><strong>{admin ? "Support inbox" : "Your support"}</strong>{!admin && <button className="button button-dark" type="button" onClick={() => { setCreating(true); updateSelectedId(null); setMobileConversationOpen(true); }}>New request</button>}</div>
+      <div className="support-list-heading"><strong>{admin ? "Support inbox" : "Your support"}</strong>{!admin && <button className="button button-dark" type="button" onClick={() => { setRequestFiles([]); if (requestFileInputRef.current) requestFileInputRef.current.value = ""; setCreating(true); updateSelectedId(null); setMobileConversationOpen(true); }}>New request</button>}</div>
       <div className="support-filter-toolbar">
         <label className="field-label">Status<select className="text-input" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="open">Open</option><option value="admin_replied">Admin replied</option><option value="pending_user">Waiting for user</option><option value="resolved">Resolved</option></select></label>
         <label className="field-label">{admin ? "Search user or request" : "Search request ID"}<input className="text-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={admin ? staffClaims ? "Name, username, or MM-ID" : "Name, user, email, or MM-ID" : "Enter ticket number"} /></label>
@@ -485,14 +498,24 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
         <label className="field-label">Sort<select className="text-input" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
       </div>
       <div className="support-thread-scroll">
-        {loading ? <p className="admin-empty">Loading…</p> : paginatedThreads.length ? paginatedThreads.map((item) => <button type="button" key={item.id} className={`support-thread${selectedId === item.id ? " is-selected" : ""}`} onClick={() => { setCreating(false); updateSelectedId(item.id); setSelectedMessageIds(new Set()); setMobileConversationOpen(true); }}><span><strong>{item.ticket_number}</strong><small>{item.category}</small></span><b>{item.subject}</b><em>{statusLabels[item.status] ?? item.status}</em>{(item.unread_count ?? 0) > 0 && <i>{item.unread_count} unread</i>}</button>) : <p className="admin-empty">No support conversations match these filters.</p>}
+        {loading ? <p className="admin-empty">Loading…</p> : paginatedThreads.length ? paginatedThreads.map((item) => <button type="button" key={item.id} className={`support-thread${selectedId === item.id ? " is-selected" : ""}`} onClick={() => { setCreating(false); updateSelectedId(item.id); setSelectedMessageIds(new Set()); setMobileConversationOpen(true); }}><span><strong>{item.ticket_number}</strong><small>{item.category}</small></span><b data-no-translate>{item.subject}</b><em>{statusLabels[item.status] ?? item.status}</em>{(item.unread_count ?? 0) > 0 && <i>{item.unread_count} unread</i>}</button>) : <p className="admin-empty">No support conversations match these filters.</p>}
       </div>
       {visibleThreads.length > 0 && <div className="support-pagination"><button type="button" className="button button-outline" onClick={() => setCurrentPage(Math.max(1, safePage - 1))} disabled={safePage <= 1}>Previous</button><span>Page {safePage} of {totalPages}</span><button type="button" className="button button-outline" onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))} disabled={safePage >= totalPages}>Next</button></div>}
     </aside>
     <section className="support-conversation">
-      {creating && !admin ? <form className="support-form form-stack" onSubmit={submitTicket}><button className="support-mobile-back" type="button" onClick={() => { setCreating(false); setMobileConversationOpen(false); }}>← Back to requests</button><div className="dialog-kicker">CONTACT ADMIN</div><h2>Create a support request</h2><label className="field-label">Category<select className="text-input" name="category" required><option value="">Choose a category</option>{["Account","Subscription","Payment","Product listing","Order","Other"].map((category) => <option key={category}>{category}</option>)}</select></label><label className="field-label">Subject<input className="text-input" name="subject" minLength={3} maxLength={160} required /></label><label className="field-label">Message<textarea className="text-input" name="message" rows={6} maxLength={5000} required /></label><label className="field-label">Attachments (optional)<input className="text-input" name="attachments" type="file" multiple accept="application/pdf,image/jpeg,image/png" /></label><p className="user-subscription-receipt-help">PDF, JPEG, or PNG. Maximum 4 MB per file.</p><div className="support-actions"><button className="button button-dark" type="submit" disabled={submittingRequest}>{submittingRequest ? "Submitting…" : "Submit request"}</button><button className="button button-outline" type="button" onClick={() => { setCreating(false); setMobileConversationOpen(false); }} disabled={submittingRequest}>Cancel</button></div></form>
+      {creating && !admin ? <form className="support-form form-stack" onSubmit={submitTicket}><button className="support-mobile-back" type="button" onClick={() => { setRequestFiles([]); setCreating(false); setMobileConversationOpen(false); }}>← Back to requests</button><div className="dialog-kicker">CONTACT ADMIN</div><h2>Create a support request</h2><label className="field-label">Category<select className="text-input" name="category" required><option value="">Choose a category</option>{["Account","Subscription","Payment","Product listing","Order","Other"].map((category) => <option key={category} value={category}>{category}</option>)}</select></label><label className="field-label">Subject<input className="text-input" name="subject" minLength={3} maxLength={160} required /></label><label className="field-label">Message<textarea className="text-input" name="message" rows={6} maxLength={5000} required /></label><div className="support-attachment-field"><span className="field-label">Attachments (optional)</span><label className="button button-outline staff-chat-attach-button" title="Attach a PDF, JPEG, or PNG"><Paperclip size={19} aria-hidden="true" /><span className="staff-chat-visually-hidden">Attach files</span><input ref={requestFileInputRef} className="staff-chat-file-input" name="attachments" type="file" multiple accept={supportAttachmentTypes} disabled={submittingRequest} onChange={(event) => {
+        const selectedFiles = Array.from(event.currentTarget.files ?? []);
+        const invalidFile = selectedFiles.find((file) => !supportAttachmentTypes.split(",").includes(file.type) || file.size < 1 || file.size > supportAttachmentSize);
+        if (invalidFile) {
+          onNotice("Attachments must be PDF, JPEG, or PNG and no larger than 4 MB.");
+          event.currentTarget.value = "";
+          setRequestFiles([]);
+          return;
+        }
+        setRequestFiles(selectedFiles);
+      }} /></label>{requestFiles.length > 0 && <div className="staff-chat-file-preview" aria-live="polite" data-no-translate>{requestFiles.map((file, index) => <span key={`${file.name}-${file.lastModified}-${index}`}>{file.name}</span>)}</div>}<p className="user-subscription-receipt-help">PDF, JPEG, or PNG. Maximum 4 MB per file.</p></div><div className="support-actions"><button className="button button-dark" type="submit" disabled={submittingRequest}>{submittingRequest ? "Submitting…" : "Submit request"}</button><button className="button button-outline" type="button" onClick={() => { setRequestFiles([]); if (requestFileInputRef.current) requestFileInputRef.current.value = ""; setCreating(false); setMobileConversationOpen(false); }} disabled={submittingRequest}>Cancel</button></div></form>
       : selectedId && thread ? <StaffTaskClaim type="support_thread" taskId={thread.id} enabled={admin && staffClaims} refreshOnMount={staffClaims} controlInChildren compact onNotice={onNotice}>{({ canAct, control }) => <>
-        <div className="support-detail-heading"><div><button className="support-mobile-back" type="button" onClick={() => setMobileConversationOpen(false)}>← Back to requests</button><span>{thread.ticket_number} · {thread.category}</span><div className="support-detail-subject-row"><h2>{thread.subject}</h2>{control}</div>{admin && thread.website_accounts && <small>{thread.website_accounts.display_name} · {thread.website_accounts.username}{staffClaims ? "" : ` · ${thread.website_accounts.email ?? ""}`}</small>}</div><span className={`support-status status-${thread.status}`}>{statusLabels[thread.status] ?? thread.status}</span></div>
+        <div className="support-detail-heading"><div><button className="support-mobile-back" type="button" onClick={() => setMobileConversationOpen(false)}>← Back to requests</button><span>{thread.ticket_number} · {thread.category}</span><div className="support-detail-subject-row"><h2 data-no-translate>{thread.subject}</h2>{control}</div>{admin && thread.website_accounts && <small data-no-translate>{thread.website_accounts.display_name} · {thread.website_accounts.username}{staffClaims ? "" : ` · ${thread.website_accounts.email ?? ""}`}</small>}</div><span className={`support-status status-${thread.status}`}>{statusLabels[thread.status] ?? thread.status}</span></div>
           <div className="support-message-list" role="log" aria-live="polite">
             {messages.length ? messages.map((message) => {
               const ownMessage = message.sender_type === (admin ? "admin" : "user");
@@ -505,10 +528,10 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
                   return next;
                 })} /> Select your message</label>}
                 <span>{message.sender_type === "admin" ? "Administrator" : admin ? thread.website_accounts?.display_name ?? "User" : "You"}</span>
-                <p>{message.message}</p>
+                <p data-no-translate>{message.message}</p>
                 {message.support_attachments?.map((attachment) => attachment.signed_url && (attachment.file_type.startsWith("image/")
-                  ? <a className="staff-chat-attachment staff-chat-image-attachment" key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer"><Image src={attachment.signed_url} width={240} height={180} unoptimized alt={attachment.file_name} /><span>{attachment.file_name}</span></a>
-                  : <a className="staff-chat-attachment" key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer">{attachment.file_name} <small>({Math.ceil(attachment.file_size / 1024)} KB)</small></a>))}
+                  ? <a className="staff-chat-attachment staff-chat-image-attachment" key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" data-no-translate><Image src={attachment.signed_url} width={240} height={180} unoptimized alt={attachment.file_name} /><span>{attachment.file_name}</span></a>
+                  : <a className="staff-chat-attachment" key={attachment.id} href={attachment.signed_url} target="_blank" rel="noreferrer" data-no-translate>{attachment.file_name} <small>({Math.ceil(attachment.file_size / 1024)} KB)</small></a>))}
                 <small className="staff-chat-message-footer">{new Date(message.created_at).toLocaleString()}
                   {ownMessage && <span className={`staff-chat-receipt${seenAt ? " is-seen" : ""}`} aria-label={seenAt ? "Seen" : "Sent"}>{seenAt ? "✓✓" : "✓"}</span>}
                 </small>
@@ -551,7 +574,7 @@ export default function SupportInbox({ admin = false, staffClaims = false, onNot
             </div>
             <small className="staff-chat-attachment-hint">Attach PDF, JPEG, or PNG files up to 4 MB each.</small>
           </form>
-        </>}</StaffTaskClaim> : <p className="support-empty">Select a conversation or {admin ? "choose one from the inbox." : "create a new support request."}</p>}
+        </>}</StaffTaskClaim> : <p className="support-empty">{admin ? "Select a conversation or choose one from the inbox." : "Select a conversation or create a new support request."}</p>}
     </section>
   </div>;
 }
