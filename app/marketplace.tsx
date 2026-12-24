@@ -3057,10 +3057,6 @@ export default function Marketplace() {
         }
         void hydrate(data.session);
       });
-      const interval = window.setInterval(() => {
-        if (document.visibilityState !== "visible") return;
-        void supabase.auth.getSession().then(({ data }) => hydrate(data.session));
-      }, 60_000);
       const refreshSession = async () => {
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
@@ -3072,7 +3068,6 @@ export default function Marketplace() {
       return () => {
         active = false;
         subscription.unsubscribe();
-        window.clearInterval(interval);
         removeResumeListener();
       };
     }
