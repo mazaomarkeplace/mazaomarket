@@ -664,6 +664,7 @@ export const publicTranslationPhrases = [
   "PRODUCT DETAILS",
   "Page {{value1}} of {{value2}}",
   "Paid {{value1}}",
+  "Password",
   "Password recovery is currently unavailable while user sign-in is not enabled.",
   "Password reset email is temporarily unavailable. Please try again later.",
   "Password reset is temporarily unavailable. Please try again later.",
