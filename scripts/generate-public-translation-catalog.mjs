@@ -474,6 +474,73 @@ const mySubmissionsPhrases = [
   "This buyer request can no longer be changed or deleted.",
 ];
 
+const myBuyingRequestsPhrases = [
+  "BUYING",
+  "My buying requests",
+  "Your approved requests on the market. Sellers with matching produce can send you offers.",
+  "Search your buying requests",
+  "Search produce or location",
+  "Loading your buying requests…",
+  "Temporarily unavailable",
+  "Looking to buy",
+  "Produce: {{value1}}",
+  "Quantity:",
+  "Offer:",
+  "Variety:",
+  "Other details:",
+  "Grade:",
+  "Location:",
+  "A seller has already started a private offer for this request.",
+  "Product name",
+  "Weight",
+  "Unit",
+  "Kilograms (kg)",
+  "Tons (t)",
+  "Variety (optional)",
+  "Grade (optional)",
+  "Other details (optional)",
+  "e.g. Unprocessed, dried, milled, or other relevant details",
+  "Total offer price",
+  "Currency",
+  "Saving…",
+  "Save changes",
+  "Cancel",
+  "Close editor",
+  "Edit request",
+  "Deleting…",
+  "Delete permanently",
+  "You have no approved buying requests.",
+  "No requests match your search.",
+  "Showing {{value1}}–{{value2}} of {{value3}} requests",
+  "Previous",
+  "Page {{value1}} of {{value2}}",
+  "Next",
+  "This request cannot be changed while it is involved in a purchase.",
+  "This post cannot be changed while it is involved in a purchase.",
+  "USD is disabled. Select TSh to update this request.",
+  "Enter valid request details, quantity, offer, currency, and location.",
+  "Buyer request updated.",
+  "Sign in as the account that owns this request to edit it.",
+  "The buyer request could not be updated.",
+  "The request was updated, but its details could not be displayed.",
+  "Buyer request updated, but marketplace listings could not be refreshed.",
+  "The request could not be updated. Please try again.",
+  "Only a buyer request can have its details updated here.",
+  "This buyer request no longer exists or does not belong to your account.",
+  "This buyer request can no longer be changed or deleted.",
+  "Permanently delete this buyer request for {{value1}}? Only a request with no seller offer or purchase activity can be deleted. This cannot be undone.",
+  "Could not load your approved market items.",
+  "The selected post type is invalid.",
+  "Sign in as the account that owns this post to delete it.",
+  "The post could not be deleted.",
+  "The post was deleted, but marketplace listings could not be refreshed.",
+  "Post permanently deleted.",
+  "Enter valid buyer request details.",
+  "Only an approved market request can be changed.",
+  "A seller has already started a private offer for this request. It cannot be changed or deleted.",
+  "Enter an offer within the supported range.",
+];
+
 function isCustomerTranslationSource(sourcePath) {
   const relativePath = path.relative(root, sourcePath).split(path.sep).join("/");
   return customerUiFiles.has(relativePath) || customerApiFiles.has(relativePath);
@@ -814,6 +881,7 @@ for (const phrase of cartAndOrdersPhrases) addPhrase(phrase);
 for (const phrase of supportInboxPhrases) addPhrase(phrase);
 for (const phrase of myProfilePhrases) addPhrase(phrase);
 for (const phrase of mySubmissionsPhrases) addPhrase(phrase);
+for (const phrase of myBuyingRequestsPhrases) addPhrase(phrase);
 for (const sourcePath of sourcePaths) {
   const source = fs.readFileSync(sourcePath, "utf8");
   sourceFile = ts.createSourceFile(

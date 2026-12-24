@@ -8433,15 +8433,15 @@ export default function Marketplace() {
         <div className="submission-list account-scroll-list user-account-records" ref={wantedListRef} onScroll={(event) => { accountListScroll.current.wanted = event.currentTarget.scrollTop; }}>
           {busyActions.has("load-my-wanted-produce") && !myWantedProduce.length && <div className="empty-search account-market-loading" role="status">Loading your buying requests…</div>}
           {visibleWantedProduce.map((item) => <details className="user-account-record user-buying-request-record" key={`wanted-produce-${item.id}`}>
-            <summary><span className="user-buying-request-summary"><span className={`submission-status ${item.marketplace_status === "temporarily_unavailable" ? "status-pending" : "status-approved"}`}>{item.marketplace_status === "temporarily_unavailable" ? "Temporarily unavailable" : "Looking to buy"}</span><strong data-no-translate><span className="user-buying-request-property-label">Produce:</span> <span className="user-buying-request-property-value">{item.produce}</span></strong></span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <summary><span className="user-buying-request-summary"><span className={`submission-status ${item.marketplace_status === "temporarily_unavailable" ? "status-pending" : "status-approved"}`}>{item.marketplace_status === "temporarily_unavailable" ? "Temporarily unavailable" : "Looking to buy"}</span><strong className="user-buying-request-property-value">{`Produce: ${item.produce}`}</strong></span><ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="user-account-record-details user-buying-request-details">
-              <dl className="user-buying-request-details-grid" data-no-translate>
-                <div><dt>Quantity:</dt><dd>{item.weight} {formatWeightUnit(item.unit)}</dd></div>
-                <div><dt>Offer:</dt><dd>{money(item.offer, item.currency)}</dd></div>
-                {item.color && <div><dt>Variety:</dt><dd>{item.color}</dd></div>}
-                {item.shape.trim() && <div><dt>Other details:</dt><dd>{item.shape}</dd></div>}
-                {item.quality && item.quality !== "Not specified" && <div><dt>Grade:</dt><dd>{item.quality}</dd></div>}
-                <div className="user-buying-request-location"><dt>Location:</dt><dd>{item.location}</dd></div>
+              <dl className="user-buying-request-details-grid">
+                <div><dt>Quantity:</dt><dd data-no-translate>{item.weight} {formatWeightUnit(item.unit)}</dd></div>
+                <div><dt>Offer:</dt><dd data-no-translate>{money(item.offer, item.currency)}</dd></div>
+                {item.color && <div><dt>Variety:</dt><dd data-no-translate>{item.color}</dd></div>}
+                {item.shape.trim() && <div><dt>Other details:</dt><dd data-no-translate>{item.shape}</dd></div>}
+                {item.quality && item.quality !== "Not specified" && <div><dt>Grade:</dt><dd data-no-translate>{item.quality}</dd></div>}
+                <div className="user-buying-request-location"><dt>Location:</dt><dd data-no-translate>{item.location}</dd></div>
               </dl>
               {!item.can_manage && item.manage_block_reason && <p>{item.manage_block_reason}</p>}
               {editingBuyerRequestId === item.id && <form className="buyer-request-edit-form form-stack" onSubmit={(event) => void saveBuyerRequestDetails(event, item)}>
@@ -8474,7 +8474,7 @@ export default function Marketplace() {
           {!busyActions.has("load-my-wanted-produce") && !accountMarketError && !myWantedProduce.length && <div className="empty-search">You have no approved buying requests.</div>}
           {myWantedProduce.length > 0 && !visibleWantedProduce.length && <div className="empty-search">No requests match your search.</div>}
         </div>
-        {filteredWantedProduce.length > 0 && <div className="user-account-pagination"><span>Showing {userAccountListStart + 1}–{Math.min(userAccountListStart + userAccountPageSize, filteredWantedProduce.length)} of {filteredWantedProduce.length} requests</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>Page {activeUserAccountPage} of {userAccountPageCount}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
+        {filteredWantedProduce.length > 0 && <div className="user-account-pagination"><span>{`Showing ${userAccountListStart + 1}–${Math.min(userAccountListStart + userAccountPageSize, filteredWantedProduce.length)} of ${filteredWantedProduce.length} requests`}</span><div><button className="button button-outline" type="button" disabled={activeUserAccountPage <= 1} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.max(1, page - 1)); }}>Previous</button><span>{`Page ${activeUserAccountPage} of ${userAccountPageCount}`}</span><button className="button button-outline" type="button" disabled={activeUserAccountPage >= userAccountPageCount} onClick={() => { accountListScroll.current.wanted = 0; setUserAccountListPage((page) => Math.min(userAccountPageCount, page + 1)); }}>Next</button></div></div>}
       </>}
       {dialog === "my-licenses" && role === "user" && websiteAccountType !== "farmer_producer" && <><div className="dialog-kicker">SELLER VERIFICATION</div><h2 id="dialog-title">Your licence</h2><p className="dialog-copy">{`An approved ${userLicenceLabel.toLowerCase()} is required to list produce or send private offers.`}</p><div className="certificate-options certificate-options-account">{(() => {
         const certificate = userLicence;
