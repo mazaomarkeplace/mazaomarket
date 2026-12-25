@@ -7826,7 +7826,7 @@ export default function Marketplace() {
                       ? "Loading contact…"
                       : canViewMarketplaceContacts
                         ? "Contact details unavailable"
-                        : "Contact details for active subscribers"}
+                        : "Contact for subscribers"}
                 </span>
                 : isOwnRequest
                   ? <span className="private-offer-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Requested by you</span>
