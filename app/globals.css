@@ -1398,6 +1398,10 @@ h1, h2, h3, p { margin-top: 0; }
 .user-guide-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid var(--line); color: #7b817a; font-size: 9px; font-weight: 700; letter-spacing: .08em; }
 .user-guide-back { color: var(--forest); font-size: 11px; letter-spacing: 0; text-decoration: none; }
 .user-guide-back:hover { text-decoration: underline; }
+.profile-panel-dialog-brand { margin-bottom: 10px; }
+.profile-panel-navigation { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+.profile-panel-back { padding: 0; border: 0; background: transparent; color: var(--forest); font: inherit; font-size: 11px; letter-spacing: 0; text-decoration: none; cursor: pointer; }
+.profile-panel-back:hover { text-decoration: underline; }
 .user-guide-header { padding: clamp(24px, 5vw, 48px) 0 28px; }
 .user-guide-header .dialog-kicker { margin: 0 0 8px; color: #738371; font-size: 9px; font-weight: 750; letter-spacing: .15em; }
 .user-guide-header h1 { margin: 0; color: var(--forest); font-family: var(--font-display), Georgia, serif; font-size: clamp(32px, 6vw, 52px); font-weight: 500; line-height: 1.08; }
