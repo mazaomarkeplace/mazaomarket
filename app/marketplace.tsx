@@ -167,6 +167,8 @@ type WebsiteAccountProfile = {
   company_name: string | null;
   email: string;
   phone: string | null;
+  email_edit_unlocked: boolean;
+  phone_edit_unlocked: boolean;
   delivery_country: string | null;
   delivery_region: string | null;
   delivery_district: string | null;
@@ -176,7 +178,7 @@ type MyProfileNinState =
   | { accountId: string; status: "loading" | "error" }
   | { accountId: string; status: "loaded"; value: string | null };
 type BuyerContactDetails = { buyer: string; location: string; email: string; phone: string };
-type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; middle_name?: string | null; sex?: "male" | "female" | "prefer_not_to_say" | null; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
+type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; middle_name?: string | null; sex?: "male" | "female" | "prefer_not_to_say" | null; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; email_edit_unlocked: boolean; phone_edit_unlocked: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
 type WebsiteDraft = { kind: "seller" | "buyer"; payload: Record<string, string | number>; image_path: string | null; image_url?: string; image_gallery_paths?: string[]; image_gallery_urls?: string[]; updated_at: string };
 type SalesLedgerTotals = Record<Currency, { transactions: number; grossSales: number; sellerAmount: number; marketplaceFee: number; subscriptionRevenue: number }>;
@@ -221,7 +223,8 @@ function parseWebsiteAccountProfile(value: unknown): WebsiteAccountProfile | nul
   const accountType = parseWebsiteAccountType(profile.account_type);
   if (typeof profile.id !== "string" || typeof profile.display_name !== "string" ||
     typeof profile.username !== "string" || !accountType ||
-    typeof profile.email !== "string") return null;
+    typeof profile.email !== "string" || typeof profile.email_edit_unlocked !== "boolean" ||
+    typeof profile.phone_edit_unlocked !== "boolean") return null;
   const optionalText = (field: unknown) => typeof field === "string" ? field : null;
   return {
     id: profile.id,
@@ -231,6 +234,8 @@ function parseWebsiteAccountProfile(value: unknown): WebsiteAccountProfile | nul
     company_name: optionalText(profile.company_name),
     email: profile.email,
     phone: optionalText(profile.phone),
+    email_edit_unlocked: profile.email_edit_unlocked,
+    phone_edit_unlocked: profile.phone_edit_unlocked,
     delivery_country: optionalText(profile.delivery_country),
     delivery_region: optionalText(profile.delivery_region),
     delivery_district: optionalText(profile.delivery_district),
@@ -1554,6 +1559,9 @@ export default function Marketplace() {
   const [sellerPriceUnit, setSellerPriceUnit] = useState<WeightUnit>("kg");
   const [websiteAccountProfile, setWebsiteAccountProfile] = useState<WebsiteAccountProfile | null>(null);
   const [myProfileNin, setMyProfileNin] = useState<MyProfileNinState | null>(null);
+  const [myProfileEmailDraft, setMyProfileEmailDraft] = useState("");
+  const [myProfilePhoneDraft, setMyProfilePhoneDraft] = useState("");
+  const [myProfileEmailVerificationSentTo, setMyProfileEmailVerificationSentTo] = useState("");
   const [buyerContactSource, setBuyerContactSource] = useState<"account" | "manual">("manual");
   const buyerManualContact = useRef<BuyerContactDetails | null>(null);
   const [sellerImageFileName, setSellerImageFileName] = useState("");
@@ -3312,13 +3320,45 @@ export default function Marketplace() {
   };
   const openMyProfile = async () => {
     try {
-      await loadWebsiteAccountProfile();
+      const profile = await loadWebsiteAccountProfile();
+      setMyProfileEmailDraft(profile.email);
+      setMyProfilePhoneDraft(profile.phone ?? "");
+      setMyProfileEmailVerificationSentTo("");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not load your account details.");
       return;
     }
     openDialog("my-profile");
     void loadMyProfileNin();
+  };
+  const updateMyProfileContact = async (event: FormEvent<HTMLFormElement>, field: "email" | "phone") => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const value = String(form.get("value") ?? "").trim();
+    await withProgress(`my-profile-${field}-edit`, async () => {
+      try {
+        const response = await fetchWithWebsiteSession("/api/auth/website-account/contact", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ field, value }),
+        });
+        const result = await readApiObject(response, "Account contact update");
+        if (!response.ok) throw new Error(getApiError(result, "Could not update your account details."));
+        if (field === "email") {
+          const sentTo = value.toLowerCase();
+          setMyProfileEmailVerificationSentTo(sentTo);
+          setNotice("A verification link was sent to your new email. Your account email will change after you confirm it.");
+        } else {
+          setWebsiteAccountProfile((current) => current?.id === userId
+            ? { ...current, phone: value, phone_edit_unlocked: false }
+            : current);
+          setMyProfilePhoneDraft(value);
+          setNotice("Your phone number was updated.");
+        }
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not update your account details.");
+      }
+    });
   };
   const loadMyProfileNin = async () => {
     if (!userId || websiteAccountType === "company") return;
@@ -5141,6 +5181,43 @@ export default function Marketplace() {
       setNotice(`Account ${account.username} ${isActive ? "activated" : "deactivated"}.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not update account.");
+    } finally {
+      setBusyAccountId(null);
+    }
+  };
+  const updateWebsiteAccountContactEditPermission = async (account: WebsiteAccount, field: "email" | "phone", unlocked: boolean) => {
+    const label = field === "email" ? "email address" : "phone number";
+    const confirmation = field === "email"
+      ? `Allow one email address change for ${account.username}? The new address must be verified.`
+      : `Allow one phone number change for ${account.username}? The permission locks after the user saves.`;
+    if (unlocked && !window.confirm(confirmation)) return;
+    setBusyAccountId(account.id);
+    try {
+      const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
+      if (!session) throw new Error("Admin session expired.");
+      const permissionField = field === "email" ? "email_edit_unlocked" : "phone_edit_unlocked";
+      const response = await fetch("/api/admin/website-accounts", {
+        method: "PATCH",
+        headers: { Authorization: ["Bearer", session.access_token].join(" "), "Content-Type": "application/json" },
+        body: JSON.stringify({ id: account.id, [permissionField]: unlocked }),
+      });
+      const result = await response.json();
+      if (response.status === 409) {
+        await refreshAdminAccounts();
+        setNotice(result.error ?? "This account was already claimed by another staff member. The account list has been refreshed.");
+        return;
+      }
+      if (!response.ok) throw new Error(result.error ?? `Could not update ${label} editing access.`);
+      await refreshAdminAccounts();
+      setNotice(unlocked
+        ? field === "email"
+          ? `One-time email edit enabled for ${account.username}.`
+          : `One-time phone edit enabled for ${account.username}.`
+        : field === "email"
+          ? `Email editing disabled for ${account.username}.`
+          : `Phone editing disabled for ${account.username}.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : `Could not update ${label} editing access.`);
     } finally {
       setBusyAccountId(null);
     }
@@ -7517,9 +7594,19 @@ export default function Marketplace() {
                     <span>Account Holder Name: {account.bank_account_holder_name}</span>
                     <span>Date Added: {new Date(account.bank_info_added_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })} Tanzania time</span>
                   </> : <span>No payout method saved.</span>}
-                  <div className="admin-account-control-row">
-                    <div><strong>One-time payout edit</strong><span>{account.bank_info_edit_unlocked ? "Enabled; automatically locks after the user saves." : "Disabled; the six-month lock applies."}</span></div>
-                    <button className={`admin-currency-switch${account.bank_info_edit_unlocked ? " is-on" : ""}`} type="button" role="switch" aria-checked={account.bank_info_edit_unlocked} aria-label={`Allow one payout information update for ${account.username}`} disabled={!canAct || busy || busyActions.has(`account-${account.id}-bank-edit`)} onClick={() => void withProgress(`account-${account.id}-bank-edit`, () => updateWebsiteAccountBankEditPermission(account, !account.bank_info_edit_unlocked))}><span /></button>
+                  <div className="admin-account-edit-permissions">
+                    <div className="admin-account-edit-permission">
+                      <div><strong>One-time payout edit</strong><span>{account.bank_info_edit_unlocked ? "Enabled; automatically locks after the user saves." : "Disabled; the six-month lock applies."}</span></div>
+                      <button className={`admin-currency-switch${account.bank_info_edit_unlocked ? " is-on" : ""}`} type="button" role="switch" aria-checked={account.bank_info_edit_unlocked} aria-label={`Allow one payout information update for ${account.username}`} disabled={!canAct || busy || busyActions.has(`account-${account.id}-bank-edit`)} onClick={() => void withProgress(`account-${account.id}-bank-edit`, () => updateWebsiteAccountBankEditPermission(account, !account.bank_info_edit_unlocked))}><span /></button>
+                    </div>
+                    <div className="admin-account-edit-permission">
+                      <div><strong>One-time email edit</strong><span>{account.email_edit_unlocked ? "Enabled; locks after the new email is verified." : "Disabled; an admin must enable it."}</span></div>
+                      <button className={`admin-currency-switch${account.email_edit_unlocked ? " is-on" : ""}`} type="button" role="switch" aria-checked={account.email_edit_unlocked} aria-label={`Allow one email address update for ${account.username}`} disabled={!canAct || busy || busyActions.has(`account-${account.id}-email-edit`)} onClick={() => void withProgress(`account-${account.id}-email-edit`, () => updateWebsiteAccountContactEditPermission(account, "email", !account.email_edit_unlocked))}><span /></button>
+                    </div>
+                    <div className="admin-account-edit-permission">
+                      <div><strong>One-time phone edit</strong><span>{account.phone_edit_unlocked ? "Enabled; automatically locks after the user saves." : "Disabled; an admin must enable it."}</span></div>
+                      <button className={`admin-currency-switch${account.phone_edit_unlocked ? " is-on" : ""}`} type="button" role="switch" aria-checked={account.phone_edit_unlocked} aria-label={`Allow one phone number update for ${account.username}`} disabled={!canAct || busy || busyActions.has(`account-${account.id}-phone-edit`)} onClick={() => void withProgress(`account-${account.id}-phone-edit`, () => updateWebsiteAccountContactEditPermission(account, "phone", !account.phone_edit_unlocked))}><span /></button>
+                    </div>
                   </div>
                 </div>
                 {account.subscription && <span className="admin-account-subscription-details">
@@ -8012,10 +8099,21 @@ export default function Marketplace() {
             <div><dt>Account type</dt><dd>{myProfileAccountTypeLabel}</dd></div>
             <div><dt>Email address</dt><dd>{myProfileAccount?.email
               ? <span data-no-translate>{myProfileAccount.email}</span>
-              : "Not available"}</dd></div>
+              : "Not available"}
+              {myProfileAccount?.email_edit_unlocked && <form className="profile-account-edit-form" onSubmit={(event) => void updateMyProfileContact(event, "email")}>
+                <label className="field-label">New email address<input className="text-input" name="value" type="email" autoComplete="email" maxLength={254} required value={myProfileEmailDraft} onChange={(event) => setMyProfileEmailDraft(event.target.value)} /></label>
+                <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("my-profile-email-edit")}>{busyActions.has("my-profile-email-edit") ? "Sending…" : "Send verification link"}</button>
+                {myProfileEmailVerificationSentTo === myProfileEmailDraft.trim().toLowerCase() && <small>A verification link was sent to your new email. Your account email will change after you confirm it.</small>}
+              </form>}
+            </dd></div>
             <div><dt>Phone number</dt><dd>{myProfileAccount?.phone
               ? <span data-no-translate>{myProfileAccount.phone}</span>
-              : "Not provided"}</dd></div>
+              : "Not provided"}
+              {myProfileAccount?.phone_edit_unlocked && <form className="profile-account-edit-form" onSubmit={(event) => void updateMyProfileContact(event, "phone")}>
+                <label className="field-label">New phone number<input className="text-input" name="value" type="tel" autoComplete="tel" maxLength={40} required value={myProfilePhoneDraft} onChange={(event) => setMyProfilePhoneDraft(event.target.value)} /></label>
+                <button className="button button-dark form-submit" type="submit" disabled={busyActions.has("my-profile-phone-edit")}>{busyActions.has("my-profile-phone-edit") ? "Saving…" : "Save phone number"}</button>
+              </form>}
+            </dd></div>
             {myProfileAccountType && myProfileAccountType !== "company" && myProfileNinValue && <div>
               <dt>Tanzania National Identification Number (NIN)</dt>
               <dd data-no-translate>{myProfileNinValue}</dd>

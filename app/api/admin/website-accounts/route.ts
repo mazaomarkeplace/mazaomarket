@@ -30,6 +30,8 @@ type WebsiteAccountRow = {
   bank_account_holder_name: string | null;
   bank_info_added_at: string | null;
   bank_info_edit_unlocked: boolean;
+  email_edit_unlocked: boolean;
+  phone_edit_unlocked: boolean;
   primary_payout_method?: {
     method_type: "bank" | "mobile_money" | "lipa_number";
     provider: string;
@@ -82,8 +84,8 @@ export async function GET(request: Request) {
     const admin = await getAdminClient(request, "accounts");
     if (!admin) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     const staff = await getStaffAccess(request, "accounts");
-    const accountColumns = "id, display_name, username, account_type, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked";
-    const adminAccountColumns = "id, display_name, username, account_type, middle_name, sex, company_name, company_registration_number, company_representative_name, delivery_country, delivery_region, delivery_district, delivery_address, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, nin";
+    const accountColumns = "id, display_name, username, account_type, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, email_edit_unlocked, phone_edit_unlocked";
+    const adminAccountColumns = "id, display_name, username, account_type, middle_name, sex, company_name, company_registration_number, company_representative_name, delivery_country, delivery_region, delivery_district, delivery_address, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, email_edit_unlocked, phone_edit_unlocked, nin";
     const accountClient = createTypedSupabaseAdminClient<WebsiteAccountNinDatabase>();
     const accountsQuery = staff
       ? accountClient.from("website_accounts").select(accountColumns).order("created_at", { ascending: false }).returns<WebsiteAccountRow[]>()
@@ -177,12 +179,45 @@ export async function PATCH(request: Request) {
     if (staff && !await ownsStaffTaskClaim(admin, staff.staffId, "website_account", id)) {
       return NextResponse.json({ error: "Claim this account before handling it." }, { status: 409 });
     }
-    const bankEditPermission = values.bank_info_edit_unlocked;
-    if (typeof bankEditPermission === "boolean") {
+    const permissionFields = ["bank_info_edit_unlocked", "email_edit_unlocked", "phone_edit_unlocked"] as const;
+    const requestedPermissionFields = permissionFields.filter((field) => Object.prototype.hasOwnProperty.call(values, field));
+    if (requestedPermissionFields.length > 1) {
+      return NextResponse.json({ error: "Choose one valid account edit permission." }, { status: 400 });
+    }
+    if (requestedPermissionFields.length === 1) {
+      const field = requestedPermissionFields[0];
+      const permissionValue = values[field];
+      if (typeof permissionValue !== "boolean") {
+        return NextResponse.json({ error: "Choose one valid account edit permission." }, { status: 400 });
+      }
+      const unlocked = permissionValue;
+      if (typeof values.is_active === "boolean") {
+        return NextResponse.json({ error: "Update one account setting at a time." }, { status: 400 });
+      }
+      if (field === "bank_info_edit_unlocked") {
+        const { data, error } = await admin.from("website_accounts")
+          .update({ bank_info_edit_unlocked: unlocked })
+          .eq("id", id)
+          .select("id, bank_info_edit_unlocked")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return NextResponse.json({ error: "Account not found." }, { status: 404 });
+        return NextResponse.json({ account: data });
+      }
+      if (field === "email_edit_unlocked") {
+        const { data, error } = await admin.from("website_accounts")
+          .update({ email_edit_unlocked: unlocked })
+          .eq("id", id)
+          .select("id, email_edit_unlocked")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return NextResponse.json({ error: "Account not found." }, { status: 404 });
+        return NextResponse.json({ account: data });
+      }
       const { data, error } = await admin.from("website_accounts")
-        .update({ bank_info_edit_unlocked: bankEditPermission })
+        .update({ phone_edit_unlocked: unlocked })
         .eq("id", id)
-        .select("id, bank_info_edit_unlocked")
+        .select("id, phone_edit_unlocked")
         .maybeSingle();
       if (error) throw error;
       if (!data) return NextResponse.json({ error: "Account not found." }, { status: 404 });

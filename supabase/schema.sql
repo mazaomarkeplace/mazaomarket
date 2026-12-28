@@ -15,6 +15,8 @@ create table if not exists public.website_accounts (
   username text not null unique check (username ~ '^MZ-[0-9]{4}$'),
   email text not null unique,
   phone text,
+  email_edit_unlocked boolean not null default false,
+  phone_edit_unlocked boolean not null default false,
   nin text,
   middle_name text,
   sex text,
@@ -29,6 +31,8 @@ create table if not exists public.website_accounts (
 
 alter table public.website_accounts
   add column if not exists account_type text not null default 'individual_trader',
+  add column if not exists email_edit_unlocked boolean not null default false,
+  add column if not exists phone_edit_unlocked boolean not null default false,
   add column if not exists company_name text,
   add column if not exists company_registration_number text,
   add column if not exists company_representative_name text,
@@ -67,6 +71,9 @@ alter table public.website_accounts
 create unique index if not exists website_accounts_company_registration_number_unique
   on public.website_accounts (lower(btrim(company_registration_number)))
   where account_type = 'company';
+
+create unique index if not exists website_accounts_email_case_insensitive_unique
+  on public.website_accounts (lower(btrim(email)));
 
 create table if not exists public.website_account_drafts (
   website_user_id uuid not null references public.website_accounts (id) on delete cascade,

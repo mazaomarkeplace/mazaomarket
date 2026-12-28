@@ -126,6 +126,9 @@ export async function POST(request: Request) {
       if (error?.code !== "23505") {
         return NextResponse.json({ error: "Account creation is temporarily unavailable." }, { status: 503 });
       }
+      if (error.message.includes("website_accounts_email_case_insensitive_unique")) {
+        return NextResponse.json({ error: "An account with this email already exists. Sign in instead." }, { status: 409 });
+      }
       if (error.message.includes("website_accounts_company_registration_number_unique")) {
         return NextResponse.json({ error: "A company account with this registration number already exists." }, { status: 409 });
       }

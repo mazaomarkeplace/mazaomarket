@@ -541,6 +541,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-account-control-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .admin-account-control-row > div { display: grid; gap: 3px; }
 .admin-account-control-row span { color: #738075; font-size: 11px; }
+.admin-account-edit-permissions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 5px; padding-top: 8px; border-top: 1px solid #e1e7de; }
+.admin-account-edit-permission { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.admin-account-edit-permission > div { display: grid; gap: 3px; min-width: 0; }
+.admin-account-edit-permission > div strong { color: #304b39; font-size: 9px; }
+.admin-account-edit-permission > div span { color: #738075; font-size: 9px; line-height: 1.35; }
+.admin-account-edit-permission > .admin-currency-switch { flex: 0 0 auto; }
 .admin-homepage-headline-speed > span { max-width: 260px; color: #778075; font-size: 10px; line-height: 1.5; }
 
 .admin-homepage-announcement-disclosure { border-top: 1px solid #e1e5dd; }
@@ -595,9 +601,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-account-counts strong { color: #3f5947; }
 .admin-account-bank-details { display: grid; gap: 4px; margin-top: 6px; padding: 9px 10px; border: 1px solid #e1e7de; background: #f8faf6; overflow-wrap: anywhere; }
 .admin-account-bank-details > strong { color: #304b39; font-size: 10px; }
-.admin-account-bank-details > .admin-account-control-row { margin-top: 5px; padding-top: 8px; border-top: 1px solid #e1e7de; }
-.admin-account-bank-details .admin-account-control-row > div strong { color: #304b39; font-size: 9px; }
-.admin-account-bank-details .admin-account-control-row > div span { font-size: 9px; }
 .admin-account-status-group { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .admin-account-status { padding: 5px 8px; font-size: 9px; font-weight: 700; }
 .admin-account-status.is-license-pending { background: #f5eddc; color: #806131; }
@@ -1438,8 +1441,14 @@ h1, h2, h3, p { margin-top: 0; }
 .profile-account-details .marketplace-product-details { border-top: 0; }
 .profile-account-details .marketplace-product-details > div { grid-template-columns: minmax(92px, 0.75fr) minmax(0, 1.25fr); padding: 8px 0; }
 .profile-account-details .marketplace-product-details dd { text-align: left; }
+.profile-account-edit-form { display: grid; gap: 7px; margin-top: 8px; }
+.profile-account-edit-form .field-label { font-size: 9px; }
+.profile-account-edit-form .text-input { min-height: 38px; padding: 8px 10px; font-size: 11px; }
+.profile-account-edit-form .button { min-height: 38px; padding: 8px 10px; font-size: 10px; }
+.profile-account-edit-form small { color: #647363; font-size: 9px; font-weight: 500; line-height: 1.5; }
 @media (max-width: 650px) {
   .marketplace-product-details dt, .marketplace-product-details dd { font-size: var(--marketplace-card-element-phone-size, 10px); }
+  .admin-account-edit-permissions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .form-stack { display: grid; gap: 14px; }
 .dispatch-time-field { display: grid; gap: 5px; }

@@ -58,14 +58,14 @@ async function getRecipientLanguage(admin: SupabaseClient, recipient: string) {
 
 export async function sendLocalizedEmail(
   admin: SupabaseClient,
-  options: { to: string; templateKey: EmailTemplateKey; values: EmailValues },
+  options: { to: string; templateKey: EmailTemplateKey; values: EmailValues; language?: "en" | "sw" },
 ) {
   const definition = emailTemplateCatalog[options.templateKey];
   if (!definition) throw new Error(`Unknown email template: ${options.templateKey}`);
 
   let subjectTemplate = definition.subject;
   let bodyTemplate = definition.body;
-  if (await getRecipientLanguage(admin, options.to) === "sw") {
+  if ((options.language ?? await getRecipientLanguage(admin, options.to)) === "sw") {
     const { data: translation, error } = await admin.from("email_template_translations")
       .select("swahili_subject, swahili_body")
       .eq("template_key", options.templateKey)

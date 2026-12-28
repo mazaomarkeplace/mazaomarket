@@ -194,6 +194,17 @@ Use this one-time link to choose a new Mazaomarket password. It expires in 30 mi
 
 If you did not request this, you can ignore this email.`,
   },
+  website_account_email_change: {
+    label: "Account: confirm email address change",
+    subject: "Confirm your new Mazaomarket email address",
+    body: `Hello {{displayName}},
+
+To confirm changing the email address on your Mazaomarket account, open this one-time link. It expires in 30 minutes:
+
+{{confirmationUrl}}
+
+Your account email will not change until you confirm. If you did not request this, ignore this message.`,
+  },
   staff_setup_invitation: {
     label: "Staff: setup link resent",
     subject: "Complete your Mazaomarket staff setup",
