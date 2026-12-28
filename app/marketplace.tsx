@@ -8219,7 +8219,7 @@ export default function Marketplace() {
                 </button>
                 <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("company")}>
                   <strong>Company Account</strong>
-                  <span className="account-type-description"><span>For companies engaged in agricultural produce trading.</span>{" "}<span>Requires a company name, TIN or BRELA registration number, and representative details.</span></span>
+                  <span className="account-type-description">For companies engaged in agricultural produce trading.</span>
                   <span className="account-type-cta">Choose this account <ArrowUpRight size={13} aria-hidden="true" /></span>
                 </button>
               </div>

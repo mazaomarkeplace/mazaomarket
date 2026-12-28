@@ -844,7 +844,6 @@ export const publicTranslationPhrases = [
   "Request date",
   "Requested by you",
   "Requests by produce",
-  "Requires a company name, TIN or BRELA registration number, and representative details.",
   "Reserved",
   "Reset your password.",
   "Resolved",
