@@ -1612,6 +1612,8 @@ export default function Marketplace() {
   const [sellerPriceUnit, setSellerPriceUnit] = useState<WeightUnit>("kg");
   const [websiteAccountProfile, setWebsiteAccountProfile] = useState<WebsiteAccountProfile | null>(null);
   const [myProfileNin, setMyProfileNin] = useState<MyProfileNinState | null>(null);
+  const [myProfileLoading, setMyProfileLoading] = useState(false);
+  const [myProfileError, setMyProfileError] = useState("");
   const [myAccountTypeChangeRequest, setMyAccountTypeChangeRequest] = useState<AccountTypeChangeRequest | null>(null);
   const [myAccountTypeChangeRequestStatus, setMyAccountTypeChangeRequestStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [myAccountTypeChangeRequestError, setMyAccountTypeChangeRequestError] = useState("");
@@ -3395,18 +3397,28 @@ export default function Marketplace() {
       setMyAccountTypeChangeRequestError(error instanceof Error ? error.message : "Could not load your account type change request.");
     }
   };
-  const openMyProfile = async () => {
+  const loadMyProfilePanel = async () => {
+    setMyProfileLoading(true);
+    setMyProfileError("");
+    setWebsiteAccountProfile(null);
+    setMyProfileNin(null);
+    setMyProfileEmailDraft("");
+    setMyProfilePhoneDraft("");
+    setMyProfileEmailVerificationSentTo("");
     try {
       const profile = await loadWebsiteAccountProfile();
       setMyProfileEmailDraft(profile.email);
       setMyProfilePhoneDraft(profile.phone ?? "");
-      setMyProfileEmailVerificationSentTo("");
+      setMyProfileLoading(false);
+      void loadMyProfileNin(profile.account_type, true);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not load your account details.");
-      return;
+      setMyProfileError(error instanceof Error ? error.message : "Could not load your account details.");
+      setMyProfileLoading(false);
     }
+  };
+  const openMyProfile = () => {
     openDialog("my-profile");
-    void loadMyProfileNin();
+    void loadMyProfilePanel();
     void loadMyAccountTypeChangeRequest();
   };
   const submitMyAccountTypeChangeRequest = async (event: FormEvent<HTMLFormElement>) => {
@@ -3492,10 +3504,10 @@ export default function Marketplace() {
       }
     });
   };
-  const loadMyProfileNin = async () => {
-    if (!userId || websiteAccountType === "company") return;
+  const loadMyProfileNin = async (accountType: WebsiteAccountType | null = websiteAccountType, force = false) => {
+    if (!userId || !accountType || accountType === "company") return;
     const current = myProfileNin?.accountId === userId ? myProfileNin : null;
-    if (current?.status === "loading" || current?.status === "loaded") return;
+    if (!force && (current?.status === "loading" || current?.status === "loaded")) return;
     setMyProfileNin({ accountId: userId, status: "loading" });
     try {
       const response = await fetchWithWebsiteSession("/api/auth/website-account/profile", { cache: "no-store" });
@@ -3505,9 +3517,8 @@ export default function Marketplace() {
         throw new Error("Could not load your account details.");
       }
       setMyProfileNin({ accountId: userId, status: "loaded", value: result.nin });
-    } catch (error) {
+    } catch {
       setMyProfileNin({ accountId: userId, status: "error" });
-      setNotice(error instanceof Error ? error.message : "Could not load your account details.");
     }
   };
   const openListing = async (type: "sell" | "buy") => {
@@ -8294,10 +8305,17 @@ export default function Marketplace() {
       {dialog === "my-profile" && role === "user" && <>
         <div className="dialog-kicker">YOUR ACCOUNT</div>
         <h2 id="dialog-title">My Profile</h2>
-        <p className="dialog-copy">{websiteAccountType === "farmer_producer" ? "Manage your bank details and subscription." : "Manage your bank details, subscription, and licence."}</p>
+        {!myProfileLoading && !myProfileError && <p className="dialog-copy">{myProfileAccountType === "farmer_producer" ? "Manage your bank details and subscription." : "Manage your bank details, subscription, and licence."}</p>}
         <section className="profile-account-details" aria-labelledby="profile-account-details-heading">
           <h3 id="profile-account-details-heading">Account details</h3>
-          <dl className="marketplace-product-details">
+          {myProfileLoading
+            ? <p role="status">Loading…</p>
+            : myProfileError
+              ? <div className="account-type-change-error" role="alert">
+                <p>{myProfileError}</p>
+                <button className="button button-outline" type="button" onClick={() => void loadMyProfilePanel()}>Try again</button>
+              </div>
+              : <dl className="marketplace-product-details">
             <div><dt>Account name</dt><dd data-no-translate>{myProfileAccountName}</dd></div>
             <div><dt>Username</dt><dd data-no-translate>{myProfileAccount?.username ?? user}</dd></div>
             <div><dt>Account type</dt><dd>{myProfileAccountTypeLabel}</dd></div>
@@ -8322,7 +8340,16 @@ export default function Marketplace() {
               <dt>Tanzania National Identification Number (NIN)</dt>
               <dd data-no-translate>{myProfileNinValue}</dd>
             </div>}
+            {myProfileAccountType && myProfileAccountType !== "company" && myProfileNinForAccount?.status === "loading" && <div>
+              <dt>Tanzania National Identification Number (NIN)</dt>
+              <dd role="status">Loading…</dd>
+            </div>}
+            {myProfileAccountType && myProfileAccountType !== "company" && myProfileNinForAccount?.status === "error" && <div>
+              <dt>Tanzania National Identification Number (NIN)</dt>
+              <dd><span>Could not load your account details.</span><button className="button button-outline" type="button" onClick={() => void loadMyProfileNin(myProfileAccountType, true)}>Try again</button></dd>
+            </div>}
           </dl>
+          }
         </section>
         <section className="account-type-change-panel" aria-labelledby="account-type-change-heading">
           <h3 id="account-type-change-heading">Request account type change</h3>
@@ -8350,7 +8377,7 @@ export default function Marketplace() {
               {busyActions.has("account-type-change-request-cancel") ? "Cancelling request…" : "Cancel request"}
             </button>}
           </>}
-          {myAccountTypeChangeRequestStatus === "loaded" && myAccountTypeChangeRequest?.status !== "pending" && <>
+          {myAccountTypeChangeRequestStatus === "loaded" && myAccountTypeChangeRequest?.status !== "pending" && !myProfileLoading && !myProfileError && <>
             {!myAccountTypeChangeFormOpen && <button className="button button-outline" type="button" onClick={() => {
               setMyAccountTypeChangeTarget("");
               setMyAccountTypeChangeReason("");
@@ -8410,7 +8437,7 @@ export default function Marketplace() {
         <div className="form-stack">
           <button className="button button-outline form-submit" type="button" onClick={() => setDialog("bank-information")}>My bank details <ArrowUpRight size={15} /></button>
           <button className="button button-outline form-submit" type="button" onClick={() => { setDialog("subscription"); void loadUserSubscriptions(); }}>Subscription <ArrowUpRight size={15} /></button>
-          {websiteAccountType !== "farmer_producer" && <button className="button button-outline form-submit" type="button" onClick={() => void openAccountLicences()}>My licence <ArrowUpRight size={15} /></button>}
+          {!myProfileLoading && !myProfileError && myProfileAccountType !== "farmer_producer" && <button className="button button-outline form-submit" type="button" onClick={() => void openAccountLicences()}>My licence <ArrowUpRight size={15} /></button>}
         </div>
       </>}
       {dialog === "seller-market-edit" && editingMarketPost && <>
