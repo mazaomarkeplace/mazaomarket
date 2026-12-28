@@ -872,6 +872,47 @@ function getApiError(result: Record<string, unknown>, fallback: string) {
   return typeof result.error === "string" ? result.error : fallback;
 }
 
+async function fetchPublicApiObjectWithRetry(
+  url: string,
+  endpointLabel: string,
+  options: { cache?: RequestCache; timeoutMs?: number; signal?: AbortSignal } = {},
+) {
+  let lastError: Error = new Error(`Could not load ${endpointLabel}.`);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (options.signal?.aborted) throw new Error(`${endpointLabel} request was cancelled.`);
+    let response: Response | null = null;
+    const controller = new AbortController();
+    const abortFromParent = () => controller.abort();
+    options.signal?.addEventListener("abort", abortFromParent, { once: true });
+    const timeoutId = window.setTimeout(() => controller.abort(), options.timeoutMs ?? 18_000);
+    try {
+      response = await fetch(url, {
+        cache: options.cache ?? "no-store",
+        signal: controller.signal,
+      });
+      if (response.status === 304) return { notModified: true };
+      const result = await readApiObject(response, endpointLabel);
+      if (!response.ok) {
+        const error = new Error(getApiError(result, `Could not load ${endpointLabel}.`));
+        if (response.status !== 408 && response.status < 500) throw error;
+        lastError = error;
+        if (attempt === 1) throw error;
+      } else {
+        return result;
+      }
+    } catch (error) {
+      if (response && response.status !== 408 && response.status < 500) throw error;
+      lastError = error instanceof Error ? error : new Error(`Could not load ${endpointLabel}.`);
+      if (options.signal?.aborted || attempt === 1) throw lastError;
+    } finally {
+      window.clearTimeout(timeoutId);
+      options.signal?.removeEventListener("abort", abortFromParent);
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 350 + Math.random() * 250));
+  }
+  throw lastError;
+}
+
 async function getSignedProduceImageUrl(
   supabase: ReturnType<typeof getSupabaseBrowserClient>,
   imagePath: string,
@@ -1203,6 +1244,8 @@ export default function Marketplace() {
   const [marketHours, setMarketHours] = useState<MarketHoursSchedule>(defaultMarketHours);
   const [marketHoursDraft, setMarketHoursDraft] = useState<MarketHoursSchedule>(defaultMarketHours);
   const [marketHoursLoaded, setMarketHoursLoaded] = useState(!isSupabaseConfigured);
+  const [marketHoursHasSnapshot, setMarketHoursHasSnapshot] = useState(false);
+  const marketHoursLastSuccessAt = useRef<number | null>(null);
   const marketHoursDraftDirty = useRef(false);
   const [marketIsOpen, setMarketIsOpen] = useState(!isSupabaseConfigured);
   const [currentMarketHours, setCurrentMarketHours] = useState<string | null>(null);
@@ -2498,11 +2541,16 @@ export default function Marketplace() {
     let active = true;
     let translationsLoaded = false;
     let siteContentLoadedOnce = false;
-    const refreshTranslations = async () => {
+    const refreshTranslations = async (forceFresh = false) => {
       try {
-        const response = await fetch("/api/translations", { cache: "no-store" });
-        const result = await readApiObject(response, "Language translations");
-        if (!response.ok) throw new Error(getApiError(result, "Could not load language translations."));
+        const url = forceFresh ? `/api/translations?refresh=${Date.now()}` : "/api/translations";
+        const result = await fetchPublicApiObjectWithRetry(url, "Language translations", {
+          cache: forceFresh ? "no-store" : "default",
+        });
+        if (result.notModified === true) {
+          if (active) translationsLoaded = true;
+          return;
+        }
         if (!Array.isArray(result.translations)) throw new Error("Language translations returned an invalid response.");
         if (active) {
           translationsLoaded = true;
@@ -2514,11 +2562,12 @@ export default function Marketplace() {
         }
       }
     };
-    const refreshSiteContent = async () => {
+    const refreshSiteContent = async (forceFresh = false) => {
       try {
-        const response = await fetch("/api/site-content", { cache: "no-store" });
-        const result = await readApiObject(response, "Homepage and language settings");
-        if (!response.ok) throw new Error(getApiError(result, "Could not load homepage and language settings."));
+        const url = forceFresh ? `/api/site-content?refresh=${Date.now()}` : "/api/site-content";
+        const result = await fetchPublicApiObjectWithRetry(url, "Homepage and language settings", {
+          cache: forceFresh ? "no-store" : "default",
+        });
         const nextWelcomeHeroSettings = parsePublicWelcomeHeroSettings(result.welcomeHeroSettings);
         const nextMarketplaceCardAppearance = parseMarketplaceCardAppearanceSettings(result.marketplaceCardAppearance);
         if (typeof result.swahiliEnabled !== "boolean" || typeof result.accountCreationDisabled !== "boolean" || typeof result.nonAdminSignInDisabled !== "boolean" || typeof result.marketplaceTransactionsDisabled !== "boolean" || typeof result.marketplaceContactDetailsEnabled !== "boolean" || typeof result.homepageAnnouncement !== "string" || typeof result.welcomeHeroHidden !== "boolean" || !nextWelcomeHeroSettings ||
@@ -2579,20 +2628,24 @@ export default function Marketplace() {
     };
     let refreshInFlight = false;
     let refreshQueued = false;
+    let refreshQueuedForceFresh = false;
     let realtimeRefreshTimeout: number | null = null;
-    const refreshAll = async () => {
+    const refreshAll = async (forceFresh = false) => {
       if (refreshInFlight) {
         refreshQueued = true;
+        refreshQueuedForceFresh ||= forceFresh;
         return;
       }
       refreshInFlight = true;
       try {
-        await Promise.all([refreshTranslations(), refreshSiteContent()]);
+        await Promise.all([refreshTranslations(forceFresh), refreshSiteContent(forceFresh)]);
       } finally {
         refreshInFlight = false;
         if (active && refreshQueued) {
+          const queuedForceFresh = refreshQueuedForceFresh;
           refreshQueued = false;
-          void refreshAll();
+          refreshQueuedForceFresh = false;
+          void refreshAll(queuedForceFresh);
         }
       }
     };
@@ -2601,7 +2654,7 @@ export default function Marketplace() {
       realtimeRefreshTimeout = window.setTimeout(() => {
         realtimeRefreshTimeout = null;
         window.dispatchEvent(new Event("translation-catalog-changed"));
-        void refreshAll();
+        void refreshAll(true);
       }, 300);
     };
     void refreshAll();
@@ -2623,7 +2676,7 @@ export default function Marketplace() {
       }
     }, 60_000);
     const removeResumeListener = onBrowserResume(() => {
-      void refreshAll();
+      void refreshAll(true);
     });
     return () => {
       active = false;
@@ -2744,15 +2797,16 @@ export default function Marketplace() {
     let active = true;
     let boundaryTimer: number | undefined;
     let marketHoursController: AbortController | null = null;
+    const staleGraceMs = 90_000;
     const refreshMarketHours = async () => {
       if (marketHoursController) return;
       const controller = new AbortController();
       marketHoursController = controller;
-      const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
       try {
-        const response = await fetch("/api/market-hours", { cache: "no-store", signal: controller.signal });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error ?? "Could not load market hours.");
+        const result = await fetchPublicApiObjectWithRetry("/api/market-hours", "Market hours", {
+          timeoutMs: 12_000,
+          signal: controller.signal,
+        });
         const schedule = result.schedule as MarketHoursSchedule;
         if (!Array.isArray(schedule?.openDays) || !schedule.openDays.length ||
           schedule.openDays.some((day) => !Number.isInteger(day) || day < 0 || day > 6) ||
@@ -2765,6 +2819,7 @@ export default function Marketplace() {
           throw new Error("Market hours settings are invalid.");
         }
         if (!active) return;
+        marketHoursLastSuccessAt.current = Date.now();
         if (boundaryTimer !== undefined) window.clearTimeout(boundaryTimer);
         if (result.nextTransitionAt) {
           const delay = Date.parse(result.nextTransitionAt) - Date.now() + 250;
@@ -2773,6 +2828,7 @@ export default function Marketplace() {
           }
         }
         setMarketHours(schedule);
+        setMarketHoursHasSnapshot(true);
         if (!marketHoursDraftDirty.current) setMarketHoursDraft(schedule);
         setMarketIsOpen(result.isOpen);
         setCurrentMarketHours(result.currentHours);
@@ -2782,13 +2838,13 @@ export default function Marketplace() {
       } catch (error) {
         if (!active) return;
         if (boundaryTimer !== undefined) window.clearTimeout(boundaryTimer);
-        setMarketIsOpen(false);
-        setCurrentMarketHours(null);
-        setNextMarketOpenAt(null);
+        const lastSuccessAt = marketHoursLastSuccessAt.current;
+        if (lastSuccessAt === null || Date.now() - lastSuccessAt > staleGraceMs) {
+          setMarketIsOpen(false);
+        }
         setMarketHoursError(error instanceof Error ? error.message : "Could not verify market hours.");
         setMarketHoursLoaded(true);
       } finally {
-        window.clearTimeout(timeoutId);
         if (marketHoursController === controller) marketHoursController = null;
       }
     };
@@ -4267,7 +4323,9 @@ export default function Marketplace() {
           !(result.nextOpenAt === null || typeof result.nextOpenAt === "string")) {
           throw new Error("The saved market hours response is invalid.");
         }
+        marketHoursLastSuccessAt.current = Date.now();
         setMarketHours(savedSchedule);
+        setMarketHoursHasSnapshot(true);
         setMarketHoursDraft(savedSchedule);
         setMarketHoursLoaded(true);
         setMarketIsOpen(result.isOpen);
@@ -4302,7 +4360,9 @@ export default function Marketplace() {
         if (!savedSchedule || typeof savedSchedule.manuallyClosed !== "boolean" || typeof result.isOpen !== "boolean") {
           throw new Error("The manual market closure response is invalid.");
         }
+        marketHoursLastSuccessAt.current = Date.now();
         setMarketHours(savedSchedule);
+        setMarketHoursHasSnapshot(true);
         setMarketHoursDraft(savedSchedule);
         setMarketIsOpen(result.isOpen);
         setCurrentMarketHours(result.currentHours);
@@ -7078,7 +7138,7 @@ export default function Marketplace() {
             <div><div className="dialog-kicker">MARKETPLACE SETTINGS</div><h1 id="admin-market-hours-heading">Market hours</h1><p>Set a recurring weekly schedule. Produce listings and buyer requests are visible only while the market is open.</p></div>
           </div>
           <div className="admin-market-hours-status" aria-live="polite">
-            <div><span>MARKET STATUS</span><strong className={marketHoursLoaded && marketIsOpen ? "is-open" : "is-closed"}>
+            <div><span>MARKET STATUS</span><strong className={marketHoursLoaded && !marketHoursError && marketIsOpen ? "is-open" : "is-closed"}>
               {!marketHoursLoaded ? "Checking schedule…" : marketHoursError ? "Unavailable" : marketIsOpen ? "Open" : "Closed"}
             </strong></div>
             <small>{marketHoursLoaded && !marketHoursError && marketHours.manuallyClosed
@@ -7089,13 +7149,13 @@ export default function Marketplace() {
           </div>
           <div className="admin-market-manual-control">
             <div><strong>Close market manually</strong><span>{marketHours.manuallyClosed ? "The market is closed now, regardless of saved hours." : "When off, the market follows the saved weekly schedule."}</span></div>
-            <button className={`admin-currency-switch${marketHours.manuallyClosed ? " is-on" : ""}`} type="button" role="switch" aria-checked={marketHours.manuallyClosed} aria-label="Close market manually" disabled={!marketHoursLoaded || busyActions.has("market-hours-setting")} onClick={() => void updateManualMarketClosure(!marketHours.manuallyClosed)}><span /></button>
+            <button className={`admin-currency-switch${marketHours.manuallyClosed ? " is-on" : ""}`} type="button" role="switch" aria-checked={marketHours.manuallyClosed} aria-label="Close market manually" disabled={!marketHoursLoaded || Boolean(marketHoursError) || busyActions.has("market-hours-setting")} onClick={() => void updateManualMarketClosure(!marketHours.manuallyClosed)}><span /></button>
           </div>
           <div className="admin-listing-fee-editor admin-market-hours-editor">
             <fieldset className="admin-market-days">
               <legend>Days open</legend>
               <div>{marketWeekdays.map(({ day, label }) => <label key={day}>
-                <input type="checkbox" checked={marketHoursDraft.openDays.includes(day)} disabled={!marketHoursLoaded || busyActions.has("market-hours-setting")}
+                <input type="checkbox" checked={marketHoursDraft.openDays.includes(day)} disabled={!marketHoursLoaded || Boolean(marketHoursError) || busyActions.has("market-hours-setting")}
                   onChange={(event) => setMarketHoursDraft((current) => {
                     const openDays = event.target.checked
                       ? [...current.openDays, day].sort((a, b) => a - b)
@@ -7115,7 +7175,7 @@ export default function Marketplace() {
                 { field: "closeTime", id: "market-close-time", label: "Closing time", value: marketHoursDraft.closeTime },
               ] as const).map(({ field, id, label, value }) => {
                 const [hour, minute] = value.split(":");
-                const disabled = !marketHoursLoaded || busyActions.has("market-hours-setting");
+                const disabled = !marketHoursLoaded || Boolean(marketHoursError) || busyActions.has("market-hours-setting");
                 return <fieldset className="admin-market-time-control" key={field} disabled={disabled}>
                   <legend>{label} (Tanzania)</legend>
                   <div className="admin-market-time-selects">
@@ -7140,28 +7200,28 @@ export default function Marketplace() {
             </div>
             <p>Enter times using the 24-hour clock (00:00–23:59) in East Africa Time (Africa/Dar_es_Salaam). If opening and closing times are the same, the market stays open all day on selected days. A closing time earlier than opening time means the market closes the following day.</p>
             <div className="admin-listing-fee-actions">
-              <button className="button button-dark" type="button" disabled={!marketHoursLoaded || busyActions.has("market-hours-setting") || !marketHoursChanged}
+              <button className="button button-dark" type="button" disabled={!marketHoursLoaded || Boolean(marketHoursError) || busyActions.has("market-hours-setting") || !marketHoursChanged}
                 onClick={() => void updateMarketHours()}>
                 {busyActions.has("market-hours-setting") ? "Saving…" : "Save"}
               </button>
-              <button className="button button-outline" type="button" disabled={!marketHoursLoaded || busyActions.has("market-hours-setting") || !marketHoursChanged}
+              <button className="button button-outline" type="button" disabled={!marketHoursLoaded || Boolean(marketHoursError) || busyActions.has("market-hours-setting") || !marketHoursChanged}
                 onClick={cancelMarketHoursEdit}>Cancel</button>
             </div>
           </div>
           <div className="admin-listing-fee-current admin-market-hours-current" aria-live="polite">
             <div className="admin-listing-fee-current-heading">
               <div><span>SAVED SETTING</span><h2>Weekly schedule</h2></div>
-              <span className={`admin-listing-fee-status${marketHoursLoaded && marketIsOpen ? "" : " is-closed"}`}>
+              <span className={`admin-listing-fee-status${marketHoursLoaded && !marketHoursError && marketIsOpen ? "" : " is-closed"}`}>
                 {!marketHoursLoaded ? "Checking" : marketHoursError ? "Unavailable" : marketIsOpen ? "Open now" : "Closed now"}
               </span>
             </div>
-            {marketHoursLoaded ? <>
+            {marketHoursHasSnapshot ? <>
               <strong className="admin-market-hours-summary">{marketWeekdays.filter(({ day }) => marketHours.openDays.includes(day)).map(({ label }) => label).join(", ")}</strong>
               <small>{marketHours.openTime}–{marketHours.closeTime} Tanzania time (24-hour clock)</small>
               <small>{marketHours.updatedAt
                 ? `Updated on ${new Date(marketHours.updatedAt).toLocaleString()}`
                 : "Update date and time unavailable"}</small>
-            </> : <small>Loading saved schedule…</small>}
+            </> : <small>{marketHoursError || "Loading saved schedule…"}</small>}
           </div>
         </section>}
         {canOpenReviewPanel && <>

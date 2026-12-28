@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getAdminClient } from "@/lib/admin-auth";
+import { createApiRequestDiagnostics } from "@/lib/api-request-diagnostics";
 import { getCurrentMarketHoursLabel, getNextMarketOpening, getNextMarketTransition, isMarketOpenAt, MARKET_TIME_ZONE, type MarketHoursSchedule } from "@/lib/market-hours";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -36,6 +37,7 @@ function responseForSchedule(schedule: MarketHoursSchedule) {
 }
 
 export async function GET() {
+  const diagnostics = createApiRequestDiagnostics("/api/market-hours");
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10_000);
   try {
@@ -46,16 +48,16 @@ export async function GET() {
       .abortSignal(controller.signal)
       .single();
     if (error) throw error;
-    return NextResponse.json(responseForSchedule(scheduleFromRow(data)), {
+    return diagnostics.attach(NextResponse.json(responseForSchedule(scheduleFromRow(data)), {
       headers: { "Cache-Control": "no-store" },
-    });
+    }));
   } catch (error) {
-    if (!controller.signal.aborted) console.error("Could not load the market hours schedule.", error);
-    return NextResponse.json({
+    diagnostics.logFailure(controller.signal.aborted ? "market_hours_timeout" : "load_market_hours", error);
+    return diagnostics.attach(NextResponse.json({
       error: controller.signal.aborted
         ? "Market hours are taking too long to load. Please try again."
         : "Could not load the market hours schedule.",
-    }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }, { status: 503, headers: { "Cache-Control": "no-store" } }));
   } finally {
     clearTimeout(timeoutId);
   }

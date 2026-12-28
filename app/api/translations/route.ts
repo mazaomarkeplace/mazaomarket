@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
+import { createApiRequestDiagnostics } from "@/lib/api-request-diagnostics";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 
-export const revalidate = 0;
-
-export async function GET() {
+export async function GET(request: Request) {
+  const diagnostics = createApiRequestDiagnostics("/api/translations");
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -21,16 +22,31 @@ export async function GET() {
       translations.push(...(data ?? []));
       if (!data || data.length < pageSize) break;
     }
-    return NextResponse.json({ translations }, {
-      headers: { "Cache-Control": "no-store" },
+    const body = JSON.stringify({ translations });
+    const etag = `"${createHash("sha256").update(body).digest("hex")}"`;
+    const forceRefresh = new URL(request.url).searchParams.has("refresh");
+    const cacheControl = forceRefresh
+      ? "private, no-store"
+      : "public, max-age=0, s-maxage=30, stale-while-revalidate=30";
+    const headers = { "Cache-Control": cacheControl, ETag: etag };
+    const ifNoneMatch = request.headers.get("if-none-match");
+    const etagMatches = !forceRefresh && ifNoneMatch?.split(",").some((tag) => {
+      const normalizedTag = tag.trim();
+      return normalizedTag === "*" || normalizedTag === etag || normalizedTag === `W/${etag}`;
     });
+    if (etagMatches) {
+      return diagnostics.attach(new NextResponse(null, { status: 304, headers }));
+    }
+    return diagnostics.attach(new NextResponse(body, {
+      headers: { ...headers, "Content-Type": "application/json; charset=utf-8" },
+    }));
   } catch (error) {
-    console.error("Could not load language translations.", error);
-    return NextResponse.json({
+    diagnostics.logFailure(controller.signal.aborted ? "translations_timeout" : "load_translations", error);
+    return diagnostics.attach(NextResponse.json({
       error: controller.signal.aborted
         ? "Language translations are taking too long to load. Please try again."
         : "Could not load language translations.",
-    }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }, { status: 503, headers: { "Cache-Control": "no-store" } }));
   } finally {
     clearTimeout(timeoutId);
   }

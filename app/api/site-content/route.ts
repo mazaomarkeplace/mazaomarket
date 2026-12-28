@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { createApiRequestDiagnostics } from "@/lib/api-request-diagnostics";
 import { parseMarketplaceCardAppearanceSettings } from "@/lib/marketplace-card-settings";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { addWelcomeHeroImageUrls, parseWelcomeHeroSettings, WELCOME_HERO_BUCKET } from "@/lib/welcome-hero";
@@ -7,6 +8,7 @@ import { addWelcomeHeroImageUrls, parseWelcomeHeroSettings, WELCOME_HERO_BUCKET 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const diagnostics = createApiRequestDiagnostics("/api/site-content");
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -22,7 +24,7 @@ export async function GET() {
     const marketplaceCardAppearance = parseMarketplaceCardAppearanceSettings(settings.marketplace_card_appearance);
     if (!marketplaceCardAppearance) throw new Error("Saved marketplace card settings are invalid.");
     const heroStorage = admin.storage.from(WELCOME_HERO_BUCKET);
-    return NextResponse.json({
+    return diagnostics.attach(NextResponse.json({
       swahiliEnabled: settings.swahili_enabled,
       headlineFontSize: settings.homepage_headline_font_size,
       headlineSpeedSeconds: settings.homepage_headline_speed_seconds,
@@ -37,14 +39,14 @@ export async function GET() {
       headlines: headlines ?? [],
       welcomeHeroHidden: settings.welcome_hero_hidden,
       welcomeHeroSettings: addWelcomeHeroImageUrls(welcomeHeroSettings, (path) => heroStorage.getPublicUrl(path).data.publicUrl),
-    }, { headers: { "Cache-Control": "no-store" } });
+    }, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=30" } }));
   } catch (error) {
-    console.error("Could not load homepage and language settings.", error);
-    return NextResponse.json({
+    diagnostics.logFailure(controller.signal.aborted ? "site_content_timeout" : "load_site_content", error);
+    return diagnostics.attach(NextResponse.json({
       error: controller.signal.aborted
         ? "Homepage settings are taking too long to load. Please try again."
         : "Could not load homepage and language settings.",
-    }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }, { status: 503, headers: { "Cache-Control": "no-store" } }));
   } finally {
     clearTimeout(timeoutId);
   }
