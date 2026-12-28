@@ -120,7 +120,16 @@ export async function POST(request: Request) {
       ownerSubscriptionsQuery,
     ]);
     if (ownersError || ownerSubscriptionsError) throw ownersError ?? ownerSubscriptionsError;
+    const sellerOwnerIds = [...new Set(listings.map((listing) => listing.website_user_id).filter((id): id is string => Boolean(id)))];
+    const { data: approvedCertificates, error: certificatesError } = sellerOwnerIds.length
+      ? await admin.from("website_account_certificates")
+        .select("website_user_id")
+        .in("website_user_id", sellerOwnerIds)
+        .eq("status", "approved")
+      : { data: [], error: null };
+    if (certificatesError) throw certificatesError;
     const subscribedOwnerIds = new Set((ownerSubscriptions ?? []).map((ownerSubscription) => ownerSubscription.website_user_id));
+    const licensedSellerIds = new Set((approvedCertificates ?? []).map((certificate) => certificate.website_user_id));
     const ownerById = new Map((owners ?? [])
       .filter((owner) => owner.is_active && subscribedOwnerIds.has(owner.id))
       .map((owner) => [owner.id, owner]));
@@ -129,6 +138,7 @@ export async function POST(request: Request) {
     for (const listing of listings) {
       if (viewer.account_type === "farmer_producer" && listing.website_user_id !== accountId) continue;
       const owner = listing.website_user_id ? ownerById.get(listing.website_user_id) : null;
+      if (owner?.account_type !== "farmer_producer" && owner && !licensedSellerIds.has(owner.id)) continue;
       const name = owner?.account_type === "company"
         ? owner.company_name?.trim() || owner.display_name.trim()
         : owner?.display_name.trim() ?? "";
@@ -141,6 +151,7 @@ export async function POST(request: Request) {
     const buyerContacts: Record<number, { name: string; phone: string }> = {};
     for (const requestRow of requests) {
       const owner = requestRow.website_user_id ? ownerById.get(requestRow.website_user_id) : null;
+      if (owner?.account_type === "farmer_producer") continue;
       const name = owner?.account_type === "company"
         ? owner.company_name?.trim() || owner.display_name.trim()
         : owner?.display_name.trim() ?? "";

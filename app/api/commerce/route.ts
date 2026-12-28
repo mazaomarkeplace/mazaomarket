@@ -601,9 +601,19 @@ export async function POST(request: Request) {
       }
       if (listing.website_user_id === accountId) return NextResponse.json({ error: "You cannot buy your own listing." }, { status: 400 });
       const { data: sellerAccount, error: sellerAccountError } = await admin.from("website_accounts")
-        .select("is_active").eq("id", listing.website_user_id).maybeSingle();
+        .select("is_active, account_type").eq("id", listing.website_user_id).maybeSingle();
       if (sellerAccountError) throw sellerAccountError;
       if (!sellerAccount?.is_active) return NextResponse.json({ error: "This seller account is not available for checkout." }, { status: 409 });
+      if (sellerAccount.account_type !== "farmer_producer") {
+        const { data: approvedLicence, error: licenceError } = await admin.from("website_account_certificates")
+          .select("id")
+          .eq("website_user_id", listing.website_user_id)
+          .eq("status", "approved")
+          .limit(1)
+          .maybeSingle();
+        if (licenceError) throw licenceError;
+        if (!approvedLicence) return NextResponse.json({ error: "This seller's licence is no longer approved for marketplace sales." }, { status: 409 });
+      }
       const { data: existingCart, error: existingError } = await admin.from("marketplace_cart_items")
         .select("listing_id, listing:listings(currency)").eq("buyer_id", accountId);
       if (existingError) throw existingError;

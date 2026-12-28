@@ -101,6 +101,13 @@ export async function GET(request: Request) {
     const accountIds = accounts.map((account) => account.id);
     const now = new Date().toISOString();
     const service = createSupabaseAdminClient();
+    const { data: typeChangeRequests, error: typeChangeRequestsError } = !staff && accountIds.length
+      ? await service.from("website_account_type_change_requests")
+        .select("id, website_user_id, current_account_type, requested_account_type, reason, requested_display_name, requested_middle_name, requested_sex, requested_nin, requested_company_name, requested_company_registration_number, requested_company_representative_name, status, review_message, created_at, reviewed_at, cancelled_at")
+        .in("website_user_id", accountIds)
+        .order("created_at", { ascending: false })
+      : { data: [], error: null };
+    if (typeChangeRequestsError) throw typeChangeRequestsError;
     const { error: expiryError } = await service.from("account_subscriptions")
       .update({ status: "expired" })
       .eq("status", "active")
@@ -144,11 +151,18 @@ export async function GET(request: Request) {
       }
     }
     const primaryPayoutMethodsByAccount = new Map((primaryPayoutMethods ?? []).map((method) => [method.website_user_id, method]));
+    const typeChangeRequestByAccount = new Map<string, NonNullable<typeof typeChangeRequests>[number]>();
+    for (const changeRequest of typeChangeRequests ?? []) {
+      if (!typeChangeRequestByAccount.has(changeRequest.website_user_id)) {
+        typeChangeRequestByAccount.set(changeRequest.website_user_id, changeRequest);
+      }
+    }
     const resultAccounts = accounts.map((account) => {
       const { email, phone, nin, ...safeAccount } = account;
       return {
         ...safeAccount,
         ...(staff ? {} : { email, phone, nin }),
+        account_type_change_request: staff ? null : typeChangeRequestByAccount.get(account.id) ?? null,
         primary_payout_method: primaryPayoutMethodsByAccount.get(account.id) ?? null,
         listings: listingCounts.get(account.id) ?? { total: 0, pending: 0, approved: 0, rejected: 0 },
         buying_requests: buyingCounts.get(account.id) ?? { total: 0, pending: 0, approved: 0, rejected: 0 },
