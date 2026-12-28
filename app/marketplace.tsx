@@ -230,7 +230,7 @@ type MyProfileNinState =
   | { accountId: string; status: "loading" | "error" }
   | { accountId: string; status: "loaded"; value: string | null };
 type BuyerContactDetails = { buyer: string; location: string; email: string; phone: string };
-type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; middle_name?: string | null; sex?: "male" | "female" | "prefer_not_to_say" | null; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; email_edit_unlocked: boolean; phone_edit_unlocked: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null; account_type_change_request?: AdminAccountTypeChangeRequest | null };
+type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; middle_name?: string | null; sex?: "male" | "female" | "prefer_not_to_say" | null; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; email_edit_unlocked: boolean; phone_edit_unlocked: boolean; account_type_change_request_unlocked?: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null; account_type_change_request?: AdminAccountTypeChangeRequest | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
 type WebsiteDraft = { kind: "seller" | "buyer"; payload: Record<string, string | number>; image_path: string | null; image_url?: string; image_gallery_paths?: string[]; image_gallery_urls?: string[]; updated_at: string };
 type SalesLedgerTotals = Record<Currency, { transactions: number; grossSales: number; sellerAmount: number; marketplaceFee: number; subscriptionRevenue: number }>;
@@ -1617,6 +1617,7 @@ export default function Marketplace() {
   const [myAccountTypeChangeRequest, setMyAccountTypeChangeRequest] = useState<AccountTypeChangeRequest | null>(null);
   const [myAccountTypeChangeRequestStatus, setMyAccountTypeChangeRequestStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [myAccountTypeChangeRequestError, setMyAccountTypeChangeRequestError] = useState("");
+  const [myAccountTypeChangePermissionEnabled, setMyAccountTypeChangePermissionEnabled] = useState(false);
   const [myAccountTypeChangeFormOpen, setMyAccountTypeChangeFormOpen] = useState(false);
   const [myAccountTypeChangeTarget, setMyAccountTypeChangeTarget] = useState<WebsiteAccountType | "">("");
   const [myAccountTypeChangeReason, setMyAccountTypeChangeReason] = useState("");
@@ -3384,13 +3385,19 @@ export default function Marketplace() {
   const loadMyAccountTypeChangeRequest = async () => {
     setMyAccountTypeChangeRequestStatus("loading");
     setMyAccountTypeChangeRequestError("");
+    setMyAccountTypeChangeRequest(null);
+    setMyAccountTypeChangePermissionEnabled(false);
     try {
       const response = await fetchWithWebsiteSession("/api/auth/website-account/type-change-request", { cache: "no-store" });
       const result = await readApiObject(response, "Account type change request");
       if (!response.ok) throw new Error(getApiError(result, "Could not load your account type change request."));
       const request = result.request === null ? null : parseAccountTypeChangeRequest(result.request);
-      if (result.request !== null && !request) throw new Error("Your account type change request is invalid.");
+      if ((result.request !== null && !request) || typeof result.permissionEnabled !== "boolean") {
+        throw new Error("Your account type change request is invalid.");
+      }
       setMyAccountTypeChangeRequest(request);
+      setMyAccountTypeChangePermissionEnabled(result.permissionEnabled);
+      if (!result.permissionEnabled) setMyAccountTypeChangeFormOpen(false);
       setMyAccountTypeChangeRequestStatus("loaded");
     } catch (error) {
       setMyAccountTypeChangeRequestStatus("error");
@@ -3448,10 +3455,18 @@ export default function Marketplace() {
           body: JSON.stringify(body),
         });
         const result = await readApiObject(response, "Account type change request");
-        if (!response.ok) throw new Error(getApiError(result, "Could not submit your account type change request."));
+        if (!response.ok) {
+          const errorMessage = getApiError(result, "Could not submit your account type change request.");
+          if (response.status === 403 && errorMessage === "Account type change requests are not currently enabled for your account.") {
+            setMyAccountTypeChangePermissionEnabled(false);
+            setMyAccountTypeChangeFormOpen(false);
+          }
+          throw new Error(errorMessage);
+        }
         const changeRequest = parseAccountTypeChangeRequest(result.request);
         if (!changeRequest) throw new Error("The submitted account type change request is invalid.");
         setMyAccountTypeChangeRequest(changeRequest);
+        setMyAccountTypeChangePermissionEnabled(false);
         setMyAccountTypeChangeRequestStatus("loaded");
         setMyAccountTypeChangeFormOpen(false);
         setMyAccountTypeChangeReason("");
@@ -5418,6 +5433,34 @@ export default function Marketplace() {
         : `Payout information editing disabled for ${account.username}.`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not update payout information access.");
+    } finally {
+      setBusyAccountId(null);
+    }
+  };
+  const updateWebsiteAccountTypeChangePermission = async (account: WebsiteAccount, unlocked: boolean) => {
+    if (unlocked && !window.confirm(`Allow ${account.username} to submit one account type change request? The permission will lock after submission, and admin review is still required.`)) return;
+    setBusyAccountId(account.id);
+    try {
+      const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
+      if (!session) throw new Error("Admin session expired.");
+      const response = await fetch("/api/admin/website-accounts", {
+        method: "PATCH",
+        headers: { Authorization: ["Bearer", session.access_token].join(" "), "Content-Type": "application/json" },
+        body: JSON.stringify({ id: account.id, account_type_change_request_unlocked: unlocked }),
+      });
+      const result = await response.json();
+      if (response.status === 409) {
+        await refreshAdminAccounts();
+        setNotice(result.error ?? "A pending account type change request already exists.");
+        return;
+      }
+      if (!response.ok) throw new Error(result.error ?? "Could not update account type change request access.");
+      await refreshAdminAccounts();
+      setNotice(unlocked
+        ? `One-time account type change request enabled for ${account.username}.`
+        : `Account type change request access disabled for ${account.username}.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update account type change request access.");
     } finally {
       setBusyAccountId(null);
     }
@@ -7822,6 +7865,10 @@ export default function Marketplace() {
                       <div><strong>One-time phone edit</strong><span>{account.phone_edit_unlocked ? "Enabled; automatically locks after the user saves." : "Disabled; an admin must enable it."}</span></div>
                       <button className={`admin-currency-switch${account.phone_edit_unlocked ? " is-on" : ""}`} type="button" role="switch" aria-checked={account.phone_edit_unlocked} aria-label={`Allow one phone number update for ${account.username}`} disabled={!canAct || busy || busyActions.has(`account-${account.id}-phone-edit`)} onClick={() => void withProgress(`account-${account.id}-phone-edit`, () => updateWebsiteAccountContactEditPermission(account, "phone", !account.phone_edit_unlocked))}><span /></button>
                     </div>
+                    {role === "admin" && <div className="admin-account-edit-permission">
+                      <div><strong>One-time account type change request</strong><span>{account.account_type_change_request_unlocked ? "Enabled; automatically locks after the user submits a request." : "Disabled; an admin must enable it."}</span></div>
+                      <button className={`admin-currency-switch${account.account_type_change_request_unlocked ? " is-on" : ""}`} type="button" role="switch" aria-checked={account.account_type_change_request_unlocked ?? false} aria-label={`Allow one account type change request for ${account.username}`} disabled={!canAct || busy || account.account_type_change_request?.status === "pending" || busyActions.has(`account-${account.id}-type-change-permission`)} onClick={() => void withProgress(`account-${account.id}-type-change-permission`, () => updateWebsiteAccountTypeChangePermission(account, !account.account_type_change_request_unlocked))}><span /></button>
+                    </div>}
                   </div>
                 </div>
                 {account.subscription && <span className="admin-account-subscription-details">
@@ -8351,7 +8398,7 @@ export default function Marketplace() {
           </dl>
           }
         </section>
-        <section className="account-type-change-panel" aria-labelledby="account-type-change-heading">
+        {(myAccountTypeChangeRequestStatus === "loading" || myAccountTypeChangeRequestStatus === "error" || myAccountTypeChangePermissionEnabled || myAccountTypeChangeRequest !== null) && <section className="account-type-change-panel" aria-labelledby="account-type-change-heading">
           <h3 id="account-type-change-heading">Request account type change</h3>
           <p>Your account and history stay the same. The change takes effect only after an administrator approves it.</p>
           {myAccountTypeChangeRequestStatus === "loading" && <p role="status">Loading your latest request…</p>}
@@ -8377,7 +8424,7 @@ export default function Marketplace() {
               {busyActions.has("account-type-change-request-cancel") ? "Cancelling request…" : "Cancel request"}
             </button>}
           </>}
-          {myAccountTypeChangeRequestStatus === "loaded" && myAccountTypeChangeRequest?.status !== "pending" && !myProfileLoading && !myProfileError && <>
+          {myAccountTypeChangeRequestStatus === "loaded" && myAccountTypeChangePermissionEnabled && myAccountTypeChangeRequest?.status !== "pending" && !myProfileLoading && !myProfileError && <>
             {!myAccountTypeChangeFormOpen && <button className="button button-outline" type="button" onClick={() => {
               setMyAccountTypeChangeTarget("");
               setMyAccountTypeChangeReason("");
@@ -8433,7 +8480,7 @@ export default function Marketplace() {
               </div>
             </form>}
           </>}
-        </section>
+        </section>}
         <div className="form-stack">
           <button className="button button-outline form-submit" type="button" onClick={() => setDialog("bank-information")}>My bank details <ArrowUpRight size={15} /></button>
           <button className="button button-outline form-submit" type="button" onClick={() => { setDialog("subscription"); void loadUserSubscriptions(); }}>Subscription <ArrowUpRight size={15} /></button>

@@ -21,14 +21,25 @@ export async function GET(request: Request) {
 
   try {
     const admin = createSupabaseAdminClient();
-    const { data, error } = await admin.from("website_account_type_change_requests")
-      .select("id, current_account_type, requested_account_type, reason, status, review_message, created_at, reviewed_at, cancelled_at")
-      .eq("website_user_id", accountId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw error;
-    return NextResponse.json({ request: data ?? null }, { headers: { "Cache-Control": "no-store" } });
+    const [requestResult, accountResult] = await Promise.all([
+      admin.from("website_account_type_change_requests")
+        .select("id, current_account_type, requested_account_type, reason, status, review_message, created_at, reviewed_at, cancelled_at")
+        .eq("website_user_id", accountId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      admin.from("website_accounts")
+        .select("account_type_change_request_unlocked")
+        .eq("id", accountId)
+        .maybeSingle(),
+    ]);
+    if (requestResult.error) throw requestResult.error;
+    if (accountResult.error) throw accountResult.error;
+    if (!accountResult.data) return NextResponse.json({ error: "Your account could not be found." }, { status: 404 });
+    return NextResponse.json({
+      request: requestResult.data ?? null,
+      permissionEnabled: accountResult.data.account_type_change_request_unlocked,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not load website account type change request.", error);
     return NextResponse.json({ error: "Could not load your account type change request." }, { status: 503 });
@@ -60,12 +71,15 @@ export async function POST(request: Request) {
   try {
     const admin = createSupabaseAdminClient();
     const { data: account, error: accountError } = await admin.from("website_accounts")
-      .select("account_type, display_name, middle_name, sex, nin, is_active")
+      .select("account_type, display_name, middle_name, sex, nin, is_active, account_type_change_request_unlocked")
       .eq("id", accountId)
       .maybeSingle();
     if (accountError) throw accountError;
     if (!account) return NextResponse.json({ error: "Your account could not be found." }, { status: 404 });
     if (!account.is_active) return NextResponse.json({ error: "An active account is required to request an account type change." }, { status: 403 });
+    if (!account.account_type_change_request_unlocked) {
+      return NextResponse.json({ error: "Account type change requests are not currently enabled for your account." }, { status: 403 });
+    }
     if (!accountTypes.has(account.account_type)) {
       return NextResponse.json({ error: "Your current account type is unavailable." }, { status: 409 });
     }
@@ -139,6 +153,18 @@ export async function POST(request: Request) {
     if (error) {
       if (error.code === "23505" && error.message.includes("website_account_type_change_requests_one_pending_per_user_idx")) {
         return NextResponse.json({ error: "An account type change request is already pending." }, { status: 409 });
+      }
+      if (error.code === "42501" && error.message.includes("not currently enabled")) {
+        const { data: pendingRequest, error: pendingRequestError } = await admin.from("website_account_type_change_requests")
+          .select("id")
+          .eq("website_user_id", accountId)
+          .eq("status", "pending")
+          .maybeSingle();
+        if (pendingRequestError) throw pendingRequestError;
+        if (pendingRequest) {
+          return NextResponse.json({ error: "An account type change request is already pending." }, { status: 409 });
+        }
+        return NextResponse.json({ error: "Account type change requests are not currently enabled for your account." }, { status: 403 });
       }
       throw error;
     }

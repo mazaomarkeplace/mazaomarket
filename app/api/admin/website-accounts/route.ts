@@ -32,6 +32,7 @@ type WebsiteAccountRow = {
   bank_info_edit_unlocked: boolean;
   email_edit_unlocked: boolean;
   phone_edit_unlocked: boolean;
+  account_type_change_request_unlocked?: boolean;
   primary_payout_method?: {
     method_type: "bank" | "mobile_money" | "lipa_number";
     provider: string;
@@ -85,7 +86,7 @@ export async function GET(request: Request) {
     if (!admin) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     const staff = await getStaffAccess(request, "accounts");
     const accountColumns = "id, display_name, username, account_type, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, email_edit_unlocked, phone_edit_unlocked";
-    const adminAccountColumns = "id, display_name, username, account_type, middle_name, sex, company_name, company_registration_number, company_representative_name, delivery_country, delivery_region, delivery_district, delivery_address, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, email_edit_unlocked, phone_edit_unlocked, nin";
+    const adminAccountColumns = "id, display_name, username, account_type, middle_name, sex, company_name, company_registration_number, company_representative_name, delivery_country, delivery_region, delivery_district, delivery_address, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, email_edit_unlocked, phone_edit_unlocked, account_type_change_request_unlocked, nin";
     const accountClient = createTypedSupabaseAdminClient<WebsiteAccountNinDatabase>();
     const accountsQuery = staff
       ? accountClient.from("website_accounts").select(accountColumns).order("created_at", { ascending: false }).returns<WebsiteAccountRow[]>()
@@ -190,10 +191,13 @@ export async function PATCH(request: Request) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       return NextResponse.json({ error: "Invalid account details." }, { status: 400 });
     }
+    if (staff && Object.prototype.hasOwnProperty.call(values, "account_type_change_request_unlocked")) {
+      return NextResponse.json({ error: "Only an admin can manage account type change request access." }, { status: 403 });
+    }
     if (staff && !await ownsStaffTaskClaim(admin, staff.staffId, "website_account", id)) {
       return NextResponse.json({ error: "Claim this account before handling it." }, { status: 409 });
     }
-    const permissionFields = ["bank_info_edit_unlocked", "email_edit_unlocked", "phone_edit_unlocked"] as const;
+    const permissionFields = ["bank_info_edit_unlocked", "email_edit_unlocked", "phone_edit_unlocked", "account_type_change_request_unlocked"] as const;
     const requestedPermissionFields = permissionFields.filter((field) => Object.prototype.hasOwnProperty.call(values, field));
     if (requestedPermissionFields.length > 1) {
       return NextResponse.json({ error: "Choose one valid account edit permission." }, { status: 400 });
@@ -224,6 +228,19 @@ export async function PATCH(request: Request) {
           .eq("id", id)
           .select("id, email_edit_unlocked")
           .maybeSingle();
+        if (error) throw error;
+        if (!data) return NextResponse.json({ error: "Account not found." }, { status: 404 });
+        return NextResponse.json({ account: data });
+      }
+      if (field === "account_type_change_request_unlocked") {
+        const { data, error } = await admin.from("website_accounts")
+          .update({ account_type_change_request_unlocked: unlocked })
+          .eq("id", id)
+          .select("id, account_type_change_request_unlocked")
+          .maybeSingle();
+        if (error?.code === "22023") {
+          return NextResponse.json({ error: "A pending account type change request already exists." }, { status: 409 });
+        }
         if (error) throw error;
         if (!data) return NextResponse.json({ error: "Account not found." }, { status: 404 });
         return NextResponse.json({ account: data });
