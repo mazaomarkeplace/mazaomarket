@@ -3310,6 +3310,16 @@ export default function Marketplace() {
     setWebsiteAccountProfile(profile);
     return profile;
   };
+  const openMyProfile = async () => {
+    try {
+      await loadWebsiteAccountProfile();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not load your account details.");
+      return;
+    }
+    openDialog("my-profile");
+    void loadMyProfileNin();
+  };
   const loadMyProfileNin = async () => {
     if (!userId || websiteAccountType === "company") return;
     const current = myProfileNin?.accountId === userId ? myProfileNin : null;
@@ -7670,7 +7680,7 @@ export default function Marketplace() {
                     <small><strong>{cartListingAccountId === userId ? cartListingIds.size + buyerAwaitingPaymentItemCount : 0}</strong> cart</small>
                   </span>
                 </button>}
-                <button type="button" onClick={() => { openDialog("my-profile"); void loadMyProfileNin(); }}>
+                <button type="button" onClick={() => void openMyProfile()}>
                   My Profile <ArrowUpRight size={15} />
                 </button>
                 <button type="button" onClick={() => { setDialog("support"); setMenuOpen(false); }}>
