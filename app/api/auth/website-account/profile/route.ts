@@ -6,6 +6,40 @@ import { getWebsiteAccountId } from "@/lib/website-session";
 
 const validSexValues = new Set(["male", "female", "prefer_not_to_say"]);
 
+export async function GET(request: Request) {
+  try {
+    const accountId = await getWebsiteAccountId(request);
+    if (!accountId) {
+      return NextResponse.json({ error: "Sign in to view your account details." }, {
+        status: 401,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin.from("website_accounts")
+      .select("account_type, nin")
+      .eq("id", accountId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      return NextResponse.json({ error: "Could not load your account details." }, {
+        status: 404,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    return NextResponse.json({ nin: data.account_type === "company" ? null : data.nin }, {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (error) {
+    console.error("Could not load website account NIN.", error);
+    return NextResponse.json({ error: "Could not load your account details." }, {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+}
+
 export async function POST(request: Request) {
   const accountId = await getWebsiteAccountId(request);
   if (!accountId) return NextResponse.json({ error: "Sign in to update your account." }, { status: 401 });

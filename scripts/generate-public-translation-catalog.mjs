@@ -408,6 +408,12 @@ const supportInboxPhrases = [
 ];
 
 const myProfilePhrases = [
+  "Account details",
+  "Account name",
+  "Account type",
+  "Not available",
+  "Not provided",
+  "Sign in to view your account details.",
   "Manage your bank details and subscription.",
   "Manage your bank details, subscription, and licence.",
   "My licence",

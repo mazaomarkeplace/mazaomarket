@@ -1433,6 +1433,11 @@ h1, h2, h3, p { margin-top: 0; }
 .marketplace-product-details dt { color: #748174; font-weight: 500; }
 .marketplace-product-details dd { margin: 0; color: var(--forest); font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .marketplace-product-details dt, .marketplace-product-details dd { font-size: var(--marketplace-card-element-desktop-size, 10px); line-height: 1.55; }
+.profile-account-details { margin: 0 0 18px; padding: 12px; border: 1px solid #e1e7dd; background: #f8faf6; }
+.profile-account-details h3 { margin: 0 0 6px; color: var(--forest); font-size: 12px; font-weight: 700; }
+.profile-account-details .marketplace-product-details { border-top: 0; }
+.profile-account-details .marketplace-product-details > div { grid-template-columns: minmax(92px, 0.75fr) minmax(0, 1.25fr); padding: 8px 0; }
+.profile-account-details .marketplace-product-details dd { text-align: left; }
 @media (max-width: 650px) {
   .marketplace-product-details dt, .marketplace-product-details dd { font-size: var(--marketplace-card-element-phone-size, 10px); }
 }

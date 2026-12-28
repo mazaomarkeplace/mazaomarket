@@ -162,6 +162,7 @@ function getAccountLicenceLabel(accountType: WebsiteAccountType | null | undefin
 type WebsiteAccountProfile = {
   id: string;
   display_name: string;
+  username: string;
   account_type: WebsiteAccountType;
   company_name: string | null;
   email: string;
@@ -171,6 +172,9 @@ type WebsiteAccountProfile = {
   delivery_district: string | null;
   delivery_address: string | null;
 };
+type MyProfileNinState =
+  | { accountId: string; status: "loading" | "error" }
+  | { accountId: string; status: "loaded"; value: string | null };
 type BuyerContactDetails = { buyer: string; location: string; email: string; phone: string };
 type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; middle_name?: string | null; sex?: "male" | "female" | "prefer_not_to_say" | null; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
@@ -216,12 +220,13 @@ function parseWebsiteAccountProfile(value: unknown): WebsiteAccountProfile | nul
   const profile = value as Record<string, unknown>;
   const accountType = parseWebsiteAccountType(profile.account_type);
   if (typeof profile.id !== "string" || typeof profile.display_name !== "string" ||
-    !accountType ||
+    typeof profile.username !== "string" || !accountType ||
     typeof profile.email !== "string") return null;
   const optionalText = (field: unknown) => typeof field === "string" ? field : null;
   return {
     id: profile.id,
     display_name: profile.display_name,
+    username: profile.username,
     account_type: accountType,
     company_name: optionalText(profile.company_name),
     email: profile.email,
@@ -1548,6 +1553,7 @@ export default function Marketplace() {
   const [sellerStockUnit, setSellerStockUnit] = useState<WeightUnit>("kg");
   const [sellerPriceUnit, setSellerPriceUnit] = useState<WeightUnit>("kg");
   const [websiteAccountProfile, setWebsiteAccountProfile] = useState<WebsiteAccountProfile | null>(null);
+  const [myProfileNin, setMyProfileNin] = useState<MyProfileNinState | null>(null);
   const [buyerContactSource, setBuyerContactSource] = useState<"account" | "manual">("manual");
   const buyerManualContact = useRef<BuyerContactDetails | null>(null);
   const [sellerImageFileName, setSellerImageFileName] = useState("");
@@ -2899,6 +2905,7 @@ export default function Marketplace() {
               setUser(result?.account?.username ?? "");
               setDisplayName(result?.account?.display_name ?? "");
               setUserId(result?.account?.id ?? "");
+              setWebsiteAccountProfile(parseWebsiteAccountProfile(result?.account));
               setWebsiteAccountType(parseWebsiteAccountType(result?.account?.account_type));
               setWebsiteAccountDetailsRequired(accountDetailsRequired);
               setWebsitePersonalDetailsRequired(personalDetailsRequired);
@@ -3302,6 +3309,24 @@ export default function Marketplace() {
     if (!profile) throw new Error("Your account details are unavailable. Please sign in again.");
     setWebsiteAccountProfile(profile);
     return profile;
+  };
+  const loadMyProfileNin = async () => {
+    if (!userId || websiteAccountType === "company") return;
+    const current = myProfileNin?.accountId === userId ? myProfileNin : null;
+    if (current?.status === "loading" || current?.status === "loaded") return;
+    setMyProfileNin({ accountId: userId, status: "loading" });
+    try {
+      const response = await fetchWithWebsiteSession("/api/auth/website-account/profile", { cache: "no-store" });
+      const result = await readApiObject(response, "Your account details");
+      if (!response.ok) throw new Error(getApiError(result, "Could not load your account details."));
+      if (result.nin !== null && typeof result.nin !== "string") {
+        throw new Error("Could not load your account details.");
+      }
+      setMyProfileNin({ accountId: userId, status: "loaded", value: result.nin });
+    } catch (error) {
+      setMyProfileNin({ accountId: userId, status: "error" });
+      setNotice(error instanceof Error ? error.message : "Could not load your account details.");
+    }
   };
   const openListing = async (type: "sell" | "buy") => {
     await withProgress(`open-${type}`, async () => {
@@ -6019,6 +6044,7 @@ export default function Marketplace() {
     setSellingCount(0);
     setBuyingCount(0);
     setWebsiteAccountProfile(null);
+    setMyProfileNin(null);
     setBuyerContactSource("manual");
     buyerManualContact.current = null;
     setCertificates({});
@@ -7589,6 +7615,22 @@ export default function Marketplace() {
   }
 
   const canViewMarketplaceContacts = marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && hasActiveBuyerSubscription;
+  const myProfileAccount = websiteAccountProfile?.id === userId ? websiteAccountProfile : null;
+  const myProfileAccountType = myProfileAccount?.account_type ?? websiteAccountType;
+  const myProfileAccountName = myProfileAccount?.account_type === "company"
+    ? myProfileAccount.company_name || myProfileAccount.display_name
+    : myProfileAccount?.display_name ?? displayName;
+  const myProfileAccountTypeLabel = myProfileAccountType === "company"
+    ? "Company Account"
+    : myProfileAccountType === "farmer_producer"
+      ? "Farmer/Producer Account"
+      : myProfileAccountType === "individual_trader"
+        ? "Individual Trader Account"
+        : "Not available";
+  const myProfileNinForAccount = myProfileNin?.accountId === userId ? myProfileNin : null;
+  const myProfileNinValue = myProfileNinForAccount?.status === "loaded"
+    ? myProfileNinForAccount.value?.trim() ?? ""
+    : "";
   const hasExistingCommerce = (cartListingAccountId === userId && cartListingIds.size > 0) ||
     buyerAwaitingPaymentItemCount > 0 || buyerOpenOrdersCount > 0 || sellerOpenOrdersCount > 0 || privateOffersCount > 0;
   const shouldShowCommerceMenu = !marketplaceTransactionsDisabled || commerceCountsLoadedAccount !== userId || hasExistingCommerce;
@@ -7628,7 +7670,7 @@ export default function Marketplace() {
                     <small><strong>{cartListingAccountId === userId ? cartListingIds.size + buyerAwaitingPaymentItemCount : 0}</strong> cart</small>
                   </span>
                 </button>}
-                <button type="button" onClick={() => openDialog("my-profile")}>
+                <button type="button" onClick={() => { openDialog("my-profile"); void loadMyProfileNin(); }}>
                   My Profile <ArrowUpRight size={15} />
                 </button>
                 <button type="button" onClick={() => { setDialog("support"); setMenuOpen(false); }}>
@@ -7952,6 +7994,24 @@ export default function Marketplace() {
         <div className="dialog-kicker">YOUR ACCOUNT</div>
         <h2 id="dialog-title">My Profile</h2>
         <p className="dialog-copy">{websiteAccountType === "farmer_producer" ? "Manage your bank details and subscription." : "Manage your bank details, subscription, and licence."}</p>
+        <section className="profile-account-details" aria-labelledby="profile-account-details-heading">
+          <h3 id="profile-account-details-heading">Account details</h3>
+          <dl className="marketplace-product-details">
+            <div><dt>Account name</dt><dd data-no-translate>{myProfileAccountName}</dd></div>
+            <div><dt>Username</dt><dd data-no-translate>{myProfileAccount?.username ?? user}</dd></div>
+            <div><dt>Account type</dt><dd>{myProfileAccountTypeLabel}</dd></div>
+            <div><dt>Email address</dt><dd>{myProfileAccount?.email
+              ? <span data-no-translate>{myProfileAccount.email}</span>
+              : "Not available"}</dd></div>
+            <div><dt>Phone number</dt><dd>{myProfileAccount?.phone
+              ? <span data-no-translate>{myProfileAccount.phone}</span>
+              : "Not provided"}</dd></div>
+            {myProfileAccountType && myProfileAccountType !== "company" && myProfileNinValue && <div>
+              <dt>Tanzania National Identification Number (NIN)</dt>
+              <dd data-no-translate>{myProfileNinValue}</dd>
+            </div>}
+          </dl>
+        </section>
         <div className="form-stack">
           <button className="button button-outline form-submit" type="button" onClick={() => setDialog("bank-information")}>My bank details <ArrowUpRight size={15} /></button>
           <button className="button button-outline form-submit" type="button" onClick={() => { setDialog("subscription"); void loadUserSubscriptions(); }}>Subscription <ArrowUpRight size={15} /></button>
