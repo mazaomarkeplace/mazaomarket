@@ -6,6 +6,7 @@ import { getWebsiteAccountId } from "@/lib/website-session";
 
 const accountTypes = new Set(["individual_trader", "farmer_producer", "company"]);
 const sexValues = new Set(["male", "female", "prefer_not_to_say"]);
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     const admin = createSupabaseAdminClient();
     const [requestResult, accountResult] = await Promise.all([
       admin.from("website_account_type_change_requests")
-        .select("id, current_account_type, requested_account_type, reason, status, review_message, created_at, reviewed_at, cancelled_at")
+        .select("id, current_account_type, requested_account_type, reason, status, review_message, created_at, reviewed_at, cancelled_at, user_dismissed_at")
         .eq("website_user_id", accountId)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -36,8 +37,20 @@ export async function GET(request: Request) {
     if (requestResult.error) throw requestResult.error;
     if (accountResult.error) throw accountResult.error;
     if (!accountResult.data) return NextResponse.json({ error: "Your account could not be found." }, { status: 404 });
+    const requestRow = requestResult.data;
+    const latestRequest = requestRow && !requestRow.user_dismissed_at ? {
+      id: requestRow.id,
+      current_account_type: requestRow.current_account_type,
+      requested_account_type: requestRow.requested_account_type,
+      reason: requestRow.reason,
+      status: requestRow.status,
+      review_message: requestRow.review_message,
+      created_at: requestRow.created_at,
+      reviewed_at: requestRow.reviewed_at,
+      cancelled_at: requestRow.cancelled_at,
+    } : null;
     return NextResponse.json({
-      request: requestResult.data ?? null,
+      request: latestRequest,
       permissionEnabled: accountResult.data.account_type_change_request_unlocked,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
@@ -172,6 +185,43 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Could not submit website account type change request.", error);
     return NextResponse.json({ error: "Could not submit your account type change request." }, { status: 503 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  const accountId = await getWebsiteAccountId(request);
+  if (!accountId) return NextResponse.json({ error: "Sign in again before dismissing this result." }, { status: 401 });
+
+  let values: Record<string, unknown>;
+  try {
+    const body: unknown = await request.json();
+    if (!isRecord(body)) throw new Error("Invalid request");
+    values = body;
+  } catch {
+    return NextResponse.json({ error: "Enter a valid account type change request." }, { status: 400 });
+  }
+  const requestId = values.requestId;
+  if (typeof requestId !== "string" || !uuidPattern.test(requestId)) {
+    return NextResponse.json({ error: "Enter a valid account type change request." }, { status: 400 });
+  }
+
+  try {
+    const { data, error } = await createSupabaseAdminClient().from("website_account_type_change_requests")
+      .update({ user_dismissed_at: new Date().toISOString() })
+      .eq("id", requestId)
+      .eq("website_user_id", accountId)
+      .in("status", ["approved", "rejected", "cancelled"])
+      .is("user_dismissed_at", null)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      return NextResponse.json({ error: "This account type change result is not available to dismiss." }, { status: 404 });
+    }
+    return NextResponse.json({ dismissed: true }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    console.error("Could not dismiss website account type change request.", error);
+    return NextResponse.json({ error: "Could not dismiss this account type change request." }, { status: 503 });
   }
 }
 

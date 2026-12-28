@@ -3546,6 +3546,28 @@ export default function Marketplace() {
       }
     });
   };
+  const dismissMyAccountTypeChangeRequest = async () => {
+    if (!myAccountTypeChangeRequest || myAccountTypeChangeRequest.status === "pending") return;
+    await withProgress("account-type-change-request-dismiss", async () => {
+      try {
+        const response = await fetchWithWebsiteSession("/api/auth/website-account/type-change-request", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId: myAccountTypeChangeRequest.id }),
+        });
+        const result = await readApiObject(response, "Account type change request");
+        if (response.status === 404) {
+          await loadMyAccountTypeChangeRequest();
+          return;
+        }
+        if (!response.ok) throw new Error(getApiError(result, "Could not dismiss this account type change request."));
+        setMyAccountTypeChangeRequest(null);
+        setMyAccountTypeChangeRequestError("");
+      } catch (error) {
+        setMyAccountTypeChangeRequestError(error instanceof Error ? error.message : "Could not dismiss this account type change request.");
+      }
+    });
+  };
   const updateMyProfileContact = async (event: FormEvent<HTMLFormElement>, field: "email" | "phone") => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -7859,11 +7881,25 @@ export default function Marketplace() {
               {role === "admin" && typeChangeRequest && <section className="admin-account-type-change-request">
                 <div className="admin-account-type-change-heading">
                   <strong>Account type change request</strong>
-                  <span className={`admin-account-type-change-status is-${typeChangeRequest.status}`}>{typeChangeRequest.status === "pending" ? "Pending review" : typeChangeRequest.status}</span>
+                  <span className={`admin-account-type-change-status is-${typeChangeRequest.status}`}>{typeChangeRequest.status === "pending" ? "Pending review" : typeChangeRequest.status === "approved" ? "Approved" : typeChangeRequest.status === "rejected" ? "Rejected" : "Cancelled"}</span>
                 </div>
                 <div className="admin-account-type-change-details">
-                  <span>Current account type: {getWebsiteAccountTypeLabel(typeChangeRequest.current_account_type)}</span>
-                  <span>Requested account type: {getWebsiteAccountTypeLabel(typeChangeRequest.requested_account_type)}</span>
+                  {typeChangeRequest.status === "approved" ? <>
+                    <span>Previous account type: {getWebsiteAccountTypeLabel(typeChangeRequest.current_account_type)}</span>
+                    <span>Current account type: {getWebsiteAccountTypeLabel(typeChangeRequest.requested_account_type)}</span>
+                    <span>Approved on: {typeChangeRequest.reviewed_at
+                      ? `${formatTanzaniaDateTime(typeChangeRequest.reviewed_at)} Tanzania time`
+                      : "Approval date unavailable."}</span>
+                  </> : <>
+                    <span>Current account type: {getWebsiteAccountTypeLabel(typeChangeRequest.current_account_type)}</span>
+                    <span>Requested account type: {getWebsiteAccountTypeLabel(typeChangeRequest.requested_account_type)}</span>
+                    {typeChangeRequest.status === "rejected" && <span>Rejected on: {typeChangeRequest.reviewed_at
+                      ? `${formatTanzaniaDateTime(typeChangeRequest.reviewed_at)} Tanzania time`
+                      : "Decision date unavailable."}</span>}
+                    {typeChangeRequest.status === "cancelled" && <span>Cancelled on: {typeChangeRequest.cancelled_at
+                      ? `${formatTanzaniaDateTime(typeChangeRequest.cancelled_at)} Tanzania time`
+                      : "Decision date unavailable."}</span>}
+                  </>}
                   <span>Reason for change: {typeChangeRequest.reason}</span>
                   {typeChangeRequest.requested_account_type === "company"
                     ? <div><strong>Requested company details</strong>
@@ -8458,10 +8494,9 @@ export default function Marketplace() {
           </dl>
           }
         </section>
-        {(myAccountTypeChangeRequestStatus === "loading" || myAccountTypeChangeRequestStatus === "error" || myAccountTypeChangePermissionEnabled || myAccountTypeChangeRequest !== null) && <section className="account-type-change-panel" aria-labelledby="account-type-change-heading">
+        {(myAccountTypeChangeRequestStatus === "error" || myAccountTypeChangePermissionEnabled || myAccountTypeChangeRequest !== null) && <section className="account-type-change-panel" aria-labelledby="account-type-change-heading">
           <h3 id="account-type-change-heading">Request account type change</h3>
           <p>Your account and history stay the same. The change takes effect only after an administrator approves it.</p>
-          {myAccountTypeChangeRequestStatus === "loading" && <p role="status">Loading your latest request…</p>}
           {myAccountTypeChangeRequestStatus === "error" && <div className="account-type-change-error" role="alert">
             <p>{myAccountTypeChangeRequestError}</p>
             <button className="button button-outline" type="button" onClick={() => void loadMyAccountTypeChangeRequest()}>Try again</button>
@@ -8483,6 +8518,11 @@ export default function Marketplace() {
             {myAccountTypeChangeRequest.status === "pending" && <button className="button button-outline" type="button" disabled={busyActions.has("account-type-change-request-cancel")} onClick={() => void cancelMyAccountTypeChangeRequest()}>
               {busyActions.has("account-type-change-request-cancel") ? "Cancelling request…" : "Cancel request"}
             </button>}
+            {myAccountTypeChangeRequest.status !== "pending" && <div className="account-type-change-actions">
+              <button className="button button-outline" type="button" disabled={busyActions.has("account-type-change-request-dismiss")} onClick={() => void dismissMyAccountTypeChangeRequest()}>
+                {busyActions.has("account-type-change-request-dismiss") ? "Dismissing…" : "Dismiss result"}
+              </button>
+            </div>}
           </>}
           {myAccountTypeChangeRequestStatus === "loaded" && myAccountTypeChangePermissionEnabled && myAccountTypeChangeRequest?.status !== "pending" && !myProfileLoading && !myProfileError && <>
             {!myAccountTypeChangeFormOpen && <button className="button button-outline" type="button" onClick={() => {
