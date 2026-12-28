@@ -8200,7 +8200,7 @@ export default function Marketplace() {
           : <>
             <p className="dialog-copy">{registrationAccountType
               ? registrationAccountType === "company"
-                ? "Create your Company Account to buy, sell, or both."
+                ? "Use this account to buy, sell, or both. Seller features require an approved business licence."
                 : registrationAccountType === "farmer_producer"
                   ? "Create your Farmer/Producer Account. A business licence is not required."
                   : "Create your Individual Trader Account to buy, sell, or both."
@@ -8219,7 +8219,7 @@ export default function Marketplace() {
                 </button>
                 <button className="account-type-option" type="button" onClick={() => setRegistrationAccountType("company")}>
                   <strong>Company Account</strong>
-                  <span className="account-type-description">For company business.</span>
+                  <span className="account-type-description"><span>For companies engaged in agricultural produce trading.</span>{" "}<span>Requires a company name, TIN or BRELA registration number, and representative details.</span></span>
                   <span className="account-type-cta">Choose this account <ArrowUpRight size={13} aria-hidden="true" /></span>
                 </button>
               </div>
