@@ -8353,7 +8353,7 @@ export default function Marketplace() {
             <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/terms-and-conditions">Terms and Conditions</Link><span aria-hidden="true">|</span></span>
             <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link></span>
           </div>
-          {footerContactError ? <div className="site-footer-contact" role="status">{footerContactError}</div> : (footerContact.phone || footerContact.email) && <div className="site-footer-contact">
+          {footerContactError ? <div className="site-footer-contact site-footer-contact-error" role="status">{footerContactError}</div> : (footerContact.phone || footerContact.email) && <div className="site-footer-contact">
             <strong>Contact:</strong>
             <div className="site-footer-contact-details">
               {footerContact.phone && <div className="site-footer-contact-row">
