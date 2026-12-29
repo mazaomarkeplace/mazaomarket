@@ -137,7 +137,11 @@ export default function AdminFooterContact({ onNotice, onSaved }: {
         setLoadError(message);
         onNotice(message);
       })}>Retry loading saved settings</button>}
-      {loaded && <small>{savedContact.updatedAt ? `Updated on ${new Date(savedContact.updatedAt).toLocaleString()}` : "No footer contact details have been saved yet."}</small>}
+      {loaded && <small>{savedContact.updatedAt
+        ? `Updated on ${new Date(savedContact.updatedAt).toLocaleString()}`
+        : savedContact.phone || savedContact.email
+          ? "Footer contact details are saved."
+          : "No footer contact details have been saved yet."}</small>}
     </div>
   </section>;
 }

@@ -12,13 +12,14 @@ function isEmail(value: string) {
 export async function GET() {
   try {
     const { data, error } = await createSupabaseAdminClient().from("marketplace_settings")
-      .select("footer_contact_phone, footer_contact_email")
+      .select("footer_contact_phone, footer_contact_email, footer_contact_updated_at")
       .eq("id", true)
       .single();
     if (error) throw error;
     return NextResponse.json({
       phone: data.footer_contact_phone,
       email: data.footer_contact_email,
+      updatedAt: data.footer_contact_updated_at,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not load footer contact details.", error);

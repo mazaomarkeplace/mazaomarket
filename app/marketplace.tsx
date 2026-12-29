@@ -8357,6 +8357,8 @@ export default function Marketplace() {
             <strong>Contact:</strong>
             {footerContact.phone && <>
               <span aria-hidden="true">|</span>
+              <span className="site-footer-contact-value" data-no-translate>{footerContact.phone}</span>
+              <span aria-hidden="true">|</span>
               <a className="site-footer-contact-link" href={`tel:${footerContact.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${footerContact.phone}`} title="Call">
                 <Phone size={15} aria-hidden="true" />
               </a>
@@ -8370,10 +8372,14 @@ export default function Marketplace() {
                 </a>
               </>}
             </>}
-            {footerContact.email && <span aria-hidden="true">|</span>}
-            {footerContact.email && <a className="site-footer-contact-link" href={`mailto:${footerContact.email}`} aria-label={`Email ${footerContact.email}`} title="Email">
-              <Mail size={15} aria-hidden="true" />
-            </a>}
+            {footerContact.email && <>
+              <span aria-hidden="true">|</span>
+              <span className="site-footer-contact-value site-footer-contact-email" data-no-translate>{footerContact.email}</span>
+              <span aria-hidden="true">|</span>
+              <a className="site-footer-contact-link" href={`mailto:${footerContact.email}`} aria-label={`Email ${footerContact.email}`} title="Email">
+                <Mail size={15} aria-hidden="true" />
+              </a>
+            </>}
           </div>}
         </div>
         <div className={`market-status site-footer-market-status${marketHoursLoaded && !marketIsOpen ? " is-closed" : ""}`} role="status">
