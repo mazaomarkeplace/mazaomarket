@@ -297,6 +297,7 @@ const cartAndOrdersPhrases = [
   "Seller · Request #{{value1}}",
   "No private produce offers yet. You can send offers to buyer requests directly from the market.",
   "My cart",
+  "Add to cart",
   "Items to order",
   "Search cart",
   "Filter cart by market status",

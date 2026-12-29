@@ -54,6 +54,7 @@ export const publicTranslationPhrases = [
   "Add more photos",
   "Add or replace additional product photos",
   "Add product photo",
+  "Add to cart",
   "Add up to two additional product photos",
   "Additional explanation",
   "Additional instructions",
