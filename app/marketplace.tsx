@@ -2931,6 +2931,7 @@ export default function Marketplace() {
       const supabase = getSupabaseBrowserClient();
       const hydrate = async (session: Session | null) => {
         let isStaff = false;
+        let marketplaceListingsLoaded = false;
         try {
           let isAdmin = false;
           let assignedPermissions: StaffPermission[] = [];
@@ -3064,6 +3065,7 @@ export default function Marketplace() {
           } else {
             try {
               const listings = await loadMarketplaceListings(hasWebsiteAccount, isAdmin ? session?.access_token : undefined);
+              marketplaceListingsLoaded = true;
               if (active) {
                 setSellers(listings.sellers);
                 setBuyers(listings.buyers);
@@ -3084,7 +3086,7 @@ export default function Marketplace() {
           if (active && (isAdmin || isStaff) && session) {
             const can = (permission: StaffPermission) => isAdmin || assignedPermissions.includes(permission);
             const adminLoads: { label: string; load: Promise<unknown> }[] = [];
-            if (can("seller_submission_reviews") || can("buyer_submission_reviews")) {
+            if ((can("seller_submission_reviews") || can("buyer_submission_reviews")) && !marketplaceListingsLoaded) {
               adminLoads.push({
                 label: "review submissions",
                 load: loadMarketplaceListings(false, session.access_token).then((listings) => {
