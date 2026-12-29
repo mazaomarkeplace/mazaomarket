@@ -1365,7 +1365,8 @@ h1, h2, h3, p { margin-top: 0; }
 .buyer-card-bottom button { width: 30px; height: 30px; border-color: #6a8375; border-radius: 50%; color: #eaf1e8; transition: transform .2s, background .2s; }
 .buyer-card-bottom button:hover { transform: rotate(45deg); background: #315c4b; }
 .buyer-card-bottom .private-offer-button { display: inline-flex; align-items: center; justify-content: center; width: auto; height: auto; min-height: 34px; padding: 0 9px; border: 1px solid #6a8375; border-radius: 2px; background: var(--forest); color: #eaf1e8; font-size: 10px; }
-.buyer-card-bottom button.private-offer-button { min-height: 38px; gap: 8px; padding: 5px 6px 5px 12px; border: 1px solid transparent; border-radius: 19px; background: var(--forest); font-size: 12px; }
+.buyer-card-bottom button.private-offer-button { min-height: 40px; gap: 3px; padding: 0 1px 0 8px; border: 1px solid transparent; border-radius: 19px; background: var(--forest); font-size: 11px; }
+.buyer-card-bottom .private-offer-button .menu-action-thumb { width: 18px; height: 18px; flex-basis: 18px; }
 .buyer-card-bottom .own-post-label { width: auto; height: auto; min-height: 30px; padding: 0 9px; border: 1px solid #c3d6b8; border-radius: 2px; background: #e4eed0; color: #214c3a; font-size: 9px; font-weight: 700; }
 .buyer-card-bottom button.private-offer-button:hover { transform: none; background: #254c3f; }
 .buyer-card-bottom .marketplace-contact-card { align-items: flex-start; text-align: left; line-height: 1.35; }
