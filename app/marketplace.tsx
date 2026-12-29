@@ -8409,7 +8409,9 @@ export default function Marketplace() {
                   ? <span className="private-offer-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Requested by you</span>
                   : marketplaceTransactionsDisabled
                     ? <span className="private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Direct contacts are disabled</span>
-                    : request.offer_enabled && <button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")} type="button" onClick={() => openPrivateOfferForm(request)}>Send private offer</button>}
+                    : request.offer_enabled && <button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")} type="button" onClick={() => openPrivateOfferForm(request)}>
+                      Send private offer <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span>
+                    </button>}
             </div>
           </article>;
         })}{Array.from({ length: buyerEmptySlotCount }, (_, index) => <article className="buyer-card buyer-empty-card" key={`empty-buyer-slot-${index}`} aria-label="Empty buyer request space"><Plus size={20} aria-hidden="true" /></article>)}</div>}
