@@ -232,6 +232,18 @@ type MyProfileNinState =
 type BuyerContactDetails = { buyer: string; location: string; email: string; phone: string };
 type WebsiteAccount = { id: string; display_name: string; username: string; account_type: WebsiteAccountType; middle_name?: string | null; sex?: "male" | "female" | "prefer_not_to_say" | null; company_name?: string | null; company_registration_number?: string | null; company_representative_name?: string | null; delivery_country?: string | null; delivery_region?: string | null; delivery_district?: string | null; delivery_address?: string | null; email?: string; phone?: string | null; nin?: string | null; is_active: boolean; created_at: string; bank_name: string | null; bank_account_number: string | null; bank_account_holder_name: string | null; bank_info_added_at: string | null; bank_info_edit_unlocked: boolean; email_edit_unlocked: boolean; phone_edit_unlocked: boolean; account_type_change_request_unlocked?: boolean; primary_payout_method?: { method_type: "bank" | "mobile_money" | "lipa_number"; provider: string; account_name: string; account_number: string; reference_number: string | null } | null; listings: SubmissionCounts; buying_requests: SubmissionCounts; subscription: { months: number; starts_at: string; expires_at: string } | null; account_type_change_request?: AdminAccountTypeChangeRequest | null };
 type SubmissionCounts = { total: number; pending: number; approved: number; rejected: number };
+type AdminAccountFilter = "all" | WebsiteAccountType | "active" | "deactivated" | "approvedLicence" | "subscribed" | "notSubscribed" | "noApprovedLicence" | "licencePending" | "accountTypeChangePending";
+type AdminAccountPage = {
+  accounts: WebsiteAccount[];
+  page: number;
+  totalCount: number;
+  pendingLicenceAccountCount: number;
+  pendingAccountTypeChangeCount: number;
+};
+const ADMIN_ACCOUNT_PAGE_SIZE = 25;
+function getAdminAccountPageKey(userId: string, role: string, page: number, filter: AdminAccountFilter, search: string) {
+  return JSON.stringify([userId, role, page, filter, search]);
+}
 type WebsiteDraft = { kind: "seller" | "buyer"; payload: Record<string, string | number>; image_path: string | null; image_url?: string; image_gallery_paths?: string[]; image_gallery_urls?: string[]; updated_at: string };
 type SalesLedgerTotals = Record<Currency, { transactions: number; grossSales: number; sellerAmount: number; marketplaceFee: number; subscriptionRevenue: number }>;
 type SalesLedgerPeriod = { today: SalesLedgerTotals; thisWeek: SalesLedgerTotals; thisMonth: SalesLedgerTotals; thisYear: SalesLedgerTotals };
@@ -1120,14 +1132,34 @@ function mergeMarketplacePage<T extends { id: number }>(fresh: T[], retained: T[
   return [...fresh, ...retained.filter((item) => !freshIds.has(item.id))];
 }
 
-async function loadAdminAccounts(accessToken: string): Promise<WebsiteAccount[]> {
-  const response = await fetch("/api/admin/website-accounts", {
+async function loadAdminAccounts(
+  accessToken: string,
+  query: { page: number; filter: AdminAccountFilter; search: string },
+): Promise<AdminAccountPage> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    filter: query.filter,
+    search: query.search,
+  });
+  const response = await fetch(`/api/admin/website-accounts?${params}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error ?? "Could not load website accounts.");
-  return result.accounts as WebsiteAccount[];
+  if (typeof result !== "object" || result === null || !Array.isArray(result.accounts) ||
+    !Number.isSafeInteger(result.page) || !Number.isSafeInteger(result.totalCount) ||
+    !Number.isSafeInteger(result.pendingLicenceAccountCount) ||
+    !Number.isSafeInteger(result.pendingAccountTypeChangeCount)) {
+    throw new Error("Account page data is invalid.");
+  }
+  return {
+    accounts: result.accounts as WebsiteAccount[],
+    page: result.page as number,
+    totalCount: result.totalCount as number,
+    pendingLicenceAccountCount: result.pendingLicenceAccountCount as number,
+    pendingAccountTypeChangeCount: result.pendingAccountTypeChangeCount as number,
+  };
 }
 
 async function loadAdminSalesLedger(accessToken: string): Promise<SalesLedgerData> {
@@ -1144,8 +1176,10 @@ async function loadAdminSalesLedger(accessToken: string): Promise<SalesLedgerDat
   return result as SalesLedgerData;
 }
 
-async function loadAdminCertificates(accessToken: string): Promise<AdminCertificate[]> {
-  const response = await fetch("/api/admin/certificates", {
+async function loadAdminCertificates(accessToken: string, accountIds: string[]): Promise<AdminCertificate[]> {
+  if (!accountIds.length) return [];
+  const params = new URLSearchParams({ accountIds: accountIds.join(",") });
+  const response = await fetch(`/api/admin/certificates?${params}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
@@ -1230,6 +1264,10 @@ export default function Marketplace() {
   const [sellerCardsPerColumn, setSellerCardsPerColumn] = useState(4);
   const [buyerCardsPerColumn, setBuyerCardsPerColumn] = useState(4);
   const [websiteAccounts, setWebsiteAccounts] = useState<WebsiteAccount[]>([]);
+  const [websiteAccountsTotalCount, setWebsiteAccountsTotalCount] = useState(0);
+  const [pendingLicenceAccountCount, setPendingLicenceAccountCount] = useState(0);
+  const [pendingAccountTypeChangeCount, setPendingAccountTypeChangeCount] = useState(0);
+  const [accountPageStatus, setAccountPageStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [usdEnabled, setUsdEnabled] = useState(true);
   const [currencySettingsLoaded, setCurrencySettingsLoaded] = useState(!isSupabaseConfigured);
   const [listingFeePercent, setListingFeePercent] = useState(5);
@@ -1252,8 +1290,10 @@ export default function Marketplace() {
   const [nextMarketOpenAt, setNextMarketOpenAt] = useState<string | null>(null);
   const [marketHoursError, setMarketHoursError] = useState("");
   const [accountSearch, setAccountSearch] = useState("");
-  const [accountFilter, setAccountFilter] = useState<"all" | "individual_trader" | "farmer_producer" | "company" | "active" | "deactivated" | "approvedLicence" | "subscribed" | "notSubscribed" | "noApprovedLicence" | "licencePending" | "accountTypeChangePending">("all");
+  const [accountSearchQuery, setAccountSearchQuery] = useState("");
+  const [accountFilter, setAccountFilter] = useState<AdminAccountFilter>("all");
   const [accountPage, setAccountPage] = useState(1);
+  const accountPageLoadedKey = useRef("");
   const accountListRef = useRef<HTMLDivElement>(null);
   const accountListScrollTop = useRef<number | null>(null);
   const [adminSalesLedger, setAdminSalesLedger] = useState<SalesLedgerData | null>(null);
@@ -2014,53 +2054,18 @@ export default function Marketplace() {
   const draftRestoreDialog = useRef<Dialog>(null);
   const sellerRail = useRef<HTMLDivElement>(null);
   const buyerRail = useRef<HTMLDivElement>(null);
-  const filteredWebsiteAccounts = useMemo(() => {
-    const certificatesByAccount = new Map<string, AdminCertificate[]>();
-    for (const certificate of adminCertificates) {
-      const accountCertificates = certificatesByAccount.get(certificate.website_user_id) ?? [];
-      accountCertificates.push(certificate);
-      certificatesByAccount.set(certificate.website_user_id, accountCertificates);
-    }
-    const search = accountSearch.trim().toLocaleLowerCase();
-    return [...websiteAccounts]
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-      .filter((account) => {
-        const accountCertificates = certificatesByAccount.get(account.id) ?? [];
-        const hasApprovedLicence = accountCertificates.some((certificate) => certificate.status === "approved");
-        const hasPendingLicence = accountCertificates.some((certificate) => certificate.status === "pending");
-        const matchesFilter = accountFilter === "all" ||
-          (accountFilter === "individual_trader" && account.account_type === "individual_trader") ||
-          (accountFilter === "farmer_producer" && account.account_type === "farmer_producer") ||
-          (accountFilter === "company" && account.account_type === "company") ||
-          (accountFilter === "active" && account.is_active) ||
-          (accountFilter === "deactivated" && !account.is_active) ||
-          (accountFilter === "approvedLicence" && hasApprovedLicence) ||
-          (accountFilter === "subscribed" && Boolean(account.subscription)) ||
-          (accountFilter === "notSubscribed" && !account.subscription) ||
-          (accountFilter === "noApprovedLicence" && !hasApprovedLicence && account.account_type !== "farmer_producer") ||
-          (accountFilter === "licencePending" && hasPendingLicence) ||
-          (accountFilter === "accountTypeChangePending" && account.account_type_change_request?.status === "pending");
-        const searchableAccount = [
-          account.display_name,
-          account.username,
-          role === "admin" ? account.email : "",
-          role === "admin" ? account.phone : "",
-          role === "admin" ? account.company_name : "",
-          role === "admin" ? account.company_registration_number : "",
-          role === "admin" ? account.company_representative_name : "",
-          account.id,
-        ].filter(Boolean).join(" ");
-        const matchesSearch = !search || searchableAccount.toLocaleLowerCase().includes(search);
-        return matchesFilter && matchesSearch;
-      });
-  }, [accountFilter, accountSearch, adminCertificates, role, websiteAccounts]);
-  const accountPageSize = 25;
-  const accountPageCount = Math.max(1, Math.ceil(filteredWebsiteAccounts.length / accountPageSize));
+  const accountPageSize = ADMIN_ACCOUNT_PAGE_SIZE;
+  const accountPageCount = Math.max(1, Math.ceil(websiteAccountsTotalCount / accountPageSize));
   const activeAccountPage = Math.min(accountPage, accountPageCount);
-  const visibleWebsiteAccounts = filteredWebsiteAccounts.slice(
-    (activeAccountPage - 1) * accountPageSize,
-    activeAccountPage * accountPageSize,
-  );
+  const visibleWebsiteAccounts = websiteAccounts;
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setAccountSearchQuery(accountSearch.trim());
+      setAccountPage(1);
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [accountSearch]);
 
   useLayoutEffect(() => {
     const scrollTop = accountListScrollTop.current;
@@ -3101,8 +3106,30 @@ export default function Marketplace() {
               });
             }
             if (can("accounts")) {
-              adminLoads.push({ label: "accounts", load: loadAdminAccounts(session.access_token).then(setWebsiteAccounts) });
-              adminLoads.push({ label: "licences", load: loadAdminCertificates(session.access_token).then(setAdminCertificates) });
+              adminLoads.push({
+                label: "accounts and licences",
+                load: loadAdminAccounts(session.access_token, { page: 1, filter: "all", search: "" }).then(async (pageData) => {
+                  setWebsiteAccounts(pageData.accounts);
+                  setWebsiteAccountsTotalCount(pageData.totalCount);
+                  setPendingLicenceAccountCount(pageData.pendingLicenceAccountCount);
+                  setPendingAccountTypeChangeCount(pageData.pendingAccountTypeChangeCount);
+                  setAccountPageStatus("loaded");
+                  setAccountPage(pageData.page);
+                  accountPageLoadedKey.current = getAdminAccountPageKey(
+                    session.user.id,
+                    isAdmin ? "admin" : "staff",
+                    pageData.page,
+                    "all",
+                    "",
+                  );
+                  const certificates = await loadAdminCertificates(
+                    session.access_token,
+                    pageData.accounts.map((account) => account.id),
+                  );
+                  if (!active) return;
+                  setAdminCertificates(certificates);
+                }),
+              });
             }
             if (can("translations")) {
               adminLoads.push({
@@ -4256,9 +4283,29 @@ export default function Marketplace() {
   const refreshAdminAccounts = async () => {
     const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
     if (!session) throw new Error("Admin session expired.");
-    const accounts = await loadAdminAccounts(session.access_token);
+    const pageData = await loadAdminAccounts(session.access_token, {
+      page: activeAccountPage,
+      filter: accountFilter,
+      search: accountSearchQuery,
+    });
     accountListScrollTop.current = accountListRef.current?.scrollTop ?? 0;
-    setWebsiteAccounts(accounts);
+    setWebsiteAccounts(pageData.accounts);
+    setWebsiteAccountsTotalCount(pageData.totalCount);
+    setPendingLicenceAccountCount(pageData.pendingLicenceAccountCount);
+    setPendingAccountTypeChangeCount(pageData.pendingAccountTypeChangeCount);
+    setAccountPage(pageData.page);
+    setAccountPageStatus("loaded");
+    accountPageLoadedKey.current = getAdminAccountPageKey(
+      session.user.id,
+      role ?? "",
+      pageData.page,
+      accountFilter,
+      accountSearchQuery,
+    );
+    setAdminCertificates(await loadAdminCertificates(
+      session.access_token,
+      pageData.accounts.map((account) => account.id),
+    ));
   };
   const updateListingFee = async () => {
     const feePercent = Number(listingFeePercentInput);
@@ -4427,7 +4474,10 @@ export default function Marketplace() {
   const refreshAdminCertificates = async () => {
     const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
     if (!session) throw new Error("Admin session expired.");
-    setAdminCertificates(await loadAdminCertificates(session.access_token));
+    setAdminCertificates(await loadAdminCertificates(
+      session.access_token,
+      websiteAccounts.map((account) => account.id),
+    ));
   };
   const refreshAdminTranslations = useCallback(async () => {
     const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
@@ -5124,33 +5174,62 @@ export default function Marketplace() {
     };
   }, [role, dialog, loadUserSubscriptions]);
   useEffect(() => {
-    if (!isSupabaseConfigured || role !== "admin" || activeAdminPanel !== "accounts") return;
+    const canLoadAccounts = role === "admin" || (role === "staff" && staffPermissions.includes("accounts"));
+    if (!isSupabaseConfigured || !canLoadAccounts || activeAdminPanel !== "accounts") return;
     let active = true;
     let isLoading = false;
-    const refreshAccountSubscriptions = async () => {
+    const pageKey = getAdminAccountPageKey(userId, role, activeAccountPage, accountFilter, accountSearchQuery);
+    const refreshAccountPage = async () => {
       if (!active || isLoading || document.visibilityState !== "visible") return;
       isLoading = true;
+      if (accountPageLoadedKey.current !== pageKey) setAccountPageStatus("loading");
       try {
         const { data: { session }, error } = await getSupabaseBrowserClient().auth.getSession();
         if (error) throw error;
         if (!session) throw new Error("Admin session expired.");
-        const accounts = await loadAdminAccounts(session.access_token);
-        if (active) setWebsiteAccounts(accounts);
+        const pageData = await loadAdminAccounts(session.access_token, {
+          page: activeAccountPage,
+          filter: accountFilter,
+          search: accountSearchQuery,
+        });
+        if (!active) return;
+        setWebsiteAccounts(pageData.accounts);
+        setWebsiteAccountsTotalCount(pageData.totalCount);
+        setPendingLicenceAccountCount(pageData.pendingLicenceAccountCount);
+        setPendingAccountTypeChangeCount(pageData.pendingAccountTypeChangeCount);
+        setAccountPage(pageData.page);
+        setAccountPageStatus("loaded");
+        accountPageLoadedKey.current = getAdminAccountPageKey(
+          session.user.id,
+          role,
+          pageData.page,
+          accountFilter,
+          accountSearchQuery,
+        );
+        setAdminCertificates(await loadAdminCertificates(
+          session.access_token,
+          pageData.accounts.map((account) => account.id),
+        ));
       } catch (error) {
-        if (active) setNotice(error instanceof Error ? error.message : "Could not refresh account subscription statuses.");
+        if (active) {
+          setAccountPageStatus("error");
+          setNotice(error instanceof Error ? error.message : "Could not load website accounts.");
+        }
       } finally {
         isLoading = false;
       }
     };
-    void refreshAccountSubscriptions();
-    const interval = window.setInterval(() => void refreshAccountSubscriptions(), 60_000);
-    const removeResumeListener = onBrowserResume(refreshAccountSubscriptions);
+    if (accountPageLoadedKey.current !== pageKey) void refreshAccountPage();
+    const interval = role === "admin"
+      ? window.setInterval(() => void refreshAccountPage(), 60_000)
+      : null;
+    const removeResumeListener = onBrowserResume(refreshAccountPage);
     return () => {
       active = false;
-      window.clearInterval(interval);
+      if (interval !== null) window.clearInterval(interval);
       removeResumeListener();
     };
-  }, [role, activeAdminPanel]);
+  }, [role, staffPermissions, userId, activeAdminPanel, activeAccountPage, accountFilter, accountSearchQuery]);
   const saveSubscriptionPlan = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     await withProgress("subscription-plan-save", async () => {
@@ -7010,9 +7089,6 @@ export default function Marketplace() {
     const showBuyerReviewQueue = role === "admin" || (staffCanBuyerReview && activeAdminPanel === "buyer-reviews");
     const pendingTotal = (showSellerReviewQueue ? pendingSellers.length : 0)
       + (showBuyerReviewQueue ? pendingBuyers.length : 0);
-    const pendingLicenceAccountCount = new Set(adminCertificates
-      .filter((certificate) => certificate.status === "pending")
-      .map((certificate) => certificate.website_user_id)).size;
     const formatLedgerMoney = (amount: number, currency: Currency) => money(
       new Intl.NumberFormat("en-US", {
         minimumFractionDigits: currency === "USD" ? 2 : 0,
@@ -7816,7 +7892,7 @@ export default function Marketplace() {
             </div>
             </>}
           </div>
-          <label className="admin-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label={role === "admin" ? "Search accounts by name, username, email, or ID" : "Search accounts by name, username, or ID"} placeholder={role === "admin" ? "Search name, username, email, or ID" : "Search name, username, or ID"} value={accountSearch} onChange={(event) => { setAccountSearch(event.target.value); setAccountPage(1); if (accountListRef.current) accountListRef.current.scrollTop = 0; }} /></label>
+          <label className="admin-account-search"><Search size={15} aria-hidden="true" /><input type="search" aria-label={role === "admin" ? "Search accounts by name, username, email, or ID" : "Search accounts by name, username, or ID"} placeholder={role === "admin" ? "Search name, username, email, or ID" : "Search name, username, or ID"} value={accountSearch} onChange={(event) => { setAccountSearch(event.target.value); if (accountListRef.current) accountListRef.current.scrollTop = 0; }} /></label>
           <div className="admin-account-filters" aria-label="Filter accounts">
             {([
               ["all", "All"],
@@ -7832,10 +7908,12 @@ export default function Marketplace() {
               ["licencePending", "Licence pending"],
             ] as const).map(([value, label]) => <button className={accountFilter === value ? "is-selected" : ""} type="button" key={value} aria-pressed={accountFilter === value} onClick={() => { setAccountFilter(value); setAccountPage(1); if (accountListRef.current) accountListRef.current.scrollTop = 0; }}>{label}</button>)}
             {role === "admin" && <button className={accountFilter === "accountTypeChangePending" ? "is-selected" : ""} type="button" aria-pressed={accountFilter === "accountTypeChangePending"} onClick={() => { setAccountFilter("accountTypeChangePending"); setAccountPage(1); if (accountListRef.current) accountListRef.current.scrollTop = 0; }}>
-              Type change pending ({websiteAccounts.filter((account) => account.account_type_change_request?.status === "pending").length})
+              Type change pending ({pendingAccountTypeChangeCount})
             </button>}
           </div>
-          {websiteAccounts.length ? filteredWebsiteAccounts.length ? <>
+          {accountPageStatus === "loading" ? <p className="admin-empty">Loading accounts…</p>
+            : accountPageStatus === "error" && !websiteAccounts.length ? <p className="admin-empty">Could not load website accounts.</p>
+            : websiteAccountsTotalCount > 0 ? <>
             <div className="admin-account-list-scroll" ref={accountListRef}><div className="admin-account-list">{visibleWebsiteAccounts.map((account) => {
             const totalPosts = account.listings.total + account.buying_requests.total;
             const accountCertificates = adminCertificates.filter((certificate) => certificate.website_user_id === account.id);
@@ -8007,10 +8085,10 @@ export default function Marketplace() {
             </details>;
           })}</div></div>
             <div className="admin-account-pagination">
-              <span>{`Showing ${(activeAccountPage - 1) * accountPageSize + 1}–${Math.min(activeAccountPage * accountPageSize, filteredWebsiteAccounts.length)} of ${filteredWebsiteAccounts.length} accounts`}</span>
+              <span>{`Showing ${(activeAccountPage - 1) * accountPageSize + 1}–${Math.min(activeAccountPage * accountPageSize, websiteAccountsTotalCount)} of ${websiteAccountsTotalCount} accounts`}</span>
               <div><button className="button button-outline" type="button" disabled={activeAccountPage <= 1} onClick={() => { setAccountPage((current) => Math.max(1, current - 1)); if (accountListRef.current) accountListRef.current.scrollTop = 0; }}>Previous</button><span>Page {activeAccountPage} of {accountPageCount}</span><button className="button button-outline" type="button" disabled={activeAccountPage >= accountPageCount} onClick={() => { setAccountPage((current) => Math.min(accountPageCount, current + 1)); if (accountListRef.current) accountListRef.current.scrollTop = 0; }}>Next</button></div>
             </div>
-          </> : <p className="admin-empty">No accounts match the selected filters{accountSearch.trim() ? ` and “${accountSearch.trim()}”` : ""}.</p> : <p className="admin-empty">No website accounts have been created.</p>}
+          </> : accountFilter !== "all" || accountSearchQuery ? <p className="admin-empty">No accounts match the selected filters{accountSearchQuery ? ` and “${accountSearchQuery}”` : ""}.</p> : <p className="admin-empty">No website accounts have been created.</p>}
         </section>}
         {activeAdminPanel === "orders" && staffCanOrders && <AdminMarketplaceOrders key="orders" initialFilter={role === "staff" ? "processing" : "needs_action"} onNotice={setNotice} marketplaceOrdersNeedingAction={marketplaceOrdersNeedingAction} staffPermissions={role === "staff" ? staffPermissions : undefined} staffScope={role === "staff" ? "processing" : undefined} />}
         {activeAdminPanel === "order-disputes" && role === "staff" && staffCanDisputes && <AdminMarketplaceOrders key="order-disputes" onNotice={setNotice} marketplaceOrdersNeedingAction={marketplaceOrdersNeedingAction} staffPermissions={staffPermissions} staffScope="disputes" initialFilter="disputes" />}

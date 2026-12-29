@@ -53,21 +53,47 @@ type WebsiteAccountNinDatabase = {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      get_admin_website_account_page: {
+        Args: {
+          p_page: number;
+          p_page_size: number;
+          p_filter: string;
+          p_search: string;
+          p_include_admin_fields: boolean;
+        };
+        Returns: {
+          account_ids: string[];
+          page_number: number;
+          total_count: number;
+          pending_licence_account_count: number;
+          pending_type_change_count: number;
+          submission_counts: {
+            website_user_id: string;
+            listings: SubmissionCounts;
+            buying_requests: SubmissionCounts;
+          }[];
+        }[];
+      };
+    };
   };
 };
 
-function countSubmissions(rows: { website_user_id: string | null; status: string }[]) {
-  const counts = new Map<string, SubmissionCounts>();
-  for (const row of rows) {
-    if (!row.website_user_id) continue;
-    const accountCounts = counts.get(row.website_user_id) ?? { total: 0, pending: 0, approved: 0, rejected: 0 };
-    accountCounts.total += 1;
-    if (row.status in accountCounts && row.status !== "total") accountCounts[row.status as "pending" | "approved" | "rejected"] += 1;
-    counts.set(row.website_user_id, accountCounts);
-  }
-  return counts;
-}
+const ACCOUNT_PAGE_SIZE = 25;
+const ACCOUNT_FILTERS = [
+  "all",
+  "individual_trader",
+  "farmer_producer",
+  "company",
+  "active",
+  "deactivated",
+  "approvedLicence",
+  "subscribed",
+  "notSubscribed",
+  "noApprovedLicence",
+  "licencePending",
+  "accountTypeChangePending",
+] as const;
 
 async function parseAccountId(request: Request) {
   try {
@@ -85,56 +111,86 @@ export async function GET(request: Request) {
     const admin = await getAdminClient(request, "accounts");
     if (!admin) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     const staff = await getStaffAccess(request, "accounts");
+    const searchParams = new URL(request.url).searchParams;
+    const page = Number(searchParams.get("page") ?? "1");
+    const filter = searchParams.get("filter") ?? "all";
+    const search = (searchParams.get("search") ?? "").trim();
+    if (!Number.isSafeInteger(page) || page < 1 || page > 2_147_483_647 ||
+      !(ACCOUNT_FILTERS as readonly string[]).includes(filter) ||
+      (staff && filter === "accountTypeChangePending")) {
+      return NextResponse.json({ error: "Invalid account page request." }, { status: 400 });
+    }
+
+    const accountClient = createTypedSupabaseAdminClient<WebsiteAccountNinDatabase>();
+    const { data: pageRows, error: pageError } = await accountClient.rpc("get_admin_website_account_page", {
+      p_page: page,
+      p_page_size: ACCOUNT_PAGE_SIZE,
+      p_filter: filter,
+      p_search: search,
+      p_include_admin_fields: !staff,
+    });
+    if (pageError) throw pageError;
+    const pageResult = pageRows?.[0];
+    if (!pageResult || !Array.isArray(pageResult.account_ids) ||
+      !Array.isArray(pageResult.submission_counts) ||
+      !Number.isSafeInteger(pageResult.page_number) ||
+      !Number.isSafeInteger(pageResult.total_count) ||
+      !Number.isSafeInteger(pageResult.pending_licence_account_count) ||
+      !Number.isSafeInteger(pageResult.pending_type_change_count)) {
+      throw new Error("Account page data is invalid.");
+    }
+    const accountIds = pageResult.account_ids;
     const accountColumns = "id, display_name, username, account_type, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, email_edit_unlocked, phone_edit_unlocked";
     const adminAccountColumns = "id, display_name, username, account_type, middle_name, sex, company_name, company_registration_number, company_representative_name, delivery_country, delivery_region, delivery_district, delivery_address, email, phone, is_active, created_at, bank_name, bank_account_number, bank_account_holder_name, bank_info_added_at, bank_info_edit_unlocked, email_edit_unlocked, phone_edit_unlocked, account_type_change_request_unlocked, nin";
-    const accountClient = createTypedSupabaseAdminClient<WebsiteAccountNinDatabase>();
-    const accountsQuery = staff
-      ? accountClient.from("website_accounts").select(accountColumns).order("created_at", { ascending: false }).returns<WebsiteAccountRow[]>()
-      : accountClient.from("website_accounts").select(adminAccountColumns).order("created_at", { ascending: false }).returns<WebsiteAccountRow[]>();
-    const [accountsResult, listingsResult, requestsResult] = await Promise.all([
-      accountsQuery,
-      admin.from("listings").select("website_user_id, status").not("website_user_id", "is", null),
-      admin.from("buy_requests").select("website_user_id, status").not("website_user_id", "is", null),
-    ]);
-    if (accountsResult.error || listingsResult.error || requestsResult.error) throw new Error("Could not load account data.");
-
-    const accounts = accountsResult.data ?? [];
-    const accountIds = accounts.map((account) => account.id);
+    const accountsQuery = accountIds.length
+      ? staff
+        ? accountClient.from("website_accounts").select(accountColumns).in("id", accountIds)
+          .order("created_at", { ascending: false }).order("id", { ascending: false }).returns<WebsiteAccountRow[]>()
+        : accountClient.from("website_accounts").select(adminAccountColumns).in("id", accountIds)
+          .order("created_at", { ascending: false }).order("id", { ascending: false }).returns<WebsiteAccountRow[]>()
+      : Promise.resolve({ data: [] as WebsiteAccountRow[], error: null });
     const now = new Date().toISOString();
     const service = createSupabaseAdminClient();
-    const { data: typeChangeRequests, error: typeChangeRequestsError } = !staff && accountIds.length
-      ? await service.from("website_account_type_change_requests")
+    const typeChangeRequestsQuery = !staff && accountIds.length
+      ? service.from("website_account_type_change_requests")
         .select("id, website_user_id, current_account_type, requested_account_type, reason, requested_display_name, requested_middle_name, requested_sex, requested_nin, requested_company_name, requested_company_registration_number, requested_company_representative_name, status, review_message, created_at, reviewed_at, cancelled_at")
         .in("website_user_id", accountIds)
         .order("created_at", { ascending: false })
-      : { data: [], error: null };
-    if (typeChangeRequestsError) throw typeChangeRequestsError;
-    const { error: expiryError } = await service.from("account_subscriptions")
-      .update({ status: "expired" })
-      .eq("status", "active")
-      .lte("expires_at", now);
-    if (expiryError) throw expiryError;
-
+      : Promise.resolve({ data: [], error: null });
+    const activeSubscriptionsQuery = accountIds.length
+      ? service.from("account_subscriptions")
+        .select("website_user_id, months, starts_at, expires_at")
+        .in("website_user_id", accountIds)
+        .eq("status", "active")
+        .lte("starts_at", now)
+        .gt("expires_at", now)
+        .order("expires_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null });
+    const payoutMethodsQuery = accountIds.length
+      ? service.from("website_account_payout_methods")
+        .select("website_user_id, method_type, provider, account_name, account_number, reference_number")
+        .in("website_user_id", accountIds)
+        .eq("is_primary", true)
+      : Promise.resolve({ data: [], error: null });
     const [
+      accountsResult,
+      typeChangeRequestsResult,
+      expiryResult,
       { data: activeSubscriptions, error: subscriptionsError },
       { data: primaryPayoutMethods, error: payoutMethodsError },
     ] = await Promise.all([
-      accountIds.length
-        ? service.from("account_subscriptions")
-          .select("website_user_id, months, starts_at, expires_at")
-          .in("website_user_id", accountIds)
-          .eq("status", "active")
-          .lte("starts_at", now)
-          .gt("expires_at", now)
-          .order("expires_at", { ascending: false })
-        : { data: [], error: null },
-      accountIds.length
-        ? service.from("website_account_payout_methods")
-          .select("website_user_id, method_type, provider, account_name, account_number, reference_number")
-          .in("website_user_id", accountIds)
-          .eq("is_primary", true)
-        : { data: [], error: null },
+      accountsQuery,
+      typeChangeRequestsQuery,
+      service.from("account_subscriptions")
+        .update({ status: "expired" })
+        .eq("status", "active")
+        .lte("expires_at", now),
+      activeSubscriptionsQuery,
+      payoutMethodsQuery,
     ]);
+    if (accountsResult.error) throw accountsResult.error;
+    if (typeChangeRequestsResult.error) throw typeChangeRequestsResult.error;
+    if (expiryResult.error) throw expiryResult.error;
     if (subscriptionsError) throw subscriptionsError;
     if (payoutMethodsError) {
       if (["42P01", "PGRST205"].includes(payoutMethodsError.code ?? "")) {
@@ -143,8 +199,12 @@ export async function GET(request: Request) {
       throw payoutMethodsError;
     }
 
-    const listingCounts = countSubmissions(listingsResult.data ?? []);
-    const buyingCounts = countSubmissions(requestsResult.data ?? []);
+    const accounts = accountsResult.data ?? [];
+    const typeChangeRequests = typeChangeRequestsResult.data ?? [];
+    const submissionCountsByAccount = new Map(pageResult.submission_counts.map((counts) => [
+      counts.website_user_id,
+      counts,
+    ]));
     const subscriptionsByAccount = new Map<string, NonNullable<typeof activeSubscriptions>[number]>();
     for (const subscription of activeSubscriptions ?? []) {
       if (!subscriptionsByAccount.has(subscription.website_user_id)) {
@@ -165,12 +225,18 @@ export async function GET(request: Request) {
         ...(staff ? {} : { email, phone, nin }),
         account_type_change_request: staff ? null : typeChangeRequestByAccount.get(account.id) ?? null,
         primary_payout_method: primaryPayoutMethodsByAccount.get(account.id) ?? null,
-        listings: listingCounts.get(account.id) ?? { total: 0, pending: 0, approved: 0, rejected: 0 },
-        buying_requests: buyingCounts.get(account.id) ?? { total: 0, pending: 0, approved: 0, rejected: 0 },
+        listings: submissionCountsByAccount.get(account.id)?.listings ?? { total: 0, pending: 0, approved: 0, rejected: 0 },
+        buying_requests: submissionCountsByAccount.get(account.id)?.buying_requests ?? { total: 0, pending: 0, approved: 0, rejected: 0 },
         subscription: subscriptionsByAccount.get(account.id) ?? null,
       };
     });
-    return NextResponse.json({ accounts: resultAccounts }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({
+      accounts: resultAccounts,
+      page: pageResult.page_number,
+      totalCount: pageResult.total_count,
+      pendingLicenceAccountCount: pageResult.pending_licence_account_count,
+      pendingAccountTypeChangeCount: pageResult.pending_type_change_count,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not load website accounts for admin.", error);
     return NextResponse.json({ error: "Could not load website accounts." }, { status: 503 });

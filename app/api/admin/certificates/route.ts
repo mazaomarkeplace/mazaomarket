@@ -10,14 +10,21 @@ export async function GET(request: Request) {
     const admin = await getAdminClient(request, "accounts");
     if (!admin) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     const staff = await getStaffAccess(request, "accounts");
+    const rawAccountIds = new URL(request.url).searchParams.get("accountIds");
+    const requestedAccountIds = rawAccountIds?.split(",") ?? [];
+    if (!rawAccountIds || !requestedAccountIds.length || requestedAccountIds.length > 25 ||
+      requestedAccountIds.some((accountId) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId))) {
+      return NextResponse.json({ error: "Invalid account selection." }, { status: 400 });
+    }
     const { data: rows, error } = await admin.from("website_account_certificates")
       .select("id, website_user_id, kind, status, file_name, file_path, created_at")
       .in("status", ["pending", "approved"])
+      .in("website_user_id", requestedAccountIds)
       .order("created_at", { ascending: true });
     if (error) throw error;
-    const accountIds = [...new Set((rows ?? []).map((row) => row.website_user_id))];
-    const { data: accounts, error: accountError } = accountIds.length
-      ? await admin.from("website_accounts").select("id, username, display_name, email, account_type").in("id", accountIds)
+    const certificateAccountIds = [...new Set((rows ?? []).map((row) => row.website_user_id))];
+    const { data: accounts, error: accountError } = certificateAccountIds.length
+      ? await admin.from("website_accounts").select("id, username, display_name, email, account_type").in("id", certificateAccountIds)
       : { data: [], error: null };
     if (accountError) throw accountError;
     const accountById = new Map((accounts ?? []).map((account) => [account.id, account]));

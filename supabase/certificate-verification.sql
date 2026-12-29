@@ -43,6 +43,8 @@ set public = false, allowed_mime_types = excluded.allowed_mime_types, file_size_
 
 create index if not exists website_account_certificates_status_idx
   on public.website_account_certificates (status, created_at);
+create index if not exists website_account_certificates_user_status_idx
+  on public.website_account_certificates (website_user_id, status);
 
 create or replace view public.marketplace_listings
 with (security_barrier = true)

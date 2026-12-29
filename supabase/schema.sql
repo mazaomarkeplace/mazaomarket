@@ -130,6 +130,12 @@ create table if not exists public.account_subscriptions (
 
 create index if not exists account_subscriptions_user_requested_idx
   on public.account_subscriptions (website_user_id, requested_at desc);
+create index if not exists account_subscriptions_active_account_window_idx
+  on public.account_subscriptions (website_user_id, starts_at, expires_at)
+  where status = 'active';
+create index if not exists account_subscriptions_active_expires_at_idx
+  on public.account_subscriptions (expires_at)
+  where status = 'active';
 create unique index if not exists account_subscriptions_one_pending_per_user_idx
   on public.account_subscriptions (website_user_id) where status = 'pending';
 
