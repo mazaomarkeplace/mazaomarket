@@ -8354,7 +8354,7 @@ export default function Marketplace() {
             <span className="site-footer-meta-item"><Link className="site-footer-guide" href="/privacy-security">Privacy and Security</Link></span>
           </div>
           {footerContactError ? <div className="site-footer-contact site-footer-contact-error" role="status">{footerContactError}</div> : (footerContact.phone || footerContact.email) && <div className="site-footer-contact">
-            <strong>Contact:</strong>
+            <strong>Contacts:</strong>
             <div className="site-footer-contact-details">
               {footerContact.phone && <div className="site-footer-contact-row">
                 <span className="site-footer-contact-value" data-no-translate>{footerContact.phone}</span>
