@@ -315,6 +315,7 @@ export const publicTranslationPhrases = [
   "Contact details unavailable",
   "Contact for subscribers",
   "Contact:",
+  "Contacts |",
   "Conversation not found.",
   "Could not cancel your account type change request.",
   "Could not check the current licence status.",
