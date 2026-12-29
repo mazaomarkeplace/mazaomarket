@@ -8356,7 +8356,7 @@ export default function Marketplace() {
             </div>
             {accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} seller-account-type-pill marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}
             <div className="seller-card-info">
-              <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3>{listing.color && <span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "variety")} title={`Variety: ${listing.color}`} data-no-translate>{listing.color}</span>}</div></div>
+              <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3></div></div>
               <div className="seller-stock-row">
                 <div className="seller-stock-item">
                   <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockLabel")}>{isReserved ? "Reserved" : "Available"}</span>

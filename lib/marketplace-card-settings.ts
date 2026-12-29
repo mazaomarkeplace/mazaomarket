@@ -5,7 +5,6 @@ export type MarketplaceCardAlignment = "spread" | "left" | "center" | "right";
 export const SELLER_CARD_POSITION_ITEMS = [
   { key: "accountTypeBadge", label: "Account type pill" },
   { key: "produceName", label: "Produce name" },
-  { key: "variety", label: "Variety" },
   { key: "stockLabel", label: "Stock label" },
   { key: "stockValue", label: "Stock quantity" },
   { key: "minimumOrderLabel", label: "Min order label" },

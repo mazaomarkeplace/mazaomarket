@@ -29,7 +29,6 @@ type ColorKey = "titleColor" | "priceColor" | "detailsColor";
 const ELEMENT_DEFAULT_COLORS: Record<CardKind, Partial<Record<MarketplaceCardPositionKey, string>>> = {
   seller: {
     produceName: "#26382e",
-    variety: "#788277",
     stockLabel: "#758174",
     stockValue: "#445b49",
     minimumOrderLabel: "#758174",
@@ -65,7 +64,7 @@ function getDefaultElementColor(kind: CardKind, key: MarketplaceCardPositionKey,
   if (key === "produceName") return settings.titleColor ?? defaultColor;
   if (kind === "seller" && key === "price") return settings.priceColor ?? defaultColor;
   if (kind === "buyer" && key === "offerValue") return settings.priceColor ?? defaultColor;
-  if ((kind === "seller" && ["variety", "stockLabel", "minimumOrderLabel", "location"].includes(key)) ||
+  if ((kind === "seller" && ["stockLabel", "minimumOrderLabel", "location"].includes(key)) ||
     (kind === "buyer" && ["location", "quantityLabel", "quantityValue", "varietyLabel", "varietyValue", "otherDetailsLabel", "otherDetailsValue", "gradeLabel", "gradeValue", "offerLabel", "unitOfferValue"].includes(key))) {
     return settings.detailsColor ?? defaultColor;
   }
@@ -194,7 +193,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
               </div>
               <span className="marketplace-account-type-pill is-farmer-producer seller-account-type-pill marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" />
               <div className="seller-card-info">
-                <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3><span className="seller-color-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "variety")}>Katumani</span></div></div>
+                <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3></div></div>
                 <div className="seller-stock-row">
                   <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockLabel")}>Available</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockValue")}>50 kg</strong></div>
                   <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderLabel")}>Min order</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderValue")}>1 kg</strong></div>
