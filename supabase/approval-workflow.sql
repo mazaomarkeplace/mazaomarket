@@ -6,8 +6,13 @@ create table if not exists public.marketplace_settings (
   listing_fee_rate numeric(5, 4) not null default 0.05 check (listing_fee_rate between 0 and 1),
   listing_fee_updated_at timestamptz not null default now(),
   listing_fee_updated_by uuid references public.profiles (id) on delete set null,
+  subscription_trials_disabled boolean not null default false,
+  subscription_trial_days integer not null default 14 check (subscription_trial_days between 7 and 28),
   updated_at timestamptz not null default now()
 );
+alter table public.marketplace_settings
+  add column if not exists subscription_trials_disabled boolean not null default false,
+  add column if not exists subscription_trial_days integer not null default 14 check (subscription_trial_days between 7 and 28);
 insert into public.marketplace_settings (id, usd_enabled)
 values (true, true)
 on conflict (id) do nothing;
@@ -26,6 +31,11 @@ create table if not exists public.website_accounts (
   company_representative_name text,
   password_hash text not null,
   is_active boolean not null default true,
+  subscription_trial_started_at timestamptz,
+  subscription_trial_expires_at timestamptz,
+  subscription_trial_days integer check (subscription_trial_days between 7 and 28),
+  subscription_trial_reminder_claimed_at timestamptz,
+  subscription_trial_reminder_sent_at timestamptz,
   created_at timestamptz default now() not null
 );
 
@@ -33,7 +43,12 @@ alter table public.website_accounts
   add column if not exists account_type text not null default 'individual_trader',
   add column if not exists middle_name text,
   add column if not exists sex text,
-  add column if not exists is_active boolean not null default true;
+  add column if not exists is_active boolean not null default true,
+  add column if not exists subscription_trial_started_at timestamptz,
+  add column if not exists subscription_trial_expires_at timestamptz,
+  add column if not exists subscription_trial_days integer check (subscription_trial_days between 7 and 28),
+  add column if not exists subscription_trial_reminder_claimed_at timestamptz,
+  add column if not exists subscription_trial_reminder_sent_at timestamptz;
 
 alter table public.website_accounts
   alter column account_type set default 'individual_trader',
@@ -59,6 +74,41 @@ alter table public.website_accounts
     check (sex is null or sex in ('male', 'female', 'prefer_not_to_say')),
   add constraint website_accounts_company_personal_details_check
     check (account_type <> 'company' or (middle_name is null and sex is null));
+
+create or replace function private.snapshot_website_account_trial()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $snapshot_account_trial$
+declare
+  trial_disabled boolean;
+  trial_days integer;
+begin
+  select subscription_trials_disabled, subscription_trial_days
+    into trial_disabled, trial_days
+  from public.marketplace_settings
+  where id = true;
+
+  if found and not trial_disabled then
+    new.subscription_trial_started_at := now();
+    new.subscription_trial_days := trial_days;
+    new.subscription_trial_expires_at := new.subscription_trial_started_at + make_interval(days => trial_days);
+  else
+    new.subscription_trial_started_at := null;
+    new.subscription_trial_days := null;
+    new.subscription_trial_expires_at := null;
+  end if;
+  new.subscription_trial_reminder_claimed_at := null;
+  new.subscription_trial_reminder_sent_at := null;
+  return new;
+end;
+$snapshot_account_trial$;
+
+drop trigger if exists snapshot_website_account_trial on public.website_accounts;
+create trigger snapshot_website_account_trial
+before insert on public.website_accounts
+for each row execute function private.snapshot_website_account_trial();
 
 create table if not exists public.website_account_drafts (
   website_user_id uuid not null references public.website_accounts (id) on delete cascade,
@@ -276,14 +326,22 @@ security definer
 set search_path = ''
 as $is_account_active$
   select p_website_user_id is null or exists (
-    select 1 from public.website_accounts
-    where id = p_website_user_id and is_active = true
-      and exists (
-        select 1 from public.account_subscriptions
-        where website_user_id = p_website_user_id
-          and status = 'active'
-          and starts_at <= now()
-          and expires_at > now()
+    select 1
+    from public.website_accounts as account
+    where account.id = p_website_user_id
+      and account.is_active = true
+      and (
+        exists (
+          select 1 from public.account_subscriptions as subscription
+          where subscription.website_user_id = p_website_user_id
+            and subscription.status = 'active'
+            and subscription.starts_at <= now()
+            and subscription.expires_at > now()
+        )
+        or (
+          account.subscription_trial_started_at <= now()
+          and account.subscription_trial_expires_at > now()
+        )
       )
   );
 $is_account_active$;

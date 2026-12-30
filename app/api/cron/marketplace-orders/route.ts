@@ -7,6 +7,7 @@ import { sendPendingMarketplacePaymentEmails } from "@/lib/marketplace-payment-e
 import { sendPendingMarketplaceOrderStatusEmails } from "@/lib/marketplace-order-status-emails";
 import { sendMarketplacePrivateOfferEmail } from "@/lib/marketplace-private-offer-email";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { sendPendingWebsiteAccountTrialReminders } from "@/lib/website-account-trial-reminders";
 
 export const maxDuration = 300;
 
@@ -39,6 +40,9 @@ export async function GET(request: Request) {
     const availabilityNotifications = await sendPendingSellerAvailabilityEmails();
     sentCount += availabilityNotifications.sentCount;
     emailFailures += availabilityNotifications.emailFailures;
+    const trialReminders = await sendPendingWebsiteAccountTrialReminders(admin);
+    sentCount += trialReminders.sentCount;
+    emailFailures += trialReminders.emailFailures;
 
     const offerClaimCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const { data: pendingPrivateOffers, error: pendingPrivateOffersError } = await admin.from("marketplace_private_offers")

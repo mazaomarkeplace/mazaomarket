@@ -257,6 +257,8 @@ type SalesLedgerChartBucket = { key: string; label: string; values: Record<Sales
 type SubscriptionPlan = { id: string; months: number; price_tzs: string | number; price_usd: string | number; is_active: boolean; updated_at?: string };
 type SubscriptionPaymentMethod = { method: string; accountNumber: string; holderName?: string };
 type AccountSubscription = { id: string; website_user_id?: string; plan_id: string | null; months: number; currency: Currency; amount: string; status: "pending" | "active" | "expired" | "rejected"; requested_at: string; starts_at: string | null; expires_at: string | null; paid_at: string | null; payment_reference?: string | null; payment_receipt_url?: string | null; review_note?: string | null; account?: { display_name: string; username: string; email: string } | null };
+type WebsiteAccountTrial = { startsAt: string; expiresAt: string; days: number };
+type SubscriptionTrialSettings = { disabled: boolean; days: number };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
 type Dialog = "create" | "signin" | "forgot-password" | "account-details-required" | "seller-market-edit" | "listing-details" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
 
@@ -1245,7 +1247,11 @@ async function loadAdminSiteContent(accessToken: string, scope?: "homepage"): Pr
   };
 }
 
-async function loadAdminSubscriptions(accessToken: string): Promise<{ plans: SubscriptionPlan[]; pendingSubscriptions: AccountSubscription[] }> {
+async function loadAdminSubscriptions(accessToken: string): Promise<{
+  plans: SubscriptionPlan[];
+  pendingSubscriptions: AccountSubscription[];
+  trialSettings: SubscriptionTrialSettings | null;
+}> {
   const response = await fetch("/api/admin/subscriptions", {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
@@ -1255,6 +1261,10 @@ async function loadAdminSubscriptions(accessToken: string): Promise<{ plans: Sub
   return {
     plans: result.plans as SubscriptionPlan[],
     pendingSubscriptions: result.pendingSubscriptions as AccountSubscription[],
+    trialSettings: result.trialSettings && typeof result.trialSettings.disabled === "boolean" &&
+      Number.isInteger(result.trialSettings.days)
+      ? { disabled: result.trialSettings.disabled, days: result.trialSettings.days }
+      : null,
   };
 }
 
@@ -1562,6 +1572,8 @@ export default function Marketplace() {
   const [homepageHeadlineForm, setHomepageHeadlineForm] = useState({ mainPhrase: "", accentPhrase: "" });
   const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlan[]>([]);
   const [pendingSubscriptions, setPendingSubscriptions] = useState<AccountSubscription[]>([]);
+  const [subscriptionTrialSettings, setSubscriptionTrialSettings] = useState<SubscriptionTrialSettings>({ disabled: false, days: 14 });
+  const [subscriptionTrialSettingsLoaded, setSubscriptionTrialSettingsLoaded] = useState(false);
   const [subscriptionPlanForm, setSubscriptionPlanForm] = useState({ months: "", price_tzs: "", price_usd: "" });
   const [editingSubscriptionPlanId, setEditingSubscriptionPlanId] = useState<string | null>(null);
   const [userSubscriptionPlans, setUserSubscriptionPlans] = useState<SubscriptionPlan[]>([]);
@@ -1569,6 +1581,7 @@ export default function Marketplace() {
   const [subscriptionPaymentInstructions, setSubscriptionPaymentInstructions] = useState("");
   const [activeSubscription, setActiveSubscription] = useState<AccountSubscription | null>(null);
   const [scheduledSubscription, setScheduledSubscription] = useState<AccountSubscription | null>(null);
+  const [userSubscriptionTrial, setUserSubscriptionTrial] = useState<WebsiteAccountTrial | null>(null);
   const [pendingUserSubscription, setPendingUserSubscription] = useState<AccountSubscription | null>(null);
   const [previousSubscription, setPreviousSubscription] = useState<AccountSubscription | null>(null);
   const [selectedSubscriptionRequest, setSelectedSubscriptionRequest] = useState<{ planId: string; currency: Currency } | null>(null);
@@ -1656,16 +1669,25 @@ export default function Marketplace() {
     setCommerceCountsLoadedAccount(userId);
   }, [userId]);
   const [role, setRole] = useState<"user" | "admin" | "staff" | null>(null);
-  const needsSubscriptionReminder = Boolean(
-    user && role === "user" && userSubscriptionLoaded &&
-    userSubscriptionAccountId === userId && !userSubscriptionError &&
-    !activeSubscription && !scheduledSubscription && !pendingUserSubscription,
+  const isUserTrialActive = Boolean(
+    userSubscriptionTrial &&
+    Date.parse(userSubscriptionTrial.startsAt) <= marketplaceContactNow &&
+    Date.parse(userSubscriptionTrial.expiresAt) > marketplaceContactNow,
   );
   const hasActiveBuyerSubscription = Boolean(
     role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
-    !userSubscriptionError && activeSubscription?.status === "active" &&
-    activeSubscription.starts_at && activeSubscription.expires_at &&
-    Date.parse(activeSubscription.starts_at) <= marketplaceContactNow && Date.parse(activeSubscription.expires_at) > marketplaceContactNow,
+    !userSubscriptionError && (
+      isUserTrialActive ||
+      (activeSubscription?.status === "active" &&
+        activeSubscription.starts_at && activeSubscription.expires_at &&
+        Date.parse(activeSubscription.starts_at) <= marketplaceContactNow &&
+        Date.parse(activeSubscription.expires_at) > marketplaceContactNow)
+    ),
+  );
+  const needsSubscriptionReminder = Boolean(
+    user && role === "user" && userSubscriptionLoaded &&
+    userSubscriptionAccountId === userId && !userSubscriptionError &&
+    !hasActiveBuyerSubscription && !activeSubscription && !scheduledSubscription && !pendingUserSubscription,
   );
   const [staffPermissions, setStaffPermissions] = useState<StaffPermission[]>([]);
   const [staffRoles, setStaffRoles] = useState<StaffRoleDetails[]>([]);
@@ -3169,11 +3191,14 @@ export default function Marketplace() {
               });
             }
             if (can("subscription_payment_confirmations")) {
+              setSubscriptionTrialSettingsLoaded(false);
               adminLoads.push({
                 label: "subscriptions",
                 load: loadAdminSubscriptions(session.access_token).then((subscriptions) => {
                 setSubscriptionPlans(subscriptions.plans);
                 setPendingSubscriptions(subscriptions.pendingSubscriptions);
+                if (subscriptions.trialSettings) setSubscriptionTrialSettings(subscriptions.trialSettings);
+                setSubscriptionTrialSettingsLoaded(Boolean(subscriptions.trialSettings));
                 }),
               });
             }
@@ -4894,11 +4919,14 @@ export default function Marketplace() {
     });
   };
   const refreshAdminSubscriptions = async () => {
+    setSubscriptionTrialSettingsLoaded(false);
     const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
     if (!session) throw new Error("Admin session expired.");
     const subscriptions = await loadAdminSubscriptions(session.access_token);
     setSubscriptionPlans(subscriptions.plans);
     setPendingSubscriptions(subscriptions.pendingSubscriptions);
+    if (subscriptions.trialSettings) setSubscriptionTrialSettings(subscriptions.trialSettings);
+    setSubscriptionTrialSettingsLoaded(Boolean(subscriptions.trialSettings));
   };
   const refreshAdminPanelQueueCount = useEffectEvent(async (
     queue: "subscriptions" | "seller-reviews" | "buyer-reviews" | "account-licences",
@@ -5045,6 +5073,12 @@ export default function Marketplace() {
       setSubscriptionPaymentInstructions(typeof result.paymentInstructions === "string" ? result.paymentInstructions : "");
       setActiveSubscription(result.activeSubscription as AccountSubscription | null);
       setScheduledSubscription(result.scheduledSubscription as AccountSubscription | null);
+      setUserSubscriptionTrial(
+        result.trial && typeof result.trial.startsAt === "string" &&
+        typeof result.trial.expiresAt === "string" && Number.isInteger(result.trial.days)
+          ? { startsAt: result.trial.startsAt, expiresAt: result.trial.expiresAt, days: result.trial.days }
+          : null,
+      );
       setPendingUserSubscription(result.pendingSubscription as AccountSubscription | null);
       setPreviousSubscription(result.previousSubscription as AccountSubscription | null);
       setUserSubscriptionAccountId(userId);
@@ -5061,7 +5095,12 @@ export default function Marketplace() {
   }, [userId]);
   useEffect(() => {
     const now = Date.now();
-    const transitions = [activeSubscription?.starts_at, activeSubscription?.expires_at]
+    const transitions = [
+      activeSubscription?.starts_at,
+      activeSubscription?.expires_at,
+      userSubscriptionTrial?.startsAt,
+      userSubscriptionTrial?.expiresAt,
+    ]
       .map((value) => value ? Date.parse(value) : Number.NaN)
       .filter((value) => Number.isFinite(value) && value > now);
     const nextTransition = transitions.length ? Math.min(...transitions) : null;
@@ -5069,14 +5108,26 @@ export default function Marketplace() {
     const initialTimer = window.setTimeout(updateContactClock, 0);
     const transitionTimer = nextTransition === null
       ? null
-      : window.setTimeout(updateContactClock, Math.max(0, nextTransition - now + 1));
+      : window.setTimeout(updateContactClock, Math.min(2_147_000_000, Math.max(0, nextTransition - now + 1)));
+    const trialExpiry = userSubscriptionTrial?.expiresAt
+      ? Date.parse(userSubscriptionTrial.expiresAt)
+      : Number.NaN;
+    const trialExpiryTimer = Number.isFinite(trialExpiry) && trialExpiry > now
+      ? window.setTimeout(() => {
+        updateContactClock();
+        if (trialExpiry <= Date.now() && userSubscriptionAccountId === userId) {
+          void loadUserSubscriptions(true);
+        }
+      }, Math.min(2_147_000_000, Math.max(0, trialExpiry - now + 1)))
+      : null;
     document.addEventListener("visibilitychange", updateContactClock);
     return () => {
       window.clearTimeout(initialTimer);
       if (transitionTimer !== null) window.clearTimeout(transitionTimer);
+      if (trialExpiryTimer !== null) window.clearTimeout(trialExpiryTimer);
       document.removeEventListener("visibilitychange", updateContactClock);
     };
-  }, [activeSubscription?.expires_at, activeSubscription?.starts_at]);
+  }, [activeSubscription?.expires_at, activeSubscription?.starts_at, userSubscriptionTrial?.expiresAt, userSubscriptionTrial?.startsAt, userSubscriptionAccountId, userId, marketplaceContactNow, loadUserSubscriptions]);
   useEffect(() => {
     if (!isSupabaseConfigured || role !== "user" || !userId || dialog === "subscription") return;
     const timer = window.setTimeout(() => void loadUserSubscriptions(true), 0);
@@ -5087,9 +5138,12 @@ export default function Marketplace() {
     const now = marketplaceContactNow;
     const hasActiveSubscription = Boolean(
       role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
-      !userSubscriptionError && activeSubscription?.status === "active" &&
-      activeSubscription.starts_at && activeSubscription.expires_at &&
-      Date.parse(activeSubscription.starts_at) <= now && Date.parse(activeSubscription.expires_at) > now,
+      !userSubscriptionError && (
+        isUserTrialActive ||
+        (activeSubscription?.status === "active" &&
+          activeSubscription.starts_at && activeSubscription.expires_at &&
+          Date.parse(activeSubscription.starts_at) <= now && Date.parse(activeSubscription.expires_at) > now)
+      ),
     );
     if (!marketplaceTransactionsDisabled || !marketplaceContactDetailsEnabled || !hasActiveSubscription) {
       const timer = window.setTimeout(() => {
@@ -5143,11 +5197,13 @@ export default function Marketplace() {
   }, [
     activeSubscription,
     buyers,
+    isUserTrialActive,
     marketplaceContactDetailsEnabled,
     marketplaceTransactionsDisabled,
     role,
     sellers,
     userId,
+    userSubscriptionTrial,
     userSubscriptionAccountId,
     userSubscriptionError,
     userSubscriptionLoaded,
@@ -5253,6 +5309,38 @@ export default function Marketplace() {
       }
     });
   };
+  const saveSubscriptionTrialSettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await withProgress("subscription-trial-save", async () => {
+      try {
+        const { data: { session }, error } = await getSupabaseBrowserClient().auth.getSession();
+        if (error) throw error;
+        if (!session) throw new Error("Admin session expired.");
+        const response = await fetch("/api/admin/subscriptions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            trialsDisabled: subscriptionTrialSettings.disabled,
+            trialDays: subscriptionTrialSettings.days,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? "Could not save free trial settings.");
+        if (result.trialSettings &&
+          typeof result.trialSettings.disabled === "boolean" &&
+          Number.isInteger(result.trialSettings.days)) {
+          setSubscriptionTrialSettings({
+            disabled: result.trialSettings.disabled,
+            days: result.trialSettings.days,
+          });
+        }
+        await refreshAdminSubscriptions();
+        setNotice("Free trial settings saved. They apply to accounts created after this update; existing trials keep their saved end date.");
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : "Could not save free trial settings.");
+      }
+    });
+  };
   const reviewSubscriptionPayment = async (subscription: AccountSubscription, paid: boolean) => {
     const reviewNote = subscriptionRejectionNotes[subscription.id]?.trim() ?? "";
     if (!paid && !reviewNote) {
@@ -5300,7 +5388,9 @@ export default function Marketplace() {
         setPreviousSubscription(null);
         setSelectedSubscriptionRequest(null);
         setSubscriptionReceiptName("");
-        setNotice("Subscription requested. Your plan starts after the admin confirms your payment.");
+        setNotice(isUserTrialActive
+          ? "Subscription requested. Your trial continues until it ends; if payment is confirmed before then, your paid plan starts at that time."
+          : "Subscription requested. Your plan starts after the admin confirms your payment.");
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not request this subscription.");
         await loadUserSubscriptions();
@@ -8127,6 +8217,45 @@ export default function Marketplace() {
               </div>
             </div>
           </details>}
+          {role === "admin" && <details className="admin-subscription-plan-settings">
+            <summary className="admin-subscription-plan-settings-summary">
+              <span><span>FREE TRIALS</span><strong>Manage free trial settings</strong></span>
+              <span>{subscriptionTrialSettings.disabled ? "Disabled for new accounts" : `${subscriptionTrialSettings.days}-day trial`}<ChevronDown className="admin-subscription-plan-settings-chevron" size={16} aria-hidden="true" /></span>
+            </summary>
+            <div className="admin-subscription-plan-settings-content">
+              <p className="admin-subscription-help">Trial length must be 7–28 days; the default is 14. Changes apply only to accounts created after you save. Existing accounts keep their saved trial dates and duration.</p>
+              <form className="admin-subscription-plan-form" onSubmit={(event) => void saveSubscriptionTrialSettings(event)}>
+                <div className="field-label">
+                  <span>Disable free trials for new accounts</span>
+                  <button
+                    className={`admin-currency-switch${subscriptionTrialSettings.disabled ? " is-on" : ""}`}
+                    type="button"
+                    role="switch"
+                    aria-checked={subscriptionTrialSettings.disabled}
+                    aria-label="Disable free trials for new accounts"
+                    disabled={!subscriptionTrialSettingsLoaded || busyActions.has("subscription-trial-save")}
+                    onClick={() => setSubscriptionTrialSettings((current) => ({ ...current, disabled: !current.disabled }))}
+                  ><span /></button>
+                </div>
+                <label className="field-label">Trial length (days)<input
+                  className="text-input"
+                  type="number"
+                  min="7"
+                  max="28"
+                  step="1"
+                  required
+                  value={subscriptionTrialSettings.days}
+                  onChange={(event) => setSubscriptionTrialSettings((current) => ({ ...current, days: Number(event.target.value) }))}
+                /></label>
+                <p className="admin-subscription-help">When the switch is off, new accounts receive a trial that starts at account creation. The trial waives subscription checks only; licence, approval, and other requirements remain.</p>
+                <div className="admin-subscription-plan-actions">
+                  <button className="button button-dark" type="submit" disabled={!subscriptionTrialSettingsLoaded || busyActions.has("subscription-trial-save")}>
+                    {busyActions.has("subscription-trial-save") ? "Saving…" : "Save trial settings"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </details>}
           <div className="admin-subscription-requests">
             <div className="admin-queue-heading"><div><span>PAYMENT CONFIRMATION</span><h3>Pending subscription confirmation</h3></div><strong>{pendingSubscriptions.length}</strong></div>
             {pendingSubscriptions.length ? <div className="admin-subscription-request-list">{pendingSubscriptions.map((subscription) => <StaffTaskClaim type="subscription_payment" taskId={subscription.id} enabled={role === "staff"} onNotice={setNotice} key={subscription.id}>{({ canAct }) => <article className="admin-subscription-request">
@@ -9000,7 +9129,7 @@ export default function Marketplace() {
       {dialog === "subscription" && role === "user" && <>
         <div className="dialog-kicker">YOUR ACCOUNT</div>
         <h2 id="dialog-title">Seller/buyer subscription</h2>
-        <p className="dialog-copy">An active subscription is required for your approved listings and buying requests to appear on the market, to add products to your cart, and to check out. Your subscription begins when an administrator confirms payment.</p>
+        <p className="dialog-copy">An active subscription is required for your approved listings and buying requests to appear on the market, to add products to your cart, and to check out. An active free trial temporarily covers subscription checks only; all account, licence, approval, and other requirements remain. Paid plans begin when an administrator confirms payment, or at your trial end if confirmed during the trial.</p>
         {!userSubscriptionLoaded ? <p className="admin-empty">Loading subscription options…</p> : userSubscriptionError ? <div className="user-subscription-status is-rejected"><strong>Could not load subscription information</strong><span>{userSubscriptionError}</span><button className="button button-outline" type="button" onClick={() => void loadUserSubscriptions()}>Try again</button></div> : <>
           <section className="subscription-payment-instructions" aria-labelledby="subscription-payment-heading">
             <h3 id="subscription-payment-heading">Payment methods and instructions</h3>
@@ -9016,16 +9145,25 @@ export default function Marketplace() {
             <span>{`Started ${formatTanzaniaDateTime(activeSubscription.starts_at)} Tanzania time · Expires ${formatTanzaniaDateTime(activeSubscription.expires_at)} Tanzania time`}</span>
             <span>{`Paid ${money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}`}</span>
           </div>}
+          {userSubscriptionTrial && <div className={`user-subscription-status ${isUserTrialActive ? "is-active" : "is-expired"}`}>
+            <strong>{isUserTrialActive ? `Free trial active · ${userSubscriptionTrial.days} days` : `Free trial ended · ${userSubscriptionTrial.days} days`}</strong>
+            <span>{`Started ${formatTanzaniaDateTime(userSubscriptionTrial.startsAt)} Tanzania time · Ends ${formatTanzaniaDateTime(userSubscriptionTrial.expiresAt)} Tanzania time`}</span>
+            <span>The trial covers subscription checks only. Account status, licences, approvals, and other requirements still apply.</span>
+          </div>}
           {scheduledSubscription && <div className="user-subscription-status is-scheduled">
             <strong>{`Next subscription scheduled · ${formatSubscriptionMonths(scheduledSubscription.months)}`}</strong>
             <span>{`Starts ${formatTanzaniaDateTime(scheduledSubscription.starts_at)} Tanzania time · Expires ${formatTanzaniaDateTime(scheduledSubscription.expires_at)} Tanzania time`}</span>
-            <span>{`Your current subscription remains active until its expiry. Paid ${money(Number(scheduledSubscription.amount).toFixed(scheduledSubscription.currency === "USD" ? 2 : 0), scheduledSubscription.currency)}.`}</span>
+            <span>{isUserTrialActive
+              ? `Your free trial continues until ${formatTanzaniaDateTime(userSubscriptionTrial?.expiresAt ?? null)} Tanzania time. Paid ${money(Number(scheduledSubscription.amount).toFixed(scheduledSubscription.currency === "USD" ? 2 : 0), scheduledSubscription.currency)}.`
+              : `Your current subscription remains active until its expiry. Paid ${money(Number(scheduledSubscription.amount).toFixed(scheduledSubscription.currency === "USD" ? 2 : 0), scheduledSubscription.currency)}.`}</span>
           </div>}
           {pendingUserSubscription && <div className="user-subscription-status is-pending">
             <strong>Payment awaiting admin confirmation</strong>
             <span>{`${pendingUserSubscription.months} ${pendingUserSubscription.months === 1 ? "month" : "months"} · ${money(Number(pendingUserSubscription.amount).toFixed(pendingUserSubscription.currency === "USD" ? 2 : 0), pendingUserSubscription.currency)} · Requested ${formatTanzaniaDateTime(pendingUserSubscription.requested_at)} Tanzania time`}</span>
             {pendingUserSubscription.payment_reference && <span>{`Payment reference number: ${pendingUserSubscription.payment_reference}`}</span>}
-            <span>Your subscription period starts after the admin confirms the payment.</span>
+            <span>{isUserTrialActive
+              ? "If confirmed before your trial ends, the paid plan starts when the trial ends. If confirmed later, it starts after confirmation."
+              : "Your subscription period starts after the admin confirms the payment."}</span>
           </div>}
           {!activeSubscription && !pendingUserSubscription && previousSubscription && <div className={`user-subscription-status is-${previousSubscription.status}`}>
             <strong>{previousSubscription.status === "expired" ? "Your subscription has expired" : "Subscription request rejected — you are not subscribed"}</strong>

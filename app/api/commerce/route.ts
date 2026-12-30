@@ -9,6 +9,7 @@ import {
 } from "@/lib/marketplace-order-status-emails";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { marketplacePayoutGroupKey } from "@/lib/marketplace-payouts";
+import { hasWebsiteSubscriptionAccess, isWebsiteAccountTrialActive } from "@/lib/website-subscription-access";
 import { convertWeight, isWeightUnit } from "@/lib/weight-units";
 
 type Body = Record<string, unknown>;
@@ -185,7 +186,7 @@ export async function GET(request: Request) {
         { count: sellingCount, error: sellingCountError },
         { count: buyingCount, error: buyingCountError },
       ] = await Promise.all([
-        admin.from("website_accounts").select("is_active").eq("id", accountId).single(),
+        admin.from("website_accounts").select("is_active, subscription_trial_started_at, subscription_trial_expires_at").eq("id", accountId).single(),
         admin.from("account_subscriptions").select("id").eq("website_user_id", accountId).eq("status", "active")
           .lte("starts_at", now).gt("expires_at", now).limit(1).maybeSingle(),
         admin.from("listings").select("id", { count: "exact", head: true })
@@ -197,7 +198,9 @@ export async function GET(request: Request) {
         console.error("Failed to load account menu counts", profileError ?? activeSubscriptionError ?? sellingCountError ?? buyingCountError);
         return NextResponse.json({ error: "Could not load your account counts." }, { status: 503 });
       }
-      const canShowCounts = Boolean(profile.is_active && activeSubscription);
+      const canShowCounts = Boolean(profile.is_active && (
+        activeSubscription || isWebsiteAccountTrialActive(profile)
+      ));
       return NextResponse.json({
         sellingCount: canShowCounts ? sellingCount ?? 0 : 0,
         buyingCount: canShowCounts ? buyingCount ?? 0 : 0,
@@ -216,7 +219,7 @@ export async function GET(request: Request) {
         { data: privateOfferThreads, error: privateOffersCountError },
         { data: activeSubscription, error: activeSubscriptionError },
       ] = await Promise.all([
-        admin.from("website_accounts").select("is_active").eq("id", accountId).single(),
+        admin.from("website_accounts").select("is_active, subscription_trial_started_at, subscription_trial_expires_at").eq("id", accountId).single(),
         admin.from("marketplace_cart_items").select("listing_id").eq("buyer_id", accountId),
         admin.from("marketplace_orders").select("id, payment_status, buyer_history_hidden_at, items:marketplace_order_items(status)").eq("buyer_id", accountId),
         admin.from("marketplace_order_items").select("order_id, status, seller_history_hidden_at").eq("seller_id", accountId),
@@ -292,8 +295,8 @@ export async function GET(request: Request) {
           !completedPrivateThreadIds.has(thread.id) &&
           (thread.buyer_id === accountId ? !thread.buyer_deleted_at : !thread.seller_deleted_at)
         ).length,
-        sellingCount: profile.is_active && activeSubscription ? sellingCount ?? 0 : 0,
-        buyingCount: profile.is_active && activeSubscription ? buyingCount ?? 0 : 0,
+        sellingCount: profile.is_active && (activeSubscription || isWebsiteAccountTrialActive(profile)) ? sellingCount ?? 0 : 0,
+        buyingCount: profile.is_active && (activeSubscription || isWebsiteAccountTrialActive(profile)) ? buyingCount ?? 0 : 0,
       }, { headers: { "Cache-Control": "no-store" } });
     }
 
@@ -310,7 +313,7 @@ export async function GET(request: Request) {
       { data: activeSubscription, error: activeSubscriptionError },
       { data: marketplaceSettings, error: marketplaceSettingsError },
     ] = await Promise.all([
-      admin.from("website_accounts").select("id, display_name, email, phone, delivery_country, delivery_region, delivery_district, delivery_address, is_active").eq("id", accountId).single(),
+      admin.from("website_accounts").select("id, display_name, email, phone, delivery_country, delivery_region, delivery_district, delivery_address, is_active, subscription_trial_started_at, subscription_trial_expires_at").eq("id", accountId).single(),
       admin.from("marketplace_cart_items")
         .select("id, listing_id, quantity, created_at, updated_at, listing:listings(id, produce_name, color, comment, available_weight, minimum_purchase_weight, minimum_purchase_unit, unit, price, currency, image_path, image_gallery_paths, country, region, district, street, status, is_active, marketplace_state)")
         .eq("buyer_id", accountId).order("created_at"),
@@ -533,8 +536,8 @@ export async function GET(request: Request) {
         !completedPrivateThreadIds.has(thread.id) &&
         (thread.buyer_id === accountId ? !thread.buyer_deleted_at : !thread.seller_deleted_at)
       ).length,
-      sellingCount: profile.is_active && activeSubscription ? sellingCount ?? 0 : 0,
-      buyingCount: profile.is_active && activeSubscription ? buyingCount ?? 0 : 0,
+      sellingCount: profile.is_active && (activeSubscription || isWebsiteAccountTrialActive(profile)) ? sellingCount ?? 0 : 0,
+      buyingCount: profile.is_active && (activeSubscription || isWebsiteAccountTrialActive(profile)) ? buyingCount ?? 0 : 0,
       paymentMethods: marketplaceSettings.payment_methods,
       paymentInstructions: marketplaceSettings.payment_instructions.trim(),
     }, { headers: { "Cache-Control": "no-store" } });
@@ -574,17 +577,7 @@ export async function POST(request: Request) {
       if (settings.marketplace_transactions_disabled) {
         return NextResponse.json({ error: "Platform checkout is paused. Existing orders can still be managed." }, { status: 409 });
       }
-      const now = new Date().toISOString();
-      const { data: activeSubscription, error: subscriptionError } = await admin.from("account_subscriptions")
-        .select("id")
-        .eq("website_user_id", accountId)
-        .eq("status", "active")
-        .lte("starts_at", now)
-        .gt("expires_at", now)
-        .limit(1)
-        .maybeSingle();
-      if (subscriptionError) throw subscriptionError;
-      if (!activeSubscription) {
+      if (!await hasWebsiteSubscriptionAccess(admin, accountId)) {
         return NextResponse.json({ error: "An active subscription is required to add products to your cart or check out." }, { status: 403 });
       }
     }
@@ -865,17 +858,9 @@ export async function POST(request: Request) {
       if (itemError) throw itemError;
       if (!orderItem?.listing_id) return NextResponse.json({ error: "This unavailable product cannot be relisted." }, { status: 409 });
 
-      const now = new Date().toISOString();
-      const { data: subscription, error: subscriptionError } = await admin.from("account_subscriptions")
-        .select("id")
-        .eq("website_user_id", accountId)
-        .eq("status", "active")
-        .lte("starts_at", now)
-        .gt("expires_at", now)
-        .limit(1)
-        .maybeSingle();
-      if (subscriptionError) throw subscriptionError;
-      if (!subscription) return NextResponse.json({ error: "An active seller subscription is required before relisting this product." }, { status: 403 });
+      if (!await hasWebsiteSubscriptionAccess(admin, accountId)) {
+        return NextResponse.json({ error: "An active seller subscription is required before relisting this product." }, { status: 403 });
+      }
 
       const { data: listing, error: listingError } = await admin.from("listings")
         .update({ marketplace_state: "available", is_active: true })

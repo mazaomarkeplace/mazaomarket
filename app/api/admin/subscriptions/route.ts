@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     if (!admin) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     const staff = await getStaffAccess(request, "subscription_payment_confirmations");
     const service = createSupabaseAdminClient();
-    const [plansResult, pendingResult] = await Promise.all([
+    const [plansResult, pendingResult, trialSettingsResult] = await Promise.all([
       staff ? Promise.resolve(null) : service.from("subscription_plans")
         .select("id, months, price_tzs, price_usd, is_active, updated_at")
         .order("months", { ascending: true }),
@@ -33,8 +33,14 @@ export async function GET(request: Request) {
         .select("id, website_user_id, plan_id, months, currency, amount, status, requested_at, payment_reference, payment_receipt_path")
         .eq("status", "pending")
         .order("requested_at", { ascending: true }),
+      staff ? Promise.resolve(null) : service.from("marketplace_settings")
+        .select("subscription_trials_disabled, subscription_trial_days")
+        .eq("id", true)
+        .single(),
     ]);
-    if (plansResult?.error || pendingResult.error) throw new Error("Could not load subscription administration data.");
+    if (plansResult?.error || pendingResult.error || trialSettingsResult?.error) {
+      throw new Error("Could not load subscription administration data.");
+    }
     const accountIds = [...new Set((pendingResult.data ?? []).map((item) => item.website_user_id))];
     const { data: accounts, error: accountsError } = accountIds.length
       ? await service.from("website_accounts").select("id, display_name, username, email").in("id", accountIds)
@@ -57,6 +63,10 @@ export async function GET(request: Request) {
     return NextResponse.json({
       plans: plansResult?.data ?? [],
       pendingSubscriptions,
+      trialSettings: trialSettingsResult?.data ? {
+        disabled: trialSettingsResult.data.subscription_trials_disabled,
+        days: trialSettingsResult.data.subscription_trial_days,
+      } : null,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not load subscription administration data.", error);
@@ -70,6 +80,29 @@ export async function POST(request: Request) {
     if (!authorized) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     const body = await readBody(request);
     if (!body) return NextResponse.json({ error: "Enter a valid subscription plan." }, { status: 400 });
+    if ("trialsDisabled" in body || "trialDays" in body) {
+      if (typeof body.trialsDisabled !== "boolean" ||
+        typeof body.trialDays !== "number" || !Number.isInteger(body.trialDays) ||
+        body.trialDays < 7 || body.trialDays > 28) {
+        return NextResponse.json({ error: "Choose a trial length from 7 to 28 days and whether trials are disabled." }, { status: 400 });
+      }
+      const service = createSupabaseAdminClient();
+      const { data: settings, error: settingsError } = await service.from("marketplace_settings")
+        .update({
+          subscription_trials_disabled: body.trialsDisabled,
+          subscription_trial_days: body.trialDays,
+        })
+        .eq("id", true)
+        .select("subscription_trials_disabled, subscription_trial_days")
+        .single();
+      if (settingsError) throw settingsError;
+      return NextResponse.json({
+        trialSettings: {
+          disabled: settings.subscription_trials_disabled,
+          days: settings.subscription_trial_days,
+        },
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
     const months = Number(body.months);
     const priceTzs = Number(body.price_tzs);
     const priceUsd = Number(body.price_usd);

@@ -335,6 +335,19 @@ The two-hour payment window for order {{orderNumber}} has ended. The order is ex
 
 Mazaomarket`,
   },
+  website_account_trial_expiring: {
+    label: "Account: free trial ends in about one day",
+    subject: "Your Mazaomarket free trial ends soon",
+    body: `Hello {{greetingName}},
+
+Your free trial is scheduled to end on {{trialEnd}} Tanzania time. The trial covers the subscription requirement only; account, licence, approval, and other marketplace requirements still apply.
+
+After the trial ends, you will need an active paid plan to continue subscription-gated buying and selling. To avoid interruption, if you have not already requested a plan, sign in and open My Profile > Subscriptions. Choose a plan, pay using the account details shown there, and submit your payment details for administrator confirmation. If you have already submitted payment, check that the administrator has confirmed it.
+
+If your payment is confirmed before the trial ends, your paid plan will begin when the trial ends. If it is confirmed later, subscription access will resume after confirmation.
+
+Mazaomarket`,
+  },
 } satisfies Record<string, EmailTemplateDefinition>;
 
 export type EmailTemplateKey = keyof typeof emailTemplateCatalog;

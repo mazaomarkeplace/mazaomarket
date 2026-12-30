@@ -220,13 +220,7 @@ begin
   for update;
   if not found then raise exception 'An active seller account is required.' using errcode = '42501'; end if;
 
-  if not exists (
-    select 1 from public.account_subscriptions as subscription
-    where subscription.website_user_id = p_seller_id
-      and subscription.status = 'active'
-      and subscription.starts_at <= now()
-      and subscription.expires_at > now()
-  ) then
+  if not private.is_website_account_active(p_seller_id) then
     raise exception 'An active seller subscription is required to send a private offer.' using errcode = '42501';
   end if;
   if not exists (

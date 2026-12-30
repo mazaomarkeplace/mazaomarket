@@ -26,6 +26,11 @@ create table if not exists public.website_accounts (
   company_representative_name text,
   password_hash text not null,
   is_active boolean not null default true,
+  subscription_trial_started_at timestamptz,
+  subscription_trial_expires_at timestamptz,
+  subscription_trial_days integer check (subscription_trial_days between 7 and 28),
+  subscription_trial_reminder_claimed_at timestamptz,
+  subscription_trial_reminder_sent_at timestamptz,
   created_at timestamptz default now() not null
 );
 
@@ -41,7 +46,12 @@ alter table public.website_accounts
   add column if not exists delivery_country text,
   add column if not exists delivery_region text,
   add column if not exists delivery_district text,
-  add column if not exists delivery_address text;
+  add column if not exists delivery_address text,
+  add column if not exists subscription_trial_started_at timestamptz,
+  add column if not exists subscription_trial_expires_at timestamptz,
+  add column if not exists subscription_trial_days integer check (subscription_trial_days between 7 and 28),
+  add column if not exists subscription_trial_reminder_claimed_at timestamptz,
+  add column if not exists subscription_trial_reminder_sent_at timestamptz;
 
 alter table public.website_accounts
   alter column account_type set default 'individual_trader',
@@ -92,8 +102,13 @@ create table if not exists public.marketplace_settings (
   listing_fee_rate numeric(5, 4) not null default 0.05 check (listing_fee_rate between 0 and 1),
   listing_fee_updated_at timestamptz not null default now(),
   listing_fee_updated_by uuid references public.profiles (id) on delete set null,
+  subscription_trials_disabled boolean not null default false,
+  subscription_trial_days integer not null default 14 check (subscription_trial_days between 7 and 28),
   updated_at timestamptz not null default now()
 );
+alter table public.marketplace_settings
+  add column if not exists subscription_trials_disabled boolean not null default false,
+  add column if not exists subscription_trial_days integer not null default 14 check (subscription_trial_days between 7 and 28);
 insert into public.marketplace_settings (id, usd_enabled)
 values (true, true)
 on conflict (id) do nothing;

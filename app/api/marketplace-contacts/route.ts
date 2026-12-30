@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isMarketOpenAt, type MarketHoursSchedule } from "@/lib/market-hours";
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getWebsiteAccountId } from "@/lib/website-session";
+import { isWebsiteAccountTrialActive } from "@/lib/website-subscription-access";
 
 const MAX_IDS_PER_KIND = 60;
 const MAX_TOTAL_IDS = 120;
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
       { data: subscription, error: subscriptionError },
     ] = await Promise.all([
       admin.from("website_accounts")
-        .select("account_type")
+        .select("account_type, is_active, subscription_trial_started_at, subscription_trial_expires_at")
         .eq("id", accountId)
         .maybeSingle(),
       admin.from("marketplace_settings")
@@ -68,8 +69,9 @@ export async function POST(request: Request) {
       updatedAt: null,
       manuallyClosed: settings.market_manually_closed,
     };
-    if (!settings.marketplace_transactions_disabled || !settings.marketplace_contact_details_enabled ||
-      !subscription || settings.market_manually_closed || !isMarketOpenAt(schedule)) {
+    if (!viewer.is_active || !settings.marketplace_transactions_disabled || !settings.marketplace_contact_details_enabled ||
+      (!subscription && !isWebsiteAccountTrialActive(viewer)) ||
+      settings.market_manually_closed || !isMarketOpenAt(schedule)) {
       return NextResponse.json(
         { sellerContacts: {}, buyerContacts: {} },
         { headers: { "Cache-Control": "no-store" } },
@@ -104,7 +106,7 @@ export async function POST(request: Request) {
     ])];
     const ownersQuery = ownerIds.length
       ? admin.from("website_accounts")
-        .select("id, display_name, account_type, company_name, phone, is_active")
+        .select("id, display_name, account_type, company_name, phone, is_active, subscription_trial_started_at, subscription_trial_expires_at")
         .in("id", ownerIds)
       : Promise.resolve({ data: [], error: null });
     const ownerSubscriptionsQuery = ownerIds.length
@@ -131,7 +133,9 @@ export async function POST(request: Request) {
     const subscribedOwnerIds = new Set((ownerSubscriptions ?? []).map((ownerSubscription) => ownerSubscription.website_user_id));
     const licensedSellerIds = new Set((approvedCertificates ?? []).map((certificate) => certificate.website_user_id));
     const ownerById = new Map((owners ?? [])
-      .filter((owner) => owner.is_active && subscribedOwnerIds.has(owner.id))
+      .filter((owner) => owner.is_active && (
+        subscribedOwnerIds.has(owner.id) || isWebsiteAccountTrialActive(owner)
+      ))
       .map((owner) => [owner.id, owner]));
 
     const sellerContacts: Record<number, { name: string; phone: string }> = {};

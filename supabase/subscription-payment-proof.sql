@@ -126,6 +126,8 @@ declare
   current_subscription public.account_subscriptions%rowtype;
   approved_subscription public.account_subscriptions%rowtype;
   subscription_start timestamptz;
+  trial_started_at timestamptz;
+  trial_expires_at timestamptz;
 begin
   if not exists (select 1 from public.profiles where id = p_admin_id and role = 'admin')
     and not public.staff_has_permission(p_admin_id, 'subscription_payment_confirmations') then
@@ -152,6 +154,10 @@ begin
   if not found then
     raise exception 'Website account is not active' using errcode = '22023';
   end if;
+  select subscription_trial_started_at, subscription_trial_expires_at
+    into trial_started_at, trial_expires_at
+  from public.website_accounts
+  where id = requested_website_user_id;
 
   select * into requested_subscription
   from public.account_subscriptions
@@ -186,7 +192,10 @@ begin
       using errcode = '22023';
   end if;
 
-  subscription_start := now();
+  subscription_start := case
+    when trial_started_at <= now() and trial_expires_at > now() then trial_expires_at
+    else now()
+  end;
 
   update public.account_subscriptions
   set status = 'active',

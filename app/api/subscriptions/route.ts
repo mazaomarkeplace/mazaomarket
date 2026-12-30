@@ -31,7 +31,10 @@ export async function GET(request: Request) {
       .lte("expires_at", now);
     if (expiryError) throw expiryError;
 
-    const [plansResult, activeResult, scheduledResult, pendingResult, rejectedResult, expiredResult, settingsResult] = await Promise.all([
+    const [accountResult, plansResult, activeResult, scheduledResult, pendingResult, rejectedResult, expiredResult, settingsResult] = await Promise.all([
+      admin.from("website_accounts")
+        .select("subscription_trial_started_at, subscription_trial_expires_at, subscription_trial_days")
+        .eq("id", accountId).single(),
       admin.from("subscription_plans").select("id, months, price_tzs, price_usd")
         .eq("is_active", true).order("months", { ascending: true }),
       admin.from("account_subscriptions")
@@ -57,7 +60,7 @@ export async function GET(request: Request) {
       admin.from("marketplace_settings").select("payment_methods, payment_instructions")
         .eq("id", true).single(),
     ]);
-    if (plansResult.error || activeResult.error || scheduledResult.error || pendingResult.error || rejectedResult.error || expiredResult.error || settingsResult.error) {
+    if (accountResult.error || plansResult.error || activeResult.error || scheduledResult.error || pendingResult.error || rejectedResult.error || expiredResult.error || settingsResult.error) {
       throw new Error("Could not load subscription details.");
     }
     const previousSubscription = rejectedResult.data ?? expiredResult.data;
@@ -65,6 +68,13 @@ export async function GET(request: Request) {
       plans: plansResult.data ?? [],
       activeSubscription: activeResult.data,
       scheduledSubscription: scheduledResult.data,
+      trial: accountResult.data.subscription_trial_started_at && accountResult.data.subscription_trial_expires_at
+        ? {
+          startsAt: accountResult.data.subscription_trial_started_at,
+          expiresAt: accountResult.data.subscription_trial_expires_at,
+          days: accountResult.data.subscription_trial_days,
+        }
+        : null,
       pendingSubscription: pendingResult.data,
       previousSubscription,
       paymentMethods: settingsResult.data.payment_methods ?? [],

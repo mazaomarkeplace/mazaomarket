@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getWebsiteAccountId } from "@/lib/website-session";
+import { hasWebsiteSubscriptionAccess } from "@/lib/website-subscription-access";
 import { calculateListingPrice, type ListingCurrency } from "@/lib/listing-pricing";
 import { convertWeight, isWeightUnit, normalizeWeight } from "@/lib/weight-units";
 
@@ -217,24 +218,16 @@ export async function GET(request: Request) {
       sellerLicenceRequired = accountResult.data.account_type !== "farmer_producer";
       sellerLicenceLabel = accountResult.data.account_type === "company" ? "business licence" : "trader licence";
       if (autoPublishSubmissions) {
-        const now = new Date().toISOString();
-        const [licenceResult, subscriptionResult] = await Promise.all([
+        const [licenceResult, hasSubscriptionAccess] = await Promise.all([
           admin.from("website_account_certificates")
             .select("id", { count: "exact", head: true })
             .eq("website_user_id", accountId)
             .eq("status", "approved"),
-          admin.from("account_subscriptions")
-            .select("id")
-            .eq("website_user_id", accountId)
-            .eq("status", "active")
-            .lte("starts_at", now)
-            .gt("expires_at", now)
-            .limit(1)
-            .maybeSingle(),
+          hasWebsiteSubscriptionAccess(admin, accountId),
         ]);
-        if (licenceResult.error || subscriptionResult.error) throw licenceResult.error ?? subscriptionResult.error;
+        if (licenceResult.error) throw licenceResult.error;
         hasApprovedSellerLicence = Boolean(licenceResult.count);
-        hasActiveSubscription = Boolean(subscriptionResult.data);
+        hasActiveSubscription = hasSubscriptionAccess;
       }
     }
     const withPendingReason = (rows: typeof sellers, kind: "seller" | "buyer") => rows.map((item) => {
@@ -357,17 +350,12 @@ export async function POST(request: Request) {
   }
   let hasActiveSubscription = false;
   if (autoPublishSubmissions) {
-    const now = new Date().toISOString();
-    const { data: activeSubscription, error } = await admin.from("account_subscriptions")
-      .select("id")
-      .eq("website_user_id", accountId)
-      .eq("status", "active")
-      .lte("starts_at", now)
-      .gt("expires_at", now)
-      .limit(1)
-      .maybeSingle();
-    if (error) return NextResponse.json({ error: "Could not verify your account subscription." }, { status: 503 });
-    hasActiveSubscription = Boolean(activeSubscription);
+    try {
+      hasActiveSubscription = await hasWebsiteSubscriptionAccess(admin, accountId);
+    } catch (error) {
+      console.error("Could not verify website account subscription access.", error);
+      return NextResponse.json({ error: "Could not verify your account subscription." }, { status: 503 });
+    }
   }
   const pendingRequirements = getPendingSubmissionRequirements(kind, sellerLicenceRequired, hasApprovedSellerLicence, hasActiveSubscription, sellerLicenceLabel);
   const id = Number(body.id);
