@@ -454,6 +454,7 @@ const supportInboxPhrases = [
 ];
 
 const myProfilePhrases = [
+  "Back to My Profile",
   "Account details",
   "Account name",
   "Account type",

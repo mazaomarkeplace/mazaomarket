@@ -135,6 +135,7 @@ export const publicTranslationPhrases = [
   "BUYER & SELLER ORDERS",
   "BUYER DEMAND",
   "BUYING",
+  "Back to My Profile",
   "Bank Account",
   "Bank Account Number",
   "Bank Name",
