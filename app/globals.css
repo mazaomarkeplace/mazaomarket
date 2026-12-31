@@ -2047,7 +2047,8 @@ h1, h2, h3, p { margin-top: 0; }
   .support-task-claim-inline-actions .button { min-height: 25px; padding: 3px 5px; font-size: 8px; }
   .support-message-list { padding: 12px; }
   .support-reply { padding: 10px 12px; }
-  .staff-admin-chat.is-staff-chat .support-reply { flex: 0 0 auto; padding-bottom: 6px; }
+  .staff-admin-chat.is-staff-chat .support-reply,
+  .admin-support-panel:has(#staff-chat-heading) .staff-admin-chat .support-reply { flex: 0 0 auto; padding-bottom: 0; }
   .staff-admin-chat .support-reply { grid-template-columns: 1fr; }
   .staff-admin-chat .staff-chat-heading-row { display: block; }
   .staff-admin-chat .staff-chat-heading-copy h2 { margin: 2px 0; font-size: 15px; overflow-wrap: anywhere; }
