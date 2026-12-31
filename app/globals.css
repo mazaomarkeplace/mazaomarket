@@ -177,8 +177,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-staff-disclosure > summary > span:first-child { display: grid; gap: 4px; }
 .admin-staff-disclosure > summary strong { color: #304b39; font-family: var(--font-display), Georgia, serif; font-size: 19px; font-weight: 500; }
 .admin-staff-disclosure > summary small { color: #777f76; font-size: 11px; }
-.admin-staff-disclosure-icon { color: #536354; font-size: 20px; transition: transform .18s ease; }
-.admin-staff-disclosure[open] .admin-staff-disclosure-icon { transform: rotate(180deg); }
+.admin-staff-disclosure-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; color: #536354; font-size: 20px; line-height: 1; }
+.admin-staff-disclosure-icon::before { content: "+"; }
+.admin-staff-disclosure[open] .admin-staff-disclosure-icon::before { content: "−"; }
 .admin-staff-invite { display: grid; gap: 12px; max-width: none; padding: 18px; border-top: 1px solid #e1e5dd; background: #fff; }
 .admin-staff-invite h2, .admin-staff-list h2 { margin: 0; color: #304b39; font-family: var(--font-display), Georgia, serif; font-size: 21px; font-weight: 500; }
 .admin-staff-invite .field-label { margin: 0; }
@@ -270,8 +271,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-subscription-plan-settings-summary strong { color: #354b39; font-size: 13px; }
 .admin-subscription-plan-settings-summary > span:last-child { display: flex; align-items: center; gap: 10px; color: #778075; font-size: 10px; }
 .admin-subscription-plan-settings[open] > .admin-subscription-plan-settings-summary { border-bottom: 1px solid var(--panel-outline); }
-.admin-subscription-plan-settings-chevron { transition: transform .18s ease; }
-.admin-subscription-plan-settings[open] .admin-subscription-plan-settings-chevron { transform: rotate(180deg); }
+.admin-subscription-plan-settings-toggle { display: inline-flex; align-items: center; justify-content: center; width: 18px; color: #536354; font-size: 20px; line-height: 1; }
+.admin-subscription-plan-settings-toggle::before { content: "+"; }
+.admin-subscription-plan-settings[open] .admin-subscription-plan-settings-toggle::before { content: "−"; }
 .admin-subscription-plan-settings-content { padding: 16px; }
 .admin-subscription-plan-settings-content .admin-subscription-help { margin: 0 0 16px; }
 .admin-subscription-plan-settings-content .admin-subscription-plan-form { padding: 0; border: 0; border-radius: 0; background: transparent; }

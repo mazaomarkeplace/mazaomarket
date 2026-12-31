@@ -8198,7 +8198,7 @@ export default function Marketplace() {
           {role === "admin" && <details className="admin-subscription-plan-settings">
             <summary className="admin-subscription-plan-settings-summary">
               <span><span>PLAN MANAGEMENT</span><strong>Manage subscription plans</strong></span>
-              <span>{subscriptionPlans.length} saved plan{subscriptionPlans.length === 1 ? "" : "s"}<ChevronDown className="admin-subscription-plan-settings-chevron" size={16} aria-hidden="true" /></span>
+              <span>{subscriptionPlans.length} saved plan{subscriptionPlans.length === 1 ? "" : "s"}<span className="admin-subscription-plan-settings-toggle" aria-hidden="true" /></span>
             </summary>
             <div className="admin-subscription-plan-settings-content">
               <p className="admin-subscription-help">Plans use calendar months in Tanzania time, not fixed 30-day periods. For example, a one-month plan confirmed at 10:00 on 12 December expires at 10:00 on 11 January. Saving a duration that already exists updates its price; previous subscriptions keep their original price and duration.</p>
@@ -8220,7 +8220,7 @@ export default function Marketplace() {
           {role === "admin" && <details className="admin-subscription-plan-settings">
             <summary className="admin-subscription-plan-settings-summary">
               <span><span>FREE TRIALS</span><strong>Manage free trial settings</strong></span>
-              <span>{subscriptionTrialSettings.disabled ? "Disabled for new accounts" : `${subscriptionTrialSettings.days}-day trial`}<ChevronDown className="admin-subscription-plan-settings-chevron" size={16} aria-hidden="true" /></span>
+              <span>{subscriptionTrialSettings.disabled ? "Disabled for new accounts" : `${subscriptionTrialSettings.days}-day trial`}<span className="admin-subscription-plan-settings-toggle" aria-hidden="true" /></span>
             </summary>
             <div className="admin-subscription-plan-settings-content">
               <p className="admin-subscription-help">Trial length must be 7–28 days; the default is 14. Changes apply only to accounts created after you save. Existing accounts keep their saved trial dates and duration.</p>

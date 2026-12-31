@@ -508,7 +508,7 @@ export default function AdminStaffManagement({ onNotice }: { onNotice: (message:
         <p>Create roles from specific work permissions, then assign one or more roles to each staff member. Account activation, deactivation, and deletion are enabled separately for roles with Seller/Buyer Accounts access.</p></div>
     </div>
     <details className="admin-staff-disclosure">
-      <summary><span><strong>Create a staff role</strong><small>Define permissions for staff work</small></span><span className="admin-staff-disclosure-icon" aria-hidden="true">⌄</span></summary>
+      <summary><span><strong>Create a staff role</strong><small>Define permissions for staff work</small></span><span className="admin-staff-disclosure-icon" aria-hidden="true" /></summary>
       <form className="admin-staff-invite" onSubmit={(event) => void createRole(event)}>
         <label className="field-label">Role name<input className="text-input" name="roleName" maxLength={80} required /></label>
         <fieldset className="admin-staff-permissions">
@@ -609,7 +609,7 @@ export default function AdminStaffManagement({ onNotice }: { onNotice: (message:
       </div> : <p className="commerce-note">No staff roles have been created.</p>}
     </section>
     <details className="admin-staff-disclosure">
-      <summary><span><strong>Invite staff</strong><small>Add a staff member and assign their work roles</small></span><span className="admin-staff-disclosure-icon" aria-hidden="true">⌄</span></summary>
+      <summary><span><strong>Invite staff</strong><small>Add a staff member and assign their work roles</small></span><span className="admin-staff-disclosure-icon" aria-hidden="true" /></summary>
       <form className="admin-staff-invite" onSubmit={(event) => void invite(event)}>
         <label className="field-label">Full name<input className="text-input" name="fullName" autoComplete="name" maxLength={120} required /></label>
         <label className="field-label">Sex (optional)
