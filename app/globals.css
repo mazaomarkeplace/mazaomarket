@@ -1980,9 +1980,13 @@ h1, h2, h3, p { margin-top: 0; }
 .support-mobile-back { display: none; }
 @media (max-width: 720px) {
   .admin-content:has(> .admin-support-panel #admin-support-heading) { height: calc(100vh - 60px); height: calc(100dvh - 60px); padding: 8px 10px; }
+  .admin-content:has(> .admin-support-panel #staff-chat-heading) { height: calc(100vh - 60px); height: calc(100svh - 60px); min-height: 0; padding: 8px 10px; display: flex; flex-direction: column; }
+  .admin-content:has(> .admin-support-panel #staff-chat-heading) > .admin-active-panel-role { display: none; }
   .admin-support-panel:has(#admin-support-heading) { min-height: 0; }
+  .admin-support-panel:has(#staff-chat-heading) { min-height: 0; display: flex; flex: 1 1 auto; flex-direction: column; }
   .admin-support-panel .admin-page-heading { margin-bottom: 10px; }
   .admin-support-panel:has(#admin-support-heading) .support-inbox { height: auto; min-height: 0; max-height: none; }
+  .admin-support-panel:has(#staff-chat-heading) .support-inbox { height: auto; min-height: 0; max-height: none; flex: 1 1 0; }
   .support-inbox {
     height: min(760px, calc(100vh - 220px));
     height: min(760px, calc(100dvh - 220px));
@@ -2009,6 +2013,7 @@ h1, h2, h3, p { margin-top: 0; }
   .support-conversation { min-height: 0; overflow-y: auto; }
   .staff-admin-chat.is-staff-chat .support-conversation { overflow: hidden; }
   .admin-support-panel:has(#admin-support-heading) .support-conversation { overflow: hidden; }
+  .admin-support-panel:has(#staff-chat-heading) .support-conversation { overflow: hidden; }
   .support-message { width: 92%; }
   .support-message-list { flex: 0 0 min(34vh, 240px); min-height: 140px; }
   .staff-admin-chat.is-staff-chat .support-message-list { flex: 1 1 0; min-height: 0; }
