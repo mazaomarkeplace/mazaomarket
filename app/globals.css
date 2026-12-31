@@ -2014,6 +2014,7 @@ h1, h2, h3, p { margin-top: 0; }
   .staff-admin-chat.is-staff-chat .support-message-list { flex: 1 1 0; min-height: 0; }
   .support-inbox:not(.staff-admin-chat) .support-message-list { flex: 1 1 0; min-height: 0; }
   .admin-support-panel:has(#admin-support-heading) .support-message-list { flex: 1 1 0; min-height: 0; }
+  .admin-support-panel:has(#staff-chat-heading) .support-message-list { flex: 1 1 0; min-height: 0; }
   .admin-support-panel:has(#admin-support-heading) .support-admin-tools,
   .admin-support-panel:has(#admin-support-heading) .support-reply { flex: 0 0 auto; }
   .admin-support-panel:has(#admin-support-heading) .staff-chat-composer-row { grid-template-columns: minmax(0, 1fr) 42px; gap: 6px; }
