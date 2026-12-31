@@ -149,7 +149,7 @@ export default function AdminLegalDocuments({
       </div>
       <Link className="button button-outline" href={publicPath} target="_blank" rel="noreferrer">Preview public page</Link>
     </div>
-    <div className="admin-listing-fee-editor admin-user-guide-editor">
+    <div className={`admin-listing-fee-editor admin-user-guide-editor${section === "privacySecurity" ? " admin-user-guide-editor--unboxed" : ""}`}>
       <p>Use Markdown headings with #, ##, or ###, paragraphs, and - bullets. Use **text** for bold.</p>
       <label className="field-label" htmlFor={`admin-legal-${section}-english`}>English version</label>
       <textarea

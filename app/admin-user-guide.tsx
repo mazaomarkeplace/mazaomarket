@@ -152,7 +152,7 @@ export default function AdminUserGuide({ section = "guide", onNotice }: { sectio
       </div>
       <Link className="button button-outline" href={publicPath} target="_blank" rel="noreferrer">Preview public {section === "faq" ? "FAQ" : "guide"}</Link>
     </div>
-    <div className="admin-listing-fee-editor admin-user-guide-editor">
+    <div className="admin-listing-fee-editor admin-user-guide-editor admin-user-guide-editor--unboxed">
       <p>{helpText}</p>
       <label className="field-label" htmlFor={`admin-${slug}-english`}>English version</label>
       <textarea id={`admin-${slug}-english`} className="admin-payment-instructions-textarea admin-user-guide-textarea"
