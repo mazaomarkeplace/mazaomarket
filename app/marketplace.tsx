@@ -8720,20 +8720,20 @@ export default function Marketplace() {
                       {isUserTrialActive && userSubscriptionTrial
                         ? <>
                           <strong>{`Free trial · ${userSubscriptionTrial.days} days`}</strong>
-                          <span>Started <strong className="profile-subscription-dates">{formatTanzaniaDateTime(userSubscriptionTrial.startsAt)}</strong> Tanzania time · Ends <strong className="profile-subscription-dates">{formatTanzaniaDateTime(userSubscriptionTrial.expiresAt)}</strong> Tanzania time</span>
+                          <span><span>Started</span> <strong className="profile-subscription-dates">{formatTanzaniaDateTime(userSubscriptionTrial.startsAt)}</strong> <span>Tanzania time</span> · <span>Ends</span> <strong className="profile-subscription-dates">{formatTanzaniaDateTime(userSubscriptionTrial.expiresAt)}</strong> <span>Tanzania time</span></span>
                           {scheduledSubscription && <span>{`Paid plan scheduled · ${formatSubscriptionMonths(scheduledSubscription.months)}`}</span>}
-                          {pendingUserSubscription && <span>Payment awaiting admin confirmation.</span>}
+                          {pendingUserSubscription && <span>Payment awaiting admin confirmation</span>}
                         </>
                         : activeSubscription
                           ? <>
                             <strong>{`Subscription active · ${formatSubscriptionMonths(activeSubscription.months)}`}</strong>
-                            <span>Started <strong className="profile-subscription-dates">{formatTanzaniaDateTime(activeSubscription.starts_at)}</strong> Tanzania time · Ends <strong className="profile-subscription-dates">{formatTanzaniaDateTime(activeSubscription.expires_at)}</strong> Tanzania time</span>
+                            <span><span>Started</span> <strong className="profile-subscription-dates">{formatTanzaniaDateTime(activeSubscription.starts_at)}</strong> <span>Tanzania time</span> · <span>Ends</span> <strong className="profile-subscription-dates">{formatTanzaniaDateTime(activeSubscription.expires_at)}</strong> <span>Tanzania time</span></span>
                             <span>{`Paid ${money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}`}</span>
                           </>
                           : scheduledSubscription
                             ? <>
                               <strong>{`Paid plan scheduled · ${formatSubscriptionMonths(scheduledSubscription.months)}`}</strong>
-                              <span>Starts <strong className="profile-subscription-dates">{formatTanzaniaDateTime(scheduledSubscription.starts_at)}</strong> Tanzania time · Ends <strong className="profile-subscription-dates">{formatTanzaniaDateTime(scheduledSubscription.expires_at)}</strong> Tanzania time</span>
+                              <span><span>Starts</span> <strong className="profile-subscription-dates">{formatTanzaniaDateTime(scheduledSubscription.starts_at)}</strong> <span>Tanzania time</span> · <span>Ends</span> <strong className="profile-subscription-dates">{formatTanzaniaDateTime(scheduledSubscription.expires_at)}</strong> <span>Tanzania time</span></span>
                             </>
                             : pendingUserSubscription
                               ? <>
