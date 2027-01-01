@@ -8638,7 +8638,7 @@ export default function Marketplace() {
             <div className="buyer-card-bottom">
               <div><span className="buyer-offer-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerLabel")}>TOTAL OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerValue")} data-no-translate>{money(request.offer, request.currency)}</strong>{unitOffer && <BuyerOfferPerUnit rate={unitOffer.rate} unit={unitOffer.unit} positionStyle={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "unitOfferValue")} />}</div>
               {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled
-                ? <span className="private-offer-button marketplace-contact-card marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>
+                ? <span className={`private-offer-button marketplace-contact-card marketplace-card-positioned${canViewMarketplaceContacts && buyerContacts[request.id] ? " has-contact-details" : ""}`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>
                   {canViewMarketplaceContacts && buyerContacts[request.id]
                     ? <><strong>{buyerContacts[request.id].name}</strong><small>{buyerContacts[request.id].phone}</small></>
                     : canViewMarketplaceContacts && marketplaceContactsLoading
