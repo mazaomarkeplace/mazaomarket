@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     const forceRefresh = new URL(request.url).searchParams.has("refresh");
     const cacheControl = forceRefresh
       ? "private, no-store"
-      : "public, max-age=0, s-maxage=30, stale-while-revalidate=30";
+      : "public, max-age=0, s-maxage=300, stale-while-revalidate=600";
     const headers = { "Cache-Control": cacheControl, ETag: etag };
     const ifNoneMatch = request.headers.get("if-none-match");
     const etagMatches = !forceRefresh && ifNoneMatch?.split(",").some((tag) => {

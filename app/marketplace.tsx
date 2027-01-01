@@ -1300,6 +1300,7 @@ export default function Marketplace() {
   const [currentMarketHours, setCurrentMarketHours] = useState<string | null>(null);
   const [nextMarketOpenAt, setNextMarketOpenAt] = useState<string | null>(null);
   const [marketHoursError, setMarketHoursError] = useState("");
+  const [marketHoursIsStale, setMarketHoursIsStale] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
   const [accountSearchQuery, setAccountSearchQuery] = useState("");
   const [accountFilter, setAccountFilter] = useState<AdminAccountFilter>("all");
@@ -2866,13 +2867,16 @@ export default function Marketplace() {
         setMarketIsOpen(result.isOpen);
         setCurrentMarketHours(result.currentHours);
         setNextMarketOpenAt(result.nextOpenAt);
+        setMarketHoursIsStale(false);
         setMarketHoursError("");
         setMarketHoursLoaded(true);
       } catch (error) {
         if (!active) return;
         if (boundaryTimer !== undefined) window.clearTimeout(boundaryTimer);
         const lastSuccessAt = marketHoursLastSuccessAt.current;
-        if (lastSuccessAt === null || Date.now() - lastSuccessAt > staleGraceMs) {
+        const snapshotIsStale = lastSuccessAt === null || Date.now() - lastSuccessAt > staleGraceMs;
+        setMarketHoursIsStale(snapshotIsStale);
+        if (snapshotIsStale) {
           setMarketIsOpen(false);
         }
         setMarketHoursError(error instanceof Error ? error.message : "Could not verify market hours.");
@@ -7417,8 +7421,8 @@ export default function Marketplace() {
           <div className="admin-listing-fee-current admin-market-hours-current" aria-live="polite">
             <div className="admin-listing-fee-current-heading">
               <div><span>SAVED SETTING</span><h2>Weekly schedule</h2></div>
-              <span className={`admin-listing-fee-status${marketHoursLoaded && !marketHoursError && marketIsOpen ? "" : " is-closed"}`}>
-                {!marketHoursLoaded ? "Checking" : marketHoursError ? "Unavailable" : marketIsOpen ? "Open now" : "Closed now"}
+              <span className={`admin-listing-fee-status${marketHoursLoaded && !marketHoursIsStale && marketIsOpen ? "" : " is-closed"}`}>
+                {!marketHoursLoaded ? "Checking" : marketHoursIsStale ? "Unavailable" : marketIsOpen ? "Open now" : "Closed now"}
               </span>
             </div>
             {marketHoursHasSnapshot ? <>
@@ -7427,6 +7431,7 @@ export default function Marketplace() {
               <small>{marketHours.updatedAt
                 ? `Updated on ${new Date(marketHours.updatedAt).toLocaleString()}`
                 : "Update date and time unavailable"}</small>
+              {marketHoursError && !marketHoursIsStale && <small>{marketHoursError}</small>}
             </> : <small>{marketHoursError || "Loading saved schedule…"}</small>}
           </div>
         </section>}
@@ -8606,8 +8611,8 @@ export default function Marketplace() {
         </div>
         <div className={`market-status site-footer-market-status${marketHoursLoaded && !marketIsOpen ? " is-closed" : ""}`} role="status">
           <div>
-            <strong>{!marketHoursLoaded ? "Checking market hours…" : marketHoursError ? "Market status unavailable" : marketIsOpen ? "Market open" : "Market closed"}</strong>
-            <small>{!marketHoursLoaded ? "Tanzania time" : marketHoursError ? "Please try again shortly." : marketIsOpen ? currentMarketHours ? `Hours: ${currentMarketHours} Tanzania time` : "Today's hours are unavailable." : nextMarketOpenAt ? `Reopens ${formatMarketOpening(nextMarketOpenAt)} Tanzania time` : "No upcoming opening is scheduled."}</small>
+            <strong>{!marketHoursLoaded ? "Checking market hours…" : marketHoursIsStale ? "Market status unavailable" : marketIsOpen ? "Market open" : "Market closed"}</strong>
+            <small>{!marketHoursLoaded ? "Tanzania time" : marketHoursIsStale ? "Please try again shortly." : marketHoursError || (marketIsOpen ? currentMarketHours ? `Hours: ${currentMarketHours} Tanzania time` : "Today's hours are unavailable." : nextMarketOpenAt ? `Reopens ${formatMarketOpening(nextMarketOpenAt)} Tanzania time` : "No upcoming opening is scheduled.")}</small>
           </div>
         </div>
       </footer>
