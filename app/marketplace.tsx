@@ -41,6 +41,7 @@ import { DEFAULT_MARKETPLACE_CARD_APPEARANCE, getMarketplaceCardPositionProperti
 import { dispatchSupportInboxRealtimeChange, SUPPORT_INBOX_REALTIME_EVENT } from "@/lib/support-realtime";
 import { dispatchStaffAdminChatRealtimeChange, STAFF_ADMIN_CHAT_REALTIME_EVENT } from "@/lib/staff-admin-chat-realtime";
 import { emailTemplateCatalog, type EmailTemplateKey, type EmailTemplateTranslation } from "@/lib/email-template-catalog";
+import { normalizeTranslationPhrase } from "@/lib/translation-phrase-normalization";
 
 type Unit = WeightUnit;
 type Currency = "TZS" | "USD";
@@ -1333,6 +1334,7 @@ export default function Marketplace() {
   const [translationPairs, setTranslationPairs] = useState<TranslationPair[]>([]);
   const [pendingTranslationPhrases, setPendingTranslationPhrases] = useState<PendingTranslationPhrase[]>([]);
   const [emailTemplateTranslations, setEmailTemplateTranslations] = useState<EmailTemplateTranslation[]>([]);
+  const translationCatalogRequest = useRef(0);
   const [translationForm, setTranslationForm] = useState({ english_phrase: "", swahili_phrase: "" });
   const [editingTranslationId, setEditingTranslationId] = useState<string | null>(null);
   const [selectedTranslationPhrase, setSelectedTranslationPhrase] = useState<PendingTranslationPhrase | null>(null);
@@ -1496,11 +1498,15 @@ export default function Marketplace() {
     (activeSubscriptionLedgerPage - 1) * SALES_LEDGER_PAGE_SIZE,
     activeSubscriptionLedgerPage * SALES_LEDGER_PAGE_SIZE,
   );
+  const translatedTranslationPhraseKeys = useMemo(() =>
+    new Set(translationPairs.map((pair) => normalizeTranslationPhrase(pair.english_phrase))),
+  [translationPairs]);
   const filteredPendingTranslationPhrases = useMemo(() => {
     const search = translationSearch.trim().toLocaleLowerCase();
     return pendingTranslationPhrases.filter((phrase) =>
-      !search || phrase.english_phrase.toLocaleLowerCase().includes(search));
-  }, [pendingTranslationPhrases, translationSearch]);
+      !translatedTranslationPhraseKeys.has(normalizeTranslationPhrase(phrase.english_phrase)) &&
+      (!search || phrase.english_phrase.toLocaleLowerCase().includes(search)));
+  }, [pendingTranslationPhrases, translatedTranslationPhraseKeys, translationSearch]);
   const visiblePendingTranslationPhrases = filteredPendingTranslationPhrases.slice(0, translationPendingPage * 50);
   const filteredTranslationPairs = useMemo(() => {
     const search = translationSearch.trim().toLocaleLowerCase();
@@ -3154,9 +3160,11 @@ export default function Marketplace() {
               });
             }
             if (can("translations")) {
+              const translationRequest = ++translationCatalogRequest.current;
               adminLoads.push({
                 label: "translations",
                 load: loadAdminTranslations(session.access_token).then((catalog) => {
+                  if (translationRequest !== translationCatalogRequest.current) return;
                   setTranslationPairs(catalog.translations);
                   setPendingTranslationPhrases(catalog.pendingPhrases);
                   setEmailTemplateTranslations(catalog.emailTranslations);
@@ -4505,9 +4513,11 @@ export default function Marketplace() {
     ));
   };
   const refreshAdminTranslations = useCallback(async () => {
+    const translationRequest = ++translationCatalogRequest.current;
     const { data: { session } } = await getSupabaseBrowserClient().auth.getSession();
     if (!session) throw new Error("Admin session expired.");
     const catalog = await loadAdminTranslations(session.access_token);
+    if (translationRequest !== translationCatalogRequest.current) return;
     setTranslationPairs(catalog.translations);
     setPendingTranslationPhrases(catalog.pendingPhrases);
     setEmailTemplateTranslations(catalog.emailTranslations);
