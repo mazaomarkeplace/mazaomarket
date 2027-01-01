@@ -299,8 +299,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .admin-subscription-request-actions { margin-top: 12px; }
 .admin-subscription-request-actions .button { min-height: 34px; font-size: 10px; }
 .user-subscription-status { display: grid; gap: 6px; width: 100%; max-width: 390px; margin: 14px auto; padding: 13px; border: 1px solid #dfe5dc; background: #f8faf6; }
+.user-subscription-status.is-trial { border: 2px solid #35553e; }
 .user-subscription-status strong { color: #35553e; font-size: 12px; }
 .user-subscription-status span { color: #697369; font-size: 10px; line-height: 1.5; }
+.user-subscription-trial-dates { font-weight: 700; }
 .user-subscription-status.is-pending { border-color: #e8ddc4; background: #fcf8ed; }
 .user-subscription-status.is-pending strong { color: #806131; }
 .user-subscription-status.is-scheduled { border-color: #d8e0ed; background: #f3f6fb; }
@@ -1470,6 +1472,10 @@ h1, h2, h3, p { margin-top: 0; }
 .profile-account-details .marketplace-product-details { border-top: 0; }
 .profile-account-details .marketplace-product-details > div { grid-template-columns: minmax(92px, 0.75fr) minmax(0, 1.25fr); padding: 8px 0; }
 .profile-account-details .marketplace-product-details dd { text-align: left; }
+.profile-subscription-status { display: grid; gap: 3px; }
+.profile-subscription-status .profile-subscription-dates { color: var(--forest); font-weight: 700; }
+.profile-subscription-status .profile-subscription-not-subscribed { color: #b42318; }
+.profile-subscription-status .profile-subscription-error { color: #8b4b3d; }
 .account-type-change-panel { display: grid; gap: 10px; margin: 0 0 18px; padding: 12px; border: 1px solid #e1e7dd; background: #f8faf6; }
 .account-type-change-panel > h3 { margin: 0; color: var(--forest); font-size: 12px; font-weight: 700; }
 .account-type-change-panel > p, .account-type-change-status > span, .account-type-change-status > strong { margin: 0; color: #687368; font-size: 10px; line-height: 1.5; }

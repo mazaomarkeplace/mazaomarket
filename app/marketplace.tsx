@@ -8706,6 +8706,44 @@ export default function Marketplace() {
               <dt>Tanzania National Identification Number (NIN)</dt>
               <dd><span>Could not load your account details.</span><button className="button button-outline" type="button" onClick={() => void loadMyProfileNin(myProfileAccountType, true)}>Try again</button></dd>
             </div>}
+            <div>
+              <dt>Subscription status</dt>
+              <dd>
+                {!userSubscriptionLoaded || userSubscriptionAccountId !== userId
+                  ? <span role="status">Loading subscription status…</span>
+                  : userSubscriptionError
+                    ? <div className="profile-subscription-status" role="alert">
+                      <span className="profile-subscription-error">Could not load subscription status.</span>
+                      <button className="button button-outline" type="button" onClick={() => void loadUserSubscriptions()}>Try again</button>
+                    </div>
+                    : <div className="profile-subscription-status">
+                      {isUserTrialActive && userSubscriptionTrial
+                        ? <>
+                          <strong>{`Free trial · ${userSubscriptionTrial.days} days`}</strong>
+                          <span>Started <strong className="profile-subscription-dates">{formatTanzaniaDateTime(userSubscriptionTrial.startsAt)}</strong> Tanzania time · Ends <strong className="profile-subscription-dates">{formatTanzaniaDateTime(userSubscriptionTrial.expiresAt)}</strong> Tanzania time</span>
+                          {scheduledSubscription && <span>{`Paid plan scheduled · ${formatSubscriptionMonths(scheduledSubscription.months)}`}</span>}
+                          {pendingUserSubscription && <span>Payment awaiting admin confirmation.</span>}
+                        </>
+                        : activeSubscription
+                          ? <>
+                            <strong>{`Subscription active · ${formatSubscriptionMonths(activeSubscription.months)}`}</strong>
+                            <span>Started <strong className="profile-subscription-dates">{formatTanzaniaDateTime(activeSubscription.starts_at)}</strong> Tanzania time · Ends <strong className="profile-subscription-dates">{formatTanzaniaDateTime(activeSubscription.expires_at)}</strong> Tanzania time</span>
+                            <span>{`Paid ${money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}`}</span>
+                          </>
+                          : scheduledSubscription
+                            ? <>
+                              <strong>{`Paid plan scheduled · ${formatSubscriptionMonths(scheduledSubscription.months)}`}</strong>
+                              <span>Starts <strong className="profile-subscription-dates">{formatTanzaniaDateTime(scheduledSubscription.starts_at)}</strong> Tanzania time · Ends <strong className="profile-subscription-dates">{formatTanzaniaDateTime(scheduledSubscription.expires_at)}</strong> Tanzania time</span>
+                            </>
+                            : pendingUserSubscription
+                              ? <>
+                                <strong>Payment awaiting admin confirmation</strong>
+                                <span>{`${formatSubscriptionMonths(pendingUserSubscription.months)} · Requested ${formatTanzaniaDateTime(pendingUserSubscription.requested_at)} Tanzania time`}</span>
+                              </>
+                              : <strong className="profile-subscription-not-subscribed">Not subscribed</strong>}
+                    </div>}
+              </dd>
+            </div>
           </dl>
           }
         </section>
@@ -9145,9 +9183,9 @@ export default function Marketplace() {
             <span>{`Started ${formatTanzaniaDateTime(activeSubscription.starts_at)} Tanzania time · Expires ${formatTanzaniaDateTime(activeSubscription.expires_at)} Tanzania time`}</span>
             <span>{`Paid ${money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}`}</span>
           </div>}
-          {userSubscriptionTrial && <div className={`user-subscription-status ${isUserTrialActive ? "is-active" : "is-expired"}`}>
+          {userSubscriptionTrial && <div className={`user-subscription-status is-trial ${isUserTrialActive ? "is-active" : "is-expired"}`}>
             <strong>{isUserTrialActive ? `Free trial active · ${userSubscriptionTrial.days} days` : `Free trial ended · ${userSubscriptionTrial.days} days`}</strong>
-            <span>{`Started ${formatTanzaniaDateTime(userSubscriptionTrial.startsAt)} Tanzania time · Ends ${formatTanzaniaDateTime(userSubscriptionTrial.expiresAt)} Tanzania time`}</span>
+            <span className="user-subscription-trial-dates">{`Started ${formatTanzaniaDateTime(userSubscriptionTrial.startsAt)} Tanzania time · Ends ${formatTanzaniaDateTime(userSubscriptionTrial.expiresAt)} Tanzania time`}</span>
             <span>The trial covers subscription checks only. Account status, licences, approvals, and other requirements still apply.</span>
           </div>}
           {scheduledSubscription && <div className="user-subscription-status is-scheduled">
