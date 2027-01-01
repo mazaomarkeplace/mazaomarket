@@ -1417,6 +1417,8 @@ export const publicTranslationPhrases = [
   "{{value1}} ({{value2}}/3 used)",
   "{{value1}} active",
   "{{value1}} cart items have been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.",
+  "{{value1}} day remaining",
+  "{{value1}} days remaining",
   "{{value1}} listing",
   "{{value1}} month",
   "{{value1}} month · {{value2}} · Requested {{value3}} Tanzania time",

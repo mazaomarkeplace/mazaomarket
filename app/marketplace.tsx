@@ -1636,6 +1636,7 @@ export default function Marketplace() {
   const [activeSubscription, setActiveSubscription] = useState<AccountSubscription | null>(null);
   const [scheduledSubscription, setScheduledSubscription] = useState<AccountSubscription | null>(null);
   const [userSubscriptionTrial, setUserSubscriptionTrial] = useState<WebsiteAccountTrial | null>(null);
+  const [trialRemainingDaysSnapshot, setTrialRemainingDaysSnapshot] = useState<{ expiresAt: string; days: number } | null>(null);
   const [pendingUserSubscription, setPendingUserSubscription] = useState<AccountSubscription | null>(null);
   const [previousSubscription, setPreviousSubscription] = useState<AccountSubscription | null>(null);
   const [selectedSubscriptionRequest, setSelectedSubscriptionRequest] = useState<{ planId: string; currency: Currency } | null>(null);
@@ -1728,6 +1729,10 @@ export default function Marketplace() {
     Date.parse(userSubscriptionTrial.startsAt) <= marketplaceContactNow &&
     Date.parse(userSubscriptionTrial.expiresAt) > marketplaceContactNow,
   );
+  const userSubscriptionTrialDaysRemaining = userSubscriptionTrial && isUserTrialActive &&
+    trialRemainingDaysSnapshot?.expiresAt === userSubscriptionTrial.expiresAt
+    ? trialRemainingDaysSnapshot.days
+    : null;
   const hasActiveBuyerSubscription = Boolean(
     role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
     !userSubscriptionError && (
@@ -5200,6 +5205,21 @@ export default function Marketplace() {
       document.removeEventListener("visibilitychange", updateContactClock);
     };
   }, [activeSubscription?.expires_at, activeSubscription?.starts_at, userSubscriptionTrial?.expiresAt, userSubscriptionTrial?.startsAt, userSubscriptionAccountId, userId, loadUserSubscriptions]);
+  useEffect(() => {
+    if (!userSubscriptionTrial || !isUserTrialActive) return;
+    const expiresAt = Date.parse(userSubscriptionTrial.expiresAt);
+    if (!Number.isFinite(expiresAt)) return;
+    let timer: number;
+    const updateRemainingDays = () => {
+      const now = Date.now();
+      const daysRemaining = Math.max(1, Math.ceil((expiresAt - now) / 86_400_000));
+      setTrialRemainingDaysSnapshot({ expiresAt: userSubscriptionTrial.expiresAt, days: daysRemaining });
+      const nextDayBoundary = expiresAt - (daysRemaining - 1) * 86_400_000;
+      timer = window.setTimeout(updateRemainingDays, Math.max(1, nextDayBoundary - now + 1));
+    };
+    timer = window.setTimeout(updateRemainingDays, 0);
+    return () => window.clearTimeout(timer);
+  }, [isUserTrialActive, userSubscriptionTrial]);
   useEffect(() => {
     if (!isSupabaseConfigured || role !== "user" || !userId || dialog === "subscription") return;
     const timer = window.setTimeout(() => void loadUserSubscriptions(true), 0);
@@ -9257,7 +9277,10 @@ export default function Marketplace() {
             <span>{`Paid ${money(Number(activeSubscription.amount).toFixed(activeSubscription.currency === "USD" ? 2 : 0), activeSubscription.currency)}`}</span>
           </div>}
           {userSubscriptionTrial && <div className={`user-subscription-status is-trial ${isUserTrialActive ? "is-active" : "is-expired"}`}>
-            <strong>{isUserTrialActive ? `Free trial active · ${userSubscriptionTrial.days} days` : `Free trial ended · ${userSubscriptionTrial.days} days`}</strong>
+            <strong>
+              {isUserTrialActive ? `Free trial active · ${userSubscriptionTrial.days} days` : `Free trial ended · ${userSubscriptionTrial.days} days`}
+              {isUserTrialActive && userSubscriptionTrialDaysRemaining !== null && <>{" · "}<span className="user-subscription-trial-remaining">{`${userSubscriptionTrialDaysRemaining} ${userSubscriptionTrialDaysRemaining === 1 ? "day" : "days"} remaining`}</span></>}
+            </strong>
             <span className="user-subscription-trial-dates">{`Started ${formatTanzaniaDateTime(userSubscriptionTrial.startsAt)} Tanzania time · Ends ${formatTanzaniaDateTime(userSubscriptionTrial.expiresAt)} Tanzania time`}</span>
             <span>The trial covers subscription checks only. Account status, licences, approvals, and other requirements still apply.</span>
           </div>}

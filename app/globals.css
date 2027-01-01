@@ -303,6 +303,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .user-subscription-status strong { color: #35553e; font-size: 12px; }
 .user-subscription-status span { color: #697369; font-size: 10px; line-height: 1.5; }
 .user-subscription-trial-dates { font-weight: 700; }
+.user-subscription-status.is-trial strong .user-subscription-trial-remaining { color: #b42318; font-size: 12px; font-weight: 700; }
 .user-subscription-status.is-pending { border-color: #e8ddc4; background: #fcf8ed; }
 .user-subscription-status.is-pending strong { color: #806131; }
 .user-subscription-status.is-scheduled { border-color: #d8e0ed; background: #f3f6fb; }

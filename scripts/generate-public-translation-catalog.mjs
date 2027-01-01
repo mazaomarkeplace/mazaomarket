@@ -545,6 +545,8 @@ const myProfilePhrases = [
   "Subscription active · {{value1}} months",
   "Free trial active · {{value1}} days",
   "Free trial ended · {{value1}} days",
+  "{{value1}} day remaining",
+  "{{value1}} days remaining",
   "Started {{value1}} Tanzania time · Expires {{value2}} Tanzania time",
   "Started {{value1}} Tanzania time · Ends {{value2}} Tanzania time",
   "The trial covers subscription checks only. Account status, licences, approvals, and other requirements still apply.",
