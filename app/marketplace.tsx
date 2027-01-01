@@ -8737,9 +8737,16 @@ export default function Marketplace() {
             <div><dt>Available stock</dt><dd>{availableWeight} {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
             <div><dt>Minimum order allowed to purchase</dt><dd>{minimumWeight} {formatWeightUnit(minimumUnit)}</dd></div>
             <div><dt>{`Price per ${formatWeightUnit(listingDetailsSeller.unit)}`}</dt><dd>{money(marketplaceTransactionsDisabled ? sellerBasePrice(listingDetailsSeller) : listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
-            {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
+            {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled
+              ? <div>
               <dt>Product is located in</dt>
               <dd>{canViewMarketplaceContacts
+                ? <span data-no-translate>{listingDetailsSeller.location}</span>
+                : "Location details are available to signed-in users with an active subscription."}</dd>
+            </div>
+              : <div>
+              <dt>Product is located in</dt>
+              <dd>{hasActiveBuyerSubscription
                 ? <span data-no-translate>{listingDetailsSeller.location}</span>
                 : "Location details are available to signed-in users with an active subscription."}</dd>
             </div>}
@@ -8771,9 +8778,16 @@ export default function Marketplace() {
             return unitOffer && <div><dt>Offer per unit</dt><dd>{unitOffer.rate} / {unitOffer.unit}</dd></div>;
           })()}
           {listingDetailsBuyer.color && <div><dt>Variety</dt><dd data-no-translate>{listingDetailsBuyer.color}</dd></div>}
-          {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
+          {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled
+            ? <div>
             <dt>Location</dt>
             <dd>{canViewMarketplaceContacts
+              ? <span data-no-translate>{formatBuyerLocation(listingDetailsBuyer.location)}</span>
+              : "Location details are available to signed-in users with an active subscription."}</dd>
+          </div>
+            : <div>
+            <dt>Location</dt>
+            <dd>{hasActiveBuyerSubscription
               ? <span data-no-translate>{formatBuyerLocation(listingDetailsBuyer.location)}</span>
               : "Location details are available to signed-in users with an active subscription."}</dd>
           </div>}
