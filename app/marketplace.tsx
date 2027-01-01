@@ -5127,7 +5127,7 @@ export default function Marketplace() {
       if (trialExpiryTimer !== null) window.clearTimeout(trialExpiryTimer);
       document.removeEventListener("visibilitychange", updateContactClock);
     };
-  }, [activeSubscription?.expires_at, activeSubscription?.starts_at, userSubscriptionTrial?.expiresAt, userSubscriptionTrial?.startsAt, userSubscriptionAccountId, userId, marketplaceContactNow, loadUserSubscriptions]);
+  }, [activeSubscription?.expires_at, activeSubscription?.starts_at, userSubscriptionTrial?.expiresAt, userSubscriptionTrial?.startsAt, userSubscriptionAccountId, userId, loadUserSubscriptions]);
   useEffect(() => {
     if (!isSupabaseConfigured || role !== "user" || !userId || dialog === "subscription") return;
     const timer = window.setTimeout(() => void loadUserSubscriptions(true), 0);
