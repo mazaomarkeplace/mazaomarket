@@ -1986,9 +1986,11 @@ h1, h2, h3, p { margin-top: 0; }
 .dialog-panel:has(.support-inbox) .support-message-list { min-height: 0; }
 .support-resolved-note { color: var(--muted); font-size: 11px; }
 .support-actions { display: flex; gap: 8px; }
-.dialog-panel:has(.support-inbox) { width: min(980px, calc(100vw - 28px)); max-height: calc(100vh - 28px); }
+.dialog-panel:has(.support-inbox) { width: 100%; height: 100dvh; max-height: none; padding: 28px 32px; display: flex; flex-direction: column; overflow: hidden; }
+.dialog-panel:has(.support-inbox) .support-inbox { width: 100%; min-height: 0; height: auto; max-height: none; flex: 1 1 0; border: 0; }
 .support-mobile-back { display: none; }
 @media (max-width: 720px) {
+  .dialog-panel:has(.support-inbox) { padding: 27px 22px 28px; }
   .admin-content:has(> .admin-support-panel #admin-support-heading) { height: calc(100vh - 60px); height: calc(100dvh - 60px); padding: 8px 10px; }
   .admin-content:has(> .admin-support-panel #staff-chat-heading) { height: calc(100vh - 60px); height: calc(100svh - 60px); min-height: 0; padding: 8px 10px; display: flex; flex-direction: column; }
   .admin-content:has(> .admin-support-panel #staff-chat-heading) > .admin-active-panel-role { display: none; }
