@@ -887,10 +887,48 @@ function getApiError(result: Record<string, unknown>, fallback: string) {
   return typeof result.error === "string" ? result.error : fallback;
 }
 
+const publicTranslationCacheKey = "mazaomarket:public-translations:v1";
+
+function parseTranslationPairs(value: unknown): TranslationPair[] | null {
+  if (!Array.isArray(value)) return null;
+  const pairs: TranslationPair[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return null;
+    const pair = entry as Record<string, unknown>;
+    if (typeof pair.id !== "string" || typeof pair.english_phrase !== "string" ||
+      typeof pair.swahili_phrase !== "string") return null;
+    pairs.push({
+      id: pair.id,
+      english_phrase: pair.english_phrase,
+      swahili_phrase: pair.swahili_phrase,
+    });
+  }
+  return pairs;
+}
+
+function readCachedTranslationPairs() {
+  if (typeof window === "undefined") return null;
+  try {
+    const cached = localStorage.getItem(publicTranslationCacheKey);
+    return cached === null ? null : parseTranslationPairs(JSON.parse(cached));
+  } catch (error) {
+    console.warn("Could not read cached language translations.", error);
+    return null;
+  }
+}
+
+function cacheTranslationPairs(pairs: TranslationPair[]) {
+  try {
+    localStorage.setItem(publicTranslationCacheKey, JSON.stringify(pairs));
+  } catch (error) {
+    console.warn("Could not cache language translations.", error);
+  }
+}
+
 async function fetchPublicApiObjectWithRetry(
   url: string,
   endpointLabel: string,
-  options: { cache?: RequestCache; timeoutMs?: number; signal?: AbortSignal } = {},
+  options: { cache?: RequestCache; timeoutMs?: number; signal?: AbortSignal; retryOnServerError?: boolean; retryOnTimeout?: boolean } = {},
 ) {
   let lastError: Error = new Error(`Could not load ${endpointLabel}.`);
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -911,14 +949,22 @@ async function fetchPublicApiObjectWithRetry(
         const error = new Error(getApiError(result, `Could not load ${endpointLabel}.`));
         if (response.status !== 408 && response.status < 500) throw error;
         lastError = error;
-        if (attempt === 1) throw error;
+        if (attempt === 1 || (response.status >= 500 && options.retryOnServerError === false)) throw error;
       } else {
         return result;
       }
     } catch (error) {
-      if (response && response.status !== 408 && response.status < 500) throw error;
-      lastError = error instanceof Error ? error : new Error(`Could not load ${endpointLabel}.`);
-      if (options.signal?.aborted || attempt === 1) throw lastError;
+      if (response && (
+        (response.status !== 408 && response.status < 500) ||
+        (response.status >= 500 && options.retryOnServerError === false)
+      )) throw error;
+      const requestTimedOut = controller.signal.aborted && !options.signal?.aborted;
+      lastError = requestTimedOut
+        ? new Error(`${endpointLabel} request timed out.`)
+        : error instanceof Error ? error : new Error(`Could not load ${endpointLabel}.`);
+      if (options.signal?.aborted || attempt === 1 || (requestTimedOut && options.retryOnTimeout === false)) {
+        throw lastError;
+      }
     } finally {
       window.clearTimeout(timeoutId);
       options.signal?.removeEventListener("abort", abortFromParent);
@@ -1332,7 +1378,8 @@ export default function Marketplace() {
   const [salesLedgerPage, setSalesLedgerPage] = useState(1);
   const [salesLedgerView, setSalesLedgerView] = useState<"payments" | "subscriptions">("payments");
   const [subscriptionLedgerPage, setSubscriptionLedgerPage] = useState(1);
-  const [translationPairs, setTranslationPairs] = useState<TranslationPair[]>([]);
+  const [translationPairs, setTranslationPairs] = useState<TranslationPair[]>(() =>
+    readCachedTranslationPairs() ?? []);
   const [pendingTranslationPhrases, setPendingTranslationPhrases] = useState<PendingTranslationPhrase[]>([]);
   const [emailTemplateTranslations, setEmailTemplateTranslations] = useState<EmailTemplateTranslation[]>([]);
   const translationCatalogRequest = useRef(0);
@@ -2573,22 +2620,27 @@ export default function Marketplace() {
   }, []);
   useEffect(() => {
     let active = true;
-    let translationsLoaded = false;
+    let translationsLoaded = readCachedTranslationPairs() !== null;
     let siteContentLoadedOnce = false;
     const refreshTranslations = async (forceFresh = false) => {
       try {
         const url = forceFresh ? `/api/translations?refresh=${Date.now()}` : "/api/translations";
         const result = await fetchPublicApiObjectWithRetry(url, "Language translations", {
           cache: forceFresh ? "no-store" : "default",
+          timeoutMs: 10_000,
+          retryOnServerError: false,
+          retryOnTimeout: false,
         });
         if (result.notModified === true) {
           if (active) translationsLoaded = true;
           return;
         }
-        if (!Array.isArray(result.translations)) throw new Error("Language translations returned an invalid response.");
+        const translations = parseTranslationPairs(result.translations);
+        if (!translations) throw new Error("Language translations returned an invalid response.");
         if (active) {
           translationsLoaded = true;
-          setTranslationPairs(result.translations as TranslationPair[]);
+          setTranslationPairs(translations);
+          cacheTranslationPairs(translations);
         }
       } catch (error) {
         if (active && !translationsLoaded) {
@@ -2710,7 +2762,7 @@ export default function Marketplace() {
       }
     }, 60_000);
     const removeResumeListener = onBrowserResume(() => {
-      void refreshAll(true);
+      void refreshAll();
     });
     return () => {
       active = false;
