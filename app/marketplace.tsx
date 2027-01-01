@@ -8758,10 +8758,27 @@ export default function Marketplace() {
         <h2 id="dialog-title">Buyer request details</h2>
         <p className="dialog-copy">Additional information about this buyer request.</p>
         <dl className="marketplace-product-details">
+          <div><dt>Produce</dt><dd data-no-translate>{listingDetailsBuyer.produce}</dd></div>
+          <div><dt>Requested quantity</dt><dd data-no-translate>{listingDetailsBuyer.weight} {formatWeightUnit(listingDetailsBuyer.unit)}</dd></div>
+          <div><dt>Total offer</dt><dd>{money(listingDetailsBuyer.offer, listingDetailsBuyer.currency)}</dd></div>
+          {(() => {
+            const unitOffer = getBuyerOfferPerUnit(listingDetailsBuyer);
+            return unitOffer && <div><dt>Offer per unit</dt><dd>{unitOffer.rate} / {unitOffer.unit}</dd></div>;
+          })()}
           {listingDetailsBuyer.color && <div><dt>Variety</dt><dd data-no-translate>{listingDetailsBuyer.color}</dd></div>}
           <div><dt>Location</dt><dd data-no-translate>{formatBuyerLocation(listingDetailsBuyer.location)}</dd></div>
           {listingDetailsBuyer.shape.trim() && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsBuyer.shape}</dd></div>}
           {listingDetailsBuyer.quality && listingDetailsBuyer.quality !== "Not specified" && <div><dt>Grade</dt><dd data-no-translate>{listingDetailsBuyer.quality}</dd></div>}
+          {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
+            <dt>Buyer contact</dt>
+            <dd>{canViewMarketplaceContacts && buyerContacts[listingDetailsBuyer.id]
+              ? <>{buyerContacts[listingDetailsBuyer.id].name} · {buyerContacts[listingDetailsBuyer.id].phone}</>
+              : canViewMarketplaceContacts && marketplaceContactsLoading
+                ? "Loading contact details…"
+                : canViewMarketplaceContacts
+                  ? "Contact details are unavailable for this request."
+                  : "Buyer contact details are available to signed-in users with an active subscription."}</dd>
+          </div>}
         </dl>
       </>}
       {dialog === "account-details-required" && <>
