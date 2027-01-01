@@ -10,7 +10,6 @@ export const SELLER_CARD_POSITION_ITEMS = [
   { key: "minimumOrderLabel", label: "Min order label" },
   { key: "minimumOrderValue", label: "Minimum order quantity" },
   { key: "price", label: "Price" },
-  { key: "location", label: "Location" },
   { key: "moreDetails", label: "More details link" },
   { key: "reservation", label: "Reserved notice" },
   { key: "gallery", label: "Image count" },

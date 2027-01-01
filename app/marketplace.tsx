@@ -8612,7 +8612,7 @@ export default function Marketplace() {
                 </div>
               </div>
               <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(displayedSellerPrice, listing.currency)} / {formatWeightUnit(listing.unit)}</div></div>
-              <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span>
+              <div className="seller-meta">
                 {!isReserved && <button className="seller-more-details marketplace-card-positioned" type="button" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "moreDetails")} onClick={() => {
                   setListingDetailsSeller(listing);
                   setListingDetailsBuyer(null);
