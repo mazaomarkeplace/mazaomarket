@@ -27,7 +27,7 @@ export function getWelcomeHeroTranslationPhrases(settings: WelcomeHeroSettings) 
   ].filter((phrase) => phrase.trim());
 }
 
-export async function syncDynamicTranslationSources(admin: SupabaseClient) {
+async function getDynamicTranslationSources(admin: SupabaseClient) {
   const [{ data: headlines, error: headlinesError }, { data: settings, error: settingsError }] = await Promise.all([
     admin.from("homepage_headlines").select("id, main_phrase, accent_phrase"),
     admin.from("marketplace_settings").select("homepage_announcement, welcome_hero_settings").eq("id", true).single(),
@@ -60,6 +60,15 @@ export async function syncDynamicTranslationSources(admin: SupabaseClient) {
     addSource(`welcome_hero:slide:${slideId}:description`, slide.description || welcomeHeroSettings.description);
   }
 
+  return sources;
+}
+
+export async function getDynamicTranslationPhrases(admin: SupabaseClient) {
+  return [...(await getDynamicTranslationSources(admin)).values()];
+}
+
+export async function syncDynamicTranslationSources(admin: SupabaseClient) {
+  const sources = await getDynamicTranslationSources(admin);
   const { data: existingSources, error: sourceError } = await admin.from("translation_phrase_sources")
     .select("source_key, english_phrase");
   if (sourceError) throw sourceError;
@@ -72,6 +81,11 @@ export async function syncDynamicTranslationSources(admin: SupabaseClient) {
   const obsoleteSourceKeys = (existingSources ?? [])
     .map((source) => source.source_key)
     .filter((key) => !sources.has(key));
+  const existingPhrasesByKey = new Map((existingSources ?? [])
+    .map((source) => [source.source_key, source.english_phrase]));
+  const changedSources = [...sources]
+    .filter(([sourceKey, englishPhrase]) => existingPhrasesByKey.get(sourceKey) !== englishPhrase)
+    .map(([source_key, english_phrase]) => ({ source_key, english_phrase }));
 
   if (stalePhraseKeys.size) {
     const { data: translations, error: translationError } = await admin.from("translation_pairs")
@@ -85,11 +99,9 @@ export async function syncDynamicTranslationSources(admin: SupabaseClient) {
       if (error) throw error;
     }
   }
-  if (sources.size) {
-    const { error } = await admin.from("translation_phrase_sources").upsert(
-      [...sources].map(([source_key, english_phrase]) => ({ source_key, english_phrase })),
-      { onConflict: "source_key" },
-    );
+  if (changedSources.length) {
+    const { error } = await admin.from("translation_phrase_sources")
+      .upsert(changedSources, { onConflict: "source_key" });
     if (error) throw error;
   }
   if (obsoleteSourceKeys.length) {

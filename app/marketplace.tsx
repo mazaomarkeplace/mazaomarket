@@ -1380,6 +1380,7 @@ export default function Marketplace() {
   const [subscriptionLedgerPage, setSubscriptionLedgerPage] = useState(1);
   const [translationPairs, setTranslationPairs] = useState<TranslationPair[]>(() =>
     readCachedTranslationPairs() ?? []);
+  const [adminTranslationPairs, setAdminTranslationPairs] = useState<TranslationPair[]>([]);
   const [pendingTranslationPhrases, setPendingTranslationPhrases] = useState<PendingTranslationPhrase[]>([]);
   const [emailTemplateTranslations, setEmailTemplateTranslations] = useState<EmailTemplateTranslation[]>([]);
   const translationCatalogRequest = useRef(0);
@@ -1547,8 +1548,8 @@ export default function Marketplace() {
     activeSubscriptionLedgerPage * SALES_LEDGER_PAGE_SIZE,
   );
   const translatedTranslationPhraseKeys = useMemo(() =>
-    new Set(translationPairs.map((pair) => normalizeTranslationPhrase(pair.english_phrase))),
-  [translationPairs]);
+    new Set(adminTranslationPairs.map((pair) => normalizeTranslationPhrase(pair.english_phrase))),
+  [adminTranslationPairs]);
   const filteredPendingTranslationPhrases = useMemo(() => {
     const search = translationSearch.trim().toLocaleLowerCase();
     return pendingTranslationPhrases.filter((phrase) =>
@@ -1558,9 +1559,9 @@ export default function Marketplace() {
   const visiblePendingTranslationPhrases = filteredPendingTranslationPhrases.slice(0, translationPendingPage * 50);
   const filteredTranslationPairs = useMemo(() => {
     const search = translationSearch.trim().toLocaleLowerCase();
-    return translationPairs.filter((pair) =>
+    return adminTranslationPairs.filter((pair) =>
       !search || pair.english_phrase.toLocaleLowerCase().includes(search));
-  }, [translationPairs, translationSearch]);
+  }, [adminTranslationPairs, translationSearch]);
   const filteredEmailTemplates = useMemo(() => {
     const search = translationSearch.trim().toLocaleLowerCase();
     const translationsByKey = new Map(emailTemplateTranslations.map((translation) => [translation.template_key, translation]));
@@ -3226,6 +3227,7 @@ export default function Marketplace() {
                 label: "translations",
                 load: loadAdminTranslations(session.access_token).then((catalog) => {
                   if (translationRequest !== translationCatalogRequest.current) return;
+                  setAdminTranslationPairs(catalog.translations);
                   setTranslationPairs(catalog.translations);
                   setPendingTranslationPhrases(catalog.pendingPhrases);
                   setEmailTemplateTranslations(catalog.emailTranslations);
@@ -4579,6 +4581,7 @@ export default function Marketplace() {
     if (!session) throw new Error("Admin session expired.");
     const catalog = await loadAdminTranslations(session.access_token);
     if (translationRequest !== translationCatalogRequest.current) return;
+    setAdminTranslationPairs(catalog.translations);
     setTranslationPairs(catalog.translations);
     setPendingTranslationPhrases(catalog.pendingPhrases);
     setEmailTemplateTranslations(catalog.emailTranslations);
@@ -5515,11 +5518,28 @@ export default function Marketplace() {
           return;
         }
         if (!response.ok) throw new Error(result.error ?? "Could not save the translation pair.");
-        await refreshAdminTranslations();
+        const savedTranslation = parseTranslationPairs([result.translation])?.[0];
+        if (!savedTranslation) throw new Error("The translation was saved, but its returned details were invalid.");
+        const normalizedPhrase = normalizeTranslationPhrase(savedTranslation.english_phrase);
+        const updatePairs = (current: TranslationPair[]) => [
+          ...current.filter((pair) =>
+            pair.id !== savedTranslation.id &&
+            normalizeTranslationPhrase(pair.english_phrase) !== normalizedPhrase),
+          savedTranslation,
+        ].sort((left, right) => left.english_phrase.localeCompare(right.english_phrase));
+        setAdminTranslationPairs(updatePairs);
+        setTranslationPairs(updatePairs);
+        setPendingTranslationPhrases((current) =>
+          current.filter((phrase) => normalizeTranslationPhrase(phrase.english_phrase) !== normalizedPhrase));
         setTranslationForm({ english_phrase: "", swahili_phrase: "" });
         setEditingTranslationId(null);
         setSelectedTranslationPhrase(null);
         setNotice(editingTranslationId ? "Translation pair updated." : "Translation pair added.");
+        void refreshAdminTranslations().catch((error) => {
+          setNotice(error instanceof Error
+            ? `Translation saved, but the catalog could not be refreshed: ${error.message}`
+            : "Translation saved, but the catalog could not be refreshed.");
+        });
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "Could not save the translation pair.");
       }
@@ -7897,9 +7917,9 @@ export default function Marketplace() {
             <div className="admin-translation-form-actions"><button className="button button-dark" type="submit" disabled={busyActions.has("translation-save")}>{busyActions.has("translation-save") ? "Saving…" : editingTranslationId ? "Update pair" : "Add pair"}</button>{editingTranslationId && <button className="button button-outline" type="button" onClick={() => { setEditingTranslationId(null); setSelectedTranslationPhrase(null); setTranslationForm({ english_phrase: "", swahili_phrase: "" }); }}>Cancel</button>}</div>
           </form>}
           <div className="admin-translation-pairs">
-            <div className="admin-queue-heading"><div><span>ALREADY TRANSLATED</span><h3>English–Swahili pairs</h3></div><strong>{translationPairs.length}</strong></div>
+            <div className="admin-queue-heading"><div><span>ALREADY TRANSLATED</span><h3>English–Swahili pairs</h3></div><strong>{adminTranslationPairs.length}</strong></div>
             {filteredTranslationPairs.length ? <div className="admin-translation-list">{filteredTranslationPairs.map((pair) => <StaffTaskClaim type="translation_pair" taskId={pair.id} enabled={role === "staff"} onNotice={setNotice} key={pair.id}>{({ canAct }) => <article className="admin-translation-row"><div><strong>{pair.english_phrase}</strong><span>{pair.swahili_phrase}</span></div><button className="button button-outline" type="button" disabled={!canAct} onClick={() => { setSelectedTranslationPhrase(null); setEditingTranslationId(pair.id); setTranslationForm({ english_phrase: pair.english_phrase, swahili_phrase: pair.swahili_phrase }); }}>Edit</button><button className="button button-danger" type="button" disabled={!canAct || busyActions.has(`translation-delete-${pair.id}`)} onClick={() => void deleteTranslation(pair)}>{busyActions.has(`translation-delete-${pair.id}`) ? "Deleting…" : "Delete"}</button></article>}</StaffTaskClaim>)}</div>
-              : <p className="admin-empty">{translationPairs.length ? "No translated phrases match this search." : "No translation pairs have been added."}</p>}
+              : <p className="admin-empty">{adminTranslationPairs.length ? "No translated phrases match this search." : "No translation pairs have been added."}</p>}
           </div>
           <div className="admin-translation-pairs admin-email-translations">
             <div className="admin-queue-heading"><div><span>OUTGOING EMAILS</span><h3>Complete email templates</h3></div><strong>{emailTemplateTranslations.length}/{Object.keys(emailTemplateCatalog).length}</strong></div>

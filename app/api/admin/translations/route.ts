@@ -5,7 +5,12 @@ import { getAdminClient } from "@/lib/admin-auth";
 import { getStaffAccess } from "@/lib/staff-auth";
 import { ownsStaffTaskClaim } from "@/lib/staff-task-claims";
 import { recordStaffTaskCompletion } from "@/lib/staff-task-completions";
-import { getPendingTranslationPhrases, getTranslationPhraseTaskId, syncDynamicTranslationSources } from "@/lib/translation-catalog";
+import {
+  getDynamicTranslationPhrases,
+  getPendingTranslationPhrases,
+  getTranslationPhraseTaskId,
+  syncDynamicTranslationSources,
+} from "@/lib/translation-catalog";
 import { publicTranslationPhrases } from "@/lib/public-translation-catalog";
 import { normalizeTranslationPhrase } from "@/lib/translation-phrase-normalization";
 
@@ -31,10 +36,6 @@ function parseId(value: unknown) {
     : null;
 }
 
-async function getDynamicTranslationPhrases(admin: SupabaseClient) {
-  return syncDynamicTranslationSources(admin);
-}
-
 function isCurrentTranslationPhrase(phrase: string, dynamicPhrases: readonly string[]) {
   const normalizedPhrase = normalizeTranslationPhrase(phrase);
   return publicPhraseCatalog.has(normalizedPhrase) ||
@@ -42,6 +43,7 @@ function isCurrentTranslationPhrase(phrase: string, dynamicPhrases: readonly str
 }
 
 async function phraseExistsOnSite(admin: SupabaseClient, englishPhrase: string) {
+  if (publicPhraseCatalog.has(normalizeTranslationPhrase(englishPhrase))) return true;
   return isCurrentTranslationPhrase(englishPhrase, await getDynamicTranslationPhrases(admin));
 }
 
@@ -65,7 +67,7 @@ export async function GET(request: Request) {
       .order("english_phrase", { ascending: true });
     if (error) throw error;
     const translations = data ?? [];
-    const dynamicPhrases = await getDynamicTranslationPhrases(admin);
+    const dynamicPhrases = await syncDynamicTranslationSources(admin);
     const staleTranslationIds = translations
       .filter((translation) => !isCurrentTranslationPhrase(translation.english_phrase, dynamicPhrases))
       .map((translation) => translation.id);
