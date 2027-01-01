@@ -8737,7 +8737,12 @@ export default function Marketplace() {
             <div><dt>Available stock</dt><dd>{availableWeight} {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
             <div><dt>Minimum order allowed to purchase</dt><dd>{minimumWeight} {formatWeightUnit(minimumUnit)}</dd></div>
             <div><dt>{`Price per ${formatWeightUnit(listingDetailsSeller.unit)}`}</dt><dd>{money(marketplaceTransactionsDisabled ? sellerBasePrice(listingDetailsSeller) : listingDetailsSeller.price, listingDetailsSeller.currency)} / {formatWeightUnit(listingDetailsSeller.unit)}</dd></div>
-            <div><dt>Product is located in</dt><dd data-no-translate>{listingDetailsSeller.location}</dd></div>
+            {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
+              <dt>Product is located in</dt>
+              <dd>{canViewMarketplaceContacts
+                ? <span data-no-translate>{listingDetailsSeller.location}</span>
+                : "Location details are available to signed-in users with an active subscription."}</dd>
+            </div>}
             <div><dt>Dispatch time</dt><dd>{`Within ${deliveryDays} calendar ${deliveryDays === 1 ? "day" : "days"} after receiving the order`}</dd></div>
             {listingDetailsSeller.other_details && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsSeller.other_details}</dd></div>}
             {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
@@ -8766,7 +8771,12 @@ export default function Marketplace() {
             return unitOffer && <div><dt>Offer per unit</dt><dd>{unitOffer.rate} / {unitOffer.unit}</dd></div>;
           })()}
           {listingDetailsBuyer.color && <div><dt>Variety</dt><dd data-no-translate>{listingDetailsBuyer.color}</dd></div>}
-          <div><dt>Location</dt><dd data-no-translate>{formatBuyerLocation(listingDetailsBuyer.location)}</dd></div>
+          {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
+            <dt>Location</dt>
+            <dd>{canViewMarketplaceContacts
+              ? <span data-no-translate>{formatBuyerLocation(listingDetailsBuyer.location)}</span>
+              : "Location details are available to signed-in users with an active subscription."}</dd>
+          </div>}
           {listingDetailsBuyer.shape.trim() && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsBuyer.shape}</dd></div>}
           {listingDetailsBuyer.quality && listingDetailsBuyer.quality !== "Not specified" && <div><dt>Grade</dt><dd data-no-translate>{listingDetailsBuyer.quality}</dd></div>}
           {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled && <div>
