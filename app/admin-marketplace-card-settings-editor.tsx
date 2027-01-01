@@ -42,16 +42,10 @@ const ELEMENT_DEFAULT_COLORS: Record<CardKind, Partial<Record<MarketplaceCardPos
   },
   buyer: {
     wantedLabel: "#d2ee77",
-    location: "#a9b9ae",
     produceName: "#f6f7f1",
     quantityLabel: "#9fb1a3",
     quantityValue: "#edf1eb",
-    varietyLabel: "#9fb1a3",
-    varietyValue: "#edf1eb",
-    otherDetailsLabel: "#9fb1a3",
-    otherDetailsValue: "#edf1eb",
-    gradeLabel: "#9fb1a3",
-    gradeValue: "#edf1eb",
+    moreDetails: "#d2ee77",
     offerLabel: "#9fb1a3",
     offerValue: "#d2ee77",
     unitOfferValue: "#a9b9ae",
@@ -65,7 +59,7 @@ function getDefaultElementColor(kind: CardKind, key: MarketplaceCardPositionKey,
   if (kind === "seller" && key === "price") return settings.priceColor ?? defaultColor;
   if (kind === "buyer" && key === "offerValue") return settings.priceColor ?? defaultColor;
   if ((kind === "seller" && ["stockLabel", "minimumOrderLabel", "location"].includes(key)) ||
-    (kind === "buyer" && ["location", "quantityLabel", "quantityValue", "varietyLabel", "varietyValue", "otherDetailsLabel", "otherDetailsValue", "gradeLabel", "gradeValue", "offerLabel", "unitOfferValue"].includes(key))) {
+    (kind === "buyer" && ["quantityLabel", "quantityValue", "offerLabel", "unitOfferValue"].includes(key))) {
     return settings.detailsColor ?? defaultColor;
   }
   return defaultColor;
@@ -206,9 +200,9 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
           </div>
           : <div className="buyer-rail admin-marketplace-card-preview-rail" style={{ gridTemplateRows: "repeat(1, max-content)" }}>
             <article className="buyer-card" style={getMarketplaceCardStyleProperties(settings)}>
-              <div className="buyer-card-top has-account-type-pill"><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "location")}>Dodoma</span><span className="marketplace-account-type-pill is-farmer-producer marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" /></div>
+              <div className="buyer-card-top has-account-type-pill"><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><button className="buyer-more-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "moreDetails")} type="button" tabIndex={-1}>More details</button><span className="marketplace-account-type-pill is-farmer-producer marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" /></div>
               <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Dry beans</span></h3>
-              <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityValue")}>25–50 kg</strong></div><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "varietyLabel")}>VARIETY</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "varietyValue")}>Rose coco</strong></div><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "otherDetailsLabel")}>OTHER DETAILS</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "otherDetailsValue")}>Unprocessed and sun-dried</strong></div><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gradeLabel")}>GRADE</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gradeValue")}>Premium</strong></div></div>
+              <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityValue")}>25–50 kg</strong></div></div>
               <div className="buyer-card-bottom"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerLabel")}>TOTAL OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerValue")}>TSh 400,000</strong><small className="buyer-offer-unit-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "unitOfferValue")}><span className="buyer-offer-unit-rate">TSh 8,000–16,000</span><span className="buyer-offer-unit-label"> / kg</span></small></div><button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Send private offer <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span></button></div>
             </article>
           </div>}

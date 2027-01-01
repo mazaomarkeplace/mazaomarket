@@ -1353,7 +1353,8 @@ h1, h2, h3, p { margin-top: 0; }
 .buyer-card-top, .buyer-card-bottom { display: flex; align-items: center; justify-content: space-between; }
 .buyer-card-top.has-account-type-pill { gap: 8px; }
 .wanted-tag { display: flex; align-items: center; gap: 4px; color: var(--lime); font-size: 8px; font-weight: 700; }
-.buyer-location { min-width: 0; flex: 1 1 0; color: #a9b9ae; font-size: 9px; line-height: 1.3; overflow-wrap: anywhere; }
+.buyer-more-details { flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--marketplace-card-element-color, #d2ee77); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; }
+.buyer-more-details:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .buyer-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 13px; font-family: var(--font-display), Georgia, serif; font-size: 21px; font-weight: 500; }
 .buyer-shape { padding: 4px 7px; border: 1px solid #5c796b; color: #c8d8c9; font-family: var(--font-body), sans-serif; font-size: 8px; }
 .buyer-specs { display: flex; flex-wrap: wrap; align-items: center; row-gap: 8px; padding: 10px 0 12px; border-top: 1px solid #ffffff1c; border-bottom: 1px solid #ffffff1c; }
@@ -2438,8 +2439,8 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-preview-stage.is-phone .buyer-rail > .buyer-card { height: 184px; min-height: 184px; padding: 6px 10px; }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card h3 { margin: 5px 0; font-size: var(--marketplace-card-title-phone-size, 17px); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card h3 > .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-title-phone-size, 17px)); }
-.admin-marketplace-card-preview-stage.is-phone .wanted-tag,
-.admin-marketplace-card-preview-stage.is-phone .buyer-location { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
+.admin-marketplace-card-preview-stage.is-phone .wanted-tag { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
+.admin-marketplace-card-preview-stage.is-phone .buyer-more-details.marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, 8px); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-specs span, .admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom div > span { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-specs strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom div > strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-price-phone-size, 12px)); }
@@ -2570,7 +2571,7 @@ h1, h2, h3, p { margin-top: 0; }
 .add-to-cart-button.marketplace-card-positioned { color: var(--marketplace-card-element-color, #fff); font-size: var(--marketplace-card-element-desktop-size, 10px); }
 .buyer-card-top, .buyer-card-bottom { justify-content: var(--marketplace-card-justify, space-between); }
 .wanted-tag { color: var(--marketplace-card-element-color, var(--lime)); font-size: var(--marketplace-card-element-desktop-size, 8px); }
-.buyer-location { color: var(--marketplace-card-element-color, var(--marketplace-card-details-color, #a9b9ae)); font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 9px)); text-align: var(--marketplace-card-text-align, left); }
+.buyer-more-details.marketplace-card-positioned { color: var(--marketplace-card-element-color, #d2ee77); font-size: var(--marketplace-card-element-desktop-size, 8px); }
 .buyer-card h3 { justify-content: var(--marketplace-card-justify, space-between); color: var(--marketplace-card-title-color, inherit); font-size: var(--marketplace-card-title-desktop-size, 21px); text-align: var(--marketplace-card-text-align, left); }
 .buyer-card h3 > .marketplace-card-positioned { color: var(--marketplace-card-element-color, var(--marketplace-card-title-color, inherit)); font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-title-desktop-size, 21px)); }
 .buyer-specs { justify-content: var(--marketplace-card-specs-justify, flex-start); }
@@ -2587,7 +2588,7 @@ h1, h2, h3, p { margin-top: 0; }
   .seller-meta { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 8px)); }
   .buyer-card h3 { font-size: var(--marketplace-card-title-desktop-size, clamp(16px, 2.3vh, 19px)); }
   .buyer-card h3 > .marketplace-card-positioned { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-title-desktop-size, clamp(16px, 2.3vh, 19px))); }
-  .buyer-location, .buyer-specs span, .buyer-card-bottom div > span { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 8px)); }
+  .buyer-specs span, .buyer-card-bottom div > span { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 8px)); }
   .site-footer-meta-item, .site-footer-contact { font-size: 15px; }
   .site-footer-market-status strong, .site-footer-market-status small { font-size: 8px; font-weight: 700; }
   .buyer-specs strong { font-size: var(--marketplace-card-element-desktop-size, var(--marketplace-card-details-desktop-size, 9px)); }
@@ -2612,7 +2613,8 @@ h1, h2, h3, p { margin-top: 0; }
   .seller-meta .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
   .seller-gallery-trigger, .reservation-photo-tag, .add-to-cart-button.marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, 9px); }
   .seller-photo-gallery-count { font-size: var(--marketplace-card-element-phone-size, 9px); }
-  .wanted-tag, .buyer-location { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)); }
+  .wanted-tag { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)); }
+  .buyer-more-details.marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, 8px); }
   .buyer-card h3 { font-size: var(--marketplace-card-title-phone-size, 17px); }
   .buyer-card h3 > .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-title-phone-size, 17px)); }
   .buyer-specs span, .buyer-card-bottom div > span { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)); }

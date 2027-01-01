@@ -261,7 +261,7 @@ type AccountSubscription = { id: string; website_user_id?: string; plan_id: stri
 type WebsiteAccountTrial = { startsAt: string; expiresAt: string; days: number };
 type SubscriptionTrialSettings = { disabled: boolean; days: number };
 type EditingSubmission = { kind: "seller"; item: Seller } | { kind: "buyer"; item: Buyer } | null;
-type Dialog = "create" | "signin" | "forgot-password" | "account-details-required" | "seller-market-edit" | "listing-details" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
+type Dialog = "create" | "signin" | "forgot-password" | "account-details-required" | "seller-market-edit" | "listing-details" | "buyer-request-details" | "sell" | "buy" | "review" | "submissions" | "subscription" | "my-market-produce" | "my-wanted-produce" | "my-licenses" | "commerce" | "my-profile" | "bank-information" | "private-offer" | "support" | "signout" | null;
 
 function parseEstimatedDeliveryDays(value: unknown): EstimatedDeliveryDays {
   const days = Number(value);
@@ -1669,6 +1669,7 @@ export default function Marketplace() {
   const [busyActions, setBusyActions] = useState<Set<string>>(() => new Set());
   const [dialog, setDialog] = useState<Dialog>(null);
   const [listingDetailsSeller, setListingDetailsSeller] = useState<Seller | null>(null);
+  const [listingDetailsBuyer, setListingDetailsBuyer] = useState<Buyer | null>(null);
   const listingDetailsCloseButton = useRef<HTMLButtonElement>(null);
   const [editingMarketPost, setEditingMarketPost] = useState<AccountMarketListing | null>(null);
   const [editingBuyerRequestId, setEditingBuyerRequestId] = useState<number | null>(null);
@@ -2439,10 +2440,11 @@ export default function Marketplace() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [galleryViewer]);
   useEffect(() => {
-    if (dialog !== "listing-details") return;
+    if (dialog !== "listing-details" && dialog !== "buyer-request-details") return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setListingDetailsSeller(null);
+        setListingDetailsBuyer(null);
         setDialog(null);
       }
     };
@@ -8613,6 +8615,7 @@ export default function Marketplace() {
               <div className="seller-meta"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "location")} data-no-translate>{listing.location}</span>
                 {!isReserved && <button className="seller-more-details marketplace-card-positioned" type="button" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "moreDetails")} onClick={() => {
                   setListingDetailsSeller(listing);
+                  setListingDetailsBuyer(null);
                   setDialog("listing-details");
                 }}>More details</button>}
               </div>
@@ -8632,9 +8635,9 @@ export default function Marketplace() {
           const accountTypeBadge = getMarketplaceAccountTypeBadge(request.account_type);
           const unitOffer = getBuyerOfferPerUnit(request);
           return <article className="buyer-card" key={request.id} style={getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer)}>
-            <div className={accountTypeBadge ? "buyer-card-top has-account-type-pill" : "buyer-card-top"}><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><span className="buyer-location marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "location")} data-no-translate>{formatBuyerLocation(request.location)}</span>{accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}</div>
+            <div className={accountTypeBadge ? "buyer-card-top has-account-type-pill" : "buyer-card-top"}><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><button className="buyer-more-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "moreDetails")} type="button" onClick={() => { setListingDetailsSeller(null); setListingDetailsBuyer(request); setDialog("buyer-request-details"); }}>More details</button>{accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}</div>
             <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "produceName")} data-no-translate>{request.produce}</span></h3>
-            <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityValue")} data-no-translate>{request.weight} {formatWeightUnit(request.unit)}</strong></div>{request.color && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "varietyLabel")}>VARIETY</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "varietyValue")} data-no-translate>{request.color}</strong></div>}{request.shape.trim() && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "otherDetailsLabel")}>OTHER DETAILS</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "otherDetailsValue")} title={`Other details: ${request.shape}`} data-no-translate>{request.shape}</strong></div>}{request.quality && request.quality !== "Not specified" && <div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "gradeLabel")}>GRADE</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "gradeValue")} data-no-translate>{request.quality}</strong></div>}</div>
+            <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityValue")} data-no-translate>{request.weight} {formatWeightUnit(request.unit)}</strong></div></div>
             <div className="buyer-card-bottom">
               <div><span className="buyer-offer-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerLabel")}>TOTAL OFFER</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerValue")} data-no-translate>{money(request.offer, request.currency)}</strong>{unitOffer && <BuyerOfferPerUnit rate={unitOffer.rate} unit={unitOffer.unit} positionStyle={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "unitOfferValue")} />}</div>
               {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled
@@ -8710,7 +8713,7 @@ export default function Marketplace() {
       </footer>
 
     {notice && <div className="toast" role="status"><span className="toast-mark"><Check size={15} /></span>{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notification"><X size={15} /></button></div>}
-    {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteAccountDetailsRequired && event.target === event.currentTarget) { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteAccountDetailsRequired && <button ref={dialog === "listing-details" ? listingDetailsCloseButton : undefined} className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setListingDetailsSeller(null); setEditingSubmission(null); setEditingMarketPost(null); }}><X size={19} /></button>}    <div className={`dialog-brand${role === "user" && (dialog === "bank-information" || dialog === "subscription" || dialog === "my-licenses") ? " profile-panel-dialog-brand" : ""}`}><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
+    {dialog && <div className="modal-backdrop" onMouseDown={(event) => { if (!websiteAccountDetailsRequired && event.target === event.currentTarget) { setDialog(null); setListingDetailsSeller(null); setListingDetailsBuyer(null); setEditingSubmission(null); setEditingMarketPost(null); } }}><section className="dialog-panel" id={dialog === "commerce" ? "commerce-dialog-scroll-region" : undefined} role="dialog" aria-modal="true" aria-labelledby="dialog-title">{!websiteAccountDetailsRequired && <button ref={dialog === "listing-details" || dialog === "buyer-request-details" ? listingDetailsCloseButton : undefined} className="dialog-close" type="button" aria-label="Close dialog" onClick={() => { setDialog(null); setListingDetailsSeller(null); setListingDetailsBuyer(null); setEditingSubmission(null); setEditingMarketPost(null); }}><X size={19} /></button>}    <div className={`dialog-brand${role === "user" && (dialog === "bank-information" || dialog === "subscription" || dialog === "my-licenses") ? " profile-panel-dialog-brand" : ""}`}><Wheat size={36} aria-hidden="true" /><span>MAZAOMARKET</span></div>
       {role === "user" && (dialog === "bank-information" || dialog === "subscription" || dialog === "my-licenses") && <div className="profile-panel-navigation">
         <button className="user-guide-back profile-panel-back" type="button" onClick={() => void openMyProfile()}>Back to My Profile</button>
       </div>}
@@ -8750,6 +8753,17 @@ export default function Marketplace() {
           </dl>
         </>;
       })()}
+      {dialog === "buyer-request-details" && listingDetailsBuyer && <>
+        <div className="dialog-kicker">BUYER REQUEST DETAILS</div>
+        <h2 id="dialog-title">Buyer request details</h2>
+        <p className="dialog-copy">Additional information about this buyer request.</p>
+        <dl className="marketplace-product-details">
+          {listingDetailsBuyer.color && <div><dt>Variety</dt><dd data-no-translate>{listingDetailsBuyer.color}</dd></div>}
+          <div><dt>Location</dt><dd data-no-translate>{formatBuyerLocation(listingDetailsBuyer.location)}</dd></div>
+          {listingDetailsBuyer.shape.trim() && <div><dt>Other details</dt><dd data-no-translate>{listingDetailsBuyer.shape}</dd></div>}
+          {listingDetailsBuyer.quality && listingDetailsBuyer.quality !== "Not specified" && <div><dt>Grade</dt><dd data-no-translate>{listingDetailsBuyer.quality}</dd></div>}
+        </dl>
+      </>}
       {dialog === "account-details-required" && <>
         <div className="dialog-kicker">ACCOUNT VERIFICATION</div>
         <h2 id="dialog-title">Complete your account details to continue.</h2>

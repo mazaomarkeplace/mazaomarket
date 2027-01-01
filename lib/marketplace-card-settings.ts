@@ -19,17 +19,11 @@ export const SELLER_CARD_POSITION_ITEMS = [
 
 export const BUYER_CARD_POSITION_ITEMS = [
   { key: "wantedLabel", label: "Needed label" },
-  { key: "location", label: "Location" },
   { key: "accountTypeBadge", label: "Account type pill" },
   { key: "produceName", label: "Produce name" },
   { key: "quantityLabel", label: "Quantity label" },
   { key: "quantityValue", label: "Quantity value" },
-  { key: "varietyLabel", label: "Variety label" },
-  { key: "varietyValue", label: "Variety value" },
-  { key: "otherDetailsLabel", label: "Other details label" },
-  { key: "otherDetailsValue", label: "Other details value" },
-  { key: "gradeLabel", label: "Grade label" },
-  { key: "gradeValue", label: "Grade value" },
+  { key: "moreDetails", label: "More details link" },
   { key: "offerLabel", label: "Offer label" },
   { key: "offerValue", label: "Offer value" },
   { key: "unitOfferValue", label: "Offer per unit" },
