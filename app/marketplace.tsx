@@ -4515,15 +4515,21 @@ export default function Marketplace() {
   useEffect(() => {
     if (activeAdminPanel !== "translations") return;
     let active = true;
-    const handleTranslationCatalogChange = () => {
+    const refreshCatalog = () => {
       void refreshAdminTranslations().catch((error) => {
         if (active) setNotice(error instanceof Error ? error.message : "Could not refresh the translation catalog.");
       });
     };
-    window.addEventListener("translation-catalog-changed", handleTranslationCatalogChange);
+    const refreshVisibleCatalog = () => {
+      if (document.visibilityState === "visible") refreshCatalog();
+    };
+    refreshCatalog();
+    window.addEventListener("translation-catalog-changed", refreshCatalog);
+    document.addEventListener("visibilitychange", refreshVisibleCatalog);
     return () => {
       active = false;
-      window.removeEventListener("translation-catalog-changed", handleTranslationCatalogChange);
+      window.removeEventListener("translation-catalog-changed", refreshCatalog);
+      document.removeEventListener("visibilitychange", refreshVisibleCatalog);
     };
   }, [activeAdminPanel, refreshAdminTranslations]);
   const refreshAdminSiteContent = async () => {
