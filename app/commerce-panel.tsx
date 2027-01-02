@@ -427,11 +427,12 @@ function sellerOrderItemStatusLabel(item: OrderItem) {
   return orderItemStatusLabel(item);
 }
 
-export default function CommercePanel({ onNotice, onCounters, marketplaceTransactionsDisabled, hasActiveSubscription, onOpenSubscription }: {
+export default function CommercePanel({ onNotice, onCounters, marketplaceTransactionsDisabled, subscriptionStatus, onRetrySubscription, onOpenSubscription }: {
   onNotice: (message: string) => void;
   onCounters: (counts: CommerceCounters) => void;
   marketplaceTransactionsDisabled: boolean;
-  hasActiveSubscription: boolean;
+  subscriptionStatus: "active" | "inactive" | "checking" | "error";
+  onRetrySubscription: () => void;
   onOpenSubscription: () => void;
 }) {
   const [data, setData] = useState<CommerceData | null>(null);
@@ -1690,7 +1691,9 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
             </ul>
             <p className="commerce-total"><strong><span>Cart total</span> ({data.cartItems.length} <span>{data.cartItems.length === 1 ? "item" : "items"}</span>)</strong> <strong className="commerce-cart-total-value">{amount(total, cartCurrency)}</strong></p>
             {marketplaceTransactionsDisabled && <p className="commerce-warning">New platform checkouts are paused. You can still manage existing orders and payment requests below.</p>}
-            {!hasActiveSubscription && <div className="commerce-warning"><p>An active subscription is required to check out. Your cart is saved until you subscribe.</p><button className="button button-outline" type="button" onClick={onOpenSubscription}>View subscription options</button></div>}
+            {subscriptionStatus === "inactive" && <div className="commerce-warning"><p>An active subscription is required to check out. Your cart is saved until you subscribe.</p><button className="button button-outline" type="button" onClick={onOpenSubscription}>View subscription options</button></div>}
+            {subscriptionStatus === "checking" && <p className="commerce-warning" role="status">Checking your subscription. Checkout is unavailable until its status is confirmed.</p>}
+            {subscriptionStatus === "error" && <div className="commerce-warning" role="status"><p>We couldn’t verify your subscription. Checkout is paused until we can confirm your status.</p><button className="button button-outline" type="button" onClick={onRetrySubscription}>Try again</button></div>}
             {staleCartItemsCount > 0 && <p className="commerce-warning commerce-cart-unavailable-note">{staleCartItemsCount === 1
               ? "1 cart item has been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed."
               : `${staleCartItemsCount} cart items have been inactive for 24 hours. Refresh available items to confirm current stock, and remove items that are no longer listed.`}</p>}
@@ -1706,7 +1709,7 @@ export default function CommercePanel({ onNotice, onCounters, marketplaceTransac
                 <label className="field-label">District<input className="text-input" required maxLength={100} value={district} onChange={(event) => setDistrict(event.target.value)} /></label>
                 <label className="field-label">Street / delivery address<input className="text-input" required maxLength={300} value={address} onChange={(event) => setAddress(event.target.value)} /></label>
               </div>
-              <button className="button button-dark" type="submit" disabled={marketplaceTransactionsDisabled || !hasActiveSubscription || busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{marketplaceTransactionsDisabled ? "Checkout paused" : !hasActiveSubscription ? "Subscription required" : busy === "checkout" ? "Submitting…" : "Buy now"}</button>
+              <button className="button button-dark" type="submit" disabled={marketplaceTransactionsDisabled || subscriptionStatus !== "active" || busy !== "" || Object.keys(cartQuantityDrafts).length > 0 || unavailableCartItemsCount > 0}>{marketplaceTransactionsDisabled ? "Checkout paused" : subscriptionStatus === "checking" ? "Checking subscription…" : subscriptionStatus === "error" ? "Subscription verification needed" : subscriptionStatus === "inactive" ? "Subscription required" : busy === "checkout" ? "Submitting…" : "Buy now"}</button>
             </form>
           </aside>
         </div> : <p className="commerce-note">Your cart is empty. Add a product from the market to begin.</p>}
