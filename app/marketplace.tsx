@@ -775,7 +775,7 @@ function BuyerOfferPerUnit({ rate, unit, positionStyle }: {
     return () => observer.disconnect();
   }, [positionStyle, rate, unit]);
 
-  return <small ref={valueRef} className="buyer-offer-unit-value marketplace-card-positioned" style={positionStyle} title={`${rate} / ${unit}`} data-no-translate><span className="buyer-offer-unit-rate">{rate}</span><span className="buyer-offer-unit-label"> / {unit}</span></small>;
+  return <small ref={valueRef} className="buyer-offer-unit-value marketplace-card-positioned" data-marketplace-card-key="unitOfferValue" style={positionStyle} title={`${rate} / ${unit}`} data-no-translate><span className="buyer-offer-unit-rate">{rate}</span><span className="buyer-offer-unit-label"> / {unit}</span></small>;
 }
 const formatTanzaniaDateTime = (value: string | null | undefined) =>
   value ? new Date(value).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "—";
@@ -2674,7 +2674,7 @@ export default function Marketplace() {
       try {
         const url = forceFresh ? `/api/site-content?refresh=${Date.now()}` : "/api/site-content";
         const result = await fetchPublicApiObjectWithRetry(url, "Homepage and language settings", {
-          cache: forceFresh ? "no-store" : "default",
+          cache: "no-store",
         });
         const nextWelcomeHeroSettings = parsePublicWelcomeHeroSettings(result.welcomeHeroSettings);
         const nextMarketplaceCardAppearance = parseMarketplaceCardAppearanceSettings(result.marketplaceCardAppearance);
@@ -8659,13 +8659,13 @@ export default function Marketplace() {
           const accountTypeBadge = getMarketplaceAccountTypeBadge(request.account_type);
           const unitOffer = getBuyerOfferPerUnit(request);
           return <article className="buyer-card" key={request.id} style={getMarketplaceCardStyleProperties(marketplaceCardAppearance.buyer)}>
-            <div className={accountTypeBadge ? "buyer-card-top has-account-type-pill" : "buyer-card-top"}><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><button className="buyer-more-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "moreDetails")} type="button" onClick={() => { setListingDetailsSeller(null); setListingDetailsBuyer(request); setDialog("buyer-request-details"); }}>More details</button>{accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}</div>
-            <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "produceName")} data-no-translate>{request.produce}</span></h3>
-            <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityValue")} data-no-translate>{request.weight} {formatWeightUnit(request.unit)}</strong></div></div>
+            <div className={accountTypeBadge ? "buyer-card-top has-account-type-pill" : "buyer-card-top"}><span className="wanted-tag marketplace-card-positioned" data-marketplace-card-key="wantedLabel" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><button className="buyer-more-details marketplace-card-positioned" data-marketplace-card-key="moreDetails" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "moreDetails")} type="button" onClick={() => { setListingDetailsSeller(null); setListingDetailsBuyer(request); setDialog("buyer-request-details"); }}>More details</button>{accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} marketplace-card-positioned`} data-marketplace-card-key="accountTypeBadge" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}</div>
+            <h3><span className="marketplace-card-positioned" data-marketplace-card-key="produceName" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "produceName")} data-no-translate>{request.produce}</span></h3>
+            <div className="buyer-specs"><div><span className="marketplace-card-positioned" data-marketplace-card-key="quantityLabel" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" data-marketplace-card-key="quantityValue" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "quantityValue")} data-no-translate>{request.weight} {formatWeightUnit(request.unit)}</strong></div></div>
             <div className="buyer-card-bottom">
-              <div><span className="buyer-offer-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerLabel")}>TOTAL OFFER</span><strong className="buyer-offer-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerValue")} data-no-translate>{money(request.offer, request.currency)}</strong>{unitOffer && <BuyerOfferPerUnit rate={unitOffer.rate} unit={unitOffer.unit} positionStyle={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "unitOfferValue")} />}</div>
+              <div><span className="buyer-offer-label marketplace-card-positioned" data-marketplace-card-key="offerLabel" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerLabel")}>TOTAL OFFER</span><strong className="buyer-offer-value marketplace-card-positioned" data-marketplace-card-key="offerValue" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "offerValue")} data-no-translate>{money(request.offer, request.currency)}</strong>{unitOffer && <BuyerOfferPerUnit rate={unitOffer.rate} unit={unitOffer.unit} positionStyle={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "unitOfferValue")} />}</div>
               {marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled
-                ? <span className={`private-offer-button marketplace-contact-card marketplace-card-positioned${canViewMarketplaceContacts && buyerContacts[request.id] ? " has-contact-details" : ""}`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>
+                ? <span className={`private-offer-button marketplace-contact-card marketplace-card-positioned${canViewMarketplaceContacts && buyerContacts[request.id] ? " has-contact-details" : ""}`} data-marketplace-card-key="action" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>
                   {canViewMarketplaceContacts && buyerContacts[request.id]
                     ? <><strong>{buyerContacts[request.id].name}</strong><small>{buyerContacts[request.id].phone}</small></>
                     : canViewMarketplaceContacts && marketplaceContactsLoading
@@ -8675,10 +8675,10 @@ export default function Marketplace() {
                         : "Contact for subscribers"}
                 </span>
                 : isOwnRequest
-                  ? <span className="private-offer-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Requested by you</span>
+                  ? <span className="private-offer-button own-post-label marketplace-card-positioned" data-marketplace-card-key="action" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Requested by you</span>
                   : marketplaceTransactionsDisabled
-                    ? <span className="private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Direct contacts are disabled</span>
-                    : request.offer_enabled && <button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")} type="button" onClick={() => openPrivateOfferForm(request)}>
+                    ? <span className="private-offer-button marketplace-card-positioned" data-marketplace-card-key="action" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")}>Direct contacts are disabled</span>
+                    : request.offer_enabled && <button className="button button-dark private-offer-button marketplace-card-positioned" data-marketplace-card-key="action" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.buyer, "action")} type="button" onClick={() => openPrivateOfferForm(request)}>
                       Send private offer <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span>
                     </button>}
             </div>

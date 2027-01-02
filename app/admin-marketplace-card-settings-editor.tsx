@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, Wheat } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   BUYER_CARD_POSITION_ITEMS,
@@ -100,6 +100,8 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
   const [kind, setKind] = useState<CardKind>("seller");
   const [previewMode, setPreviewMode] = useState<"desktop" | "phone">("desktop");
   const [draft, setDraft] = useState(() => copyAppearance(savedSettings));
+  const [overlappingElements, setOverlappingElements] = useState<Set<string>>(() => new Set());
+  const previewStage = useRef<HTMLDivElement>(null);
 
   const settings = draft[kind];
   const updateAlignment = (alignment: MarketplaceCardStyleSettings["alignment"]) => {
@@ -154,6 +156,45 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
     if (await onSave(resetDraft)) setDraft(copyAppearance(resetDraft));
   };
   const positionItems = kind === "seller" ? SELLER_CARD_POSITION_ITEMS : BUYER_CARD_POSITION_ITEMS;
+  const positionPreviewAttributes = (key: MarketplaceCardPositionKey) => ({
+    "data-marketplace-card-key": key,
+    "data-marketplace-card-overlap": overlappingElements.has(key) ? "true" : undefined,
+  });
+  const overlappingLabels = BUYER_CARD_POSITION_ITEMS
+    .filter(({ key }) => overlappingElements.has(key))
+    .map(({ label }) => label);
+  useEffect(() => {
+    if (kind !== "buyer") return;
+    const card = previewStage.current?.querySelector<HTMLElement>(".buyer-card");
+    if (!card) return;
+    const elements = [...card.querySelectorAll<HTMLElement>("[data-marketplace-card-key]")];
+    const updateOverlaps = () => {
+      const overlaps = new Set<string>();
+      for (let firstIndex = 0; firstIndex < elements.length; firstIndex += 1) {
+        const firstBounds = elements[firstIndex].getBoundingClientRect();
+        for (let secondIndex = firstIndex + 1; secondIndex < elements.length; secondIndex += 1) {
+          const secondBounds = elements[secondIndex].getBoundingClientRect();
+          if (firstBounds.left < secondBounds.right && firstBounds.right > secondBounds.left &&
+            firstBounds.top < secondBounds.bottom && firstBounds.bottom > secondBounds.top) {
+            overlaps.add(elements[firstIndex].dataset.marketplaceCardKey ?? "");
+            overlaps.add(elements[secondIndex].dataset.marketplaceCardKey ?? "");
+          }
+        }
+      }
+      overlaps.delete("");
+      setOverlappingElements((current) => current.size === overlaps.size &&
+        [...current].every((key) => overlaps.has(key)) ? current : overlaps);
+    };
+    updateOverlaps();
+    window.addEventListener("resize", updateOverlaps);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateOverlaps);
+    observer?.observe(card);
+    elements.forEach((element) => observer?.observe(element));
+    return () => {
+      window.removeEventListener("resize", updateOverlaps);
+      observer?.disconnect();
+    };
+  }, [draft, kind, previewMode, directContactMode]);
 
   return <section className="admin-marketplace-card-editor" aria-label="Marketplace card styling editor">
     <div className="admin-marketplace-card-editor-heading">
@@ -172,7 +213,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
       </div>
     </div>
     <div className="admin-marketplace-card-preview-viewport">
-      <div className={`admin-marketplace-card-preview-stage is-${previewMode}`}>
+      <div className={`admin-marketplace-card-preview-stage is-${previewMode}`} ref={previewStage}>
         {kind === "seller"
           ? <div className="seller-rail admin-marketplace-card-preview-rail" style={{ gridTemplateColumns: "240px", gridTemplateRows: "repeat(1, max-content)" }}>
             <article className="seller-card" style={getMarketplaceCardStyleProperties(settings)}>
@@ -200,16 +241,17 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
           </div>
           : <div className="buyer-rail admin-marketplace-card-preview-rail" style={{ gridTemplateRows: "repeat(1, max-content)" }}>
             <article className="buyer-card" style={getMarketplaceCardStyleProperties(settings)}>
-              <div className="buyer-card-top has-account-type-pill"><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><button className="buyer-more-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "moreDetails")} type="button" tabIndex={-1}>More details</button><span className="marketplace-account-type-pill is-farmer-producer marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" /></div>
-              <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Dry beans</span></h3>
-              <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityValue")}>25–50 kg</strong></div></div>
-              <div className="buyer-card-bottom"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerLabel")}>TOTAL OFFER</span><strong className="buyer-offer-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerValue")}>TSh 400,000</strong><small className="buyer-offer-unit-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "unitOfferValue")}><span className="buyer-offer-unit-rate">TSh 8,000–16,000</span><span className="buyer-offer-unit-label"> / kg</span></small></div>{directContactMode
-                ? <span className="private-offer-button marketplace-contact-card has-contact-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")}><strong>Buyer name</strong><small>+255 700 000 000</small></span>
-                : <button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Send private offer <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span></button>}</div>
+              <div className="buyer-card-top has-account-type-pill"><span className="wanted-tag marketplace-card-positioned" {...positionPreviewAttributes("wantedLabel")} style={getMarketplaceCardPositionProperties(settings, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><button className="buyer-more-details marketplace-card-positioned" {...positionPreviewAttributes("moreDetails")} style={getMarketplaceCardPositionProperties(settings, "moreDetails")} type="button" tabIndex={-1}>More details</button><span className="marketplace-account-type-pill is-farmer-producer marketplace-card-positioned" {...positionPreviewAttributes("accountTypeBadge")} style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" /></div>
+              <h3><span className="marketplace-card-positioned" {...positionPreviewAttributes("produceName")} style={getMarketplaceCardPositionProperties(settings, "produceName")}>Dry beans</span></h3>
+              <div className="buyer-specs"><div><span className="marketplace-card-positioned" {...positionPreviewAttributes("quantityLabel")} style={getMarketplaceCardPositionProperties(settings, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" {...positionPreviewAttributes("quantityValue")} style={getMarketplaceCardPositionProperties(settings, "quantityValue")}>25–50 kg</strong></div></div>
+              <div className="buyer-card-bottom"><div><span className="marketplace-card-positioned buyer-offer-label" {...positionPreviewAttributes("offerLabel")} style={getMarketplaceCardPositionProperties(settings, "offerLabel")}>TOTAL OFFER</span><strong className="buyer-offer-value marketplace-card-positioned" {...positionPreviewAttributes("offerValue")} style={getMarketplaceCardPositionProperties(settings, "offerValue")}>TSh 400,000</strong><small className="buyer-offer-unit-value marketplace-card-positioned" {...positionPreviewAttributes("unitOfferValue")} style={getMarketplaceCardPositionProperties(settings, "unitOfferValue")}><span className="buyer-offer-unit-rate">TSh 8,000–16,000</span><span className="buyer-offer-unit-label"> / kg</span></small></div>{directContactMode
+                ? <span className="private-offer-button marketplace-contact-card has-contact-details marketplace-card-positioned" {...positionPreviewAttributes("action")} style={getMarketplaceCardPositionProperties(settings, "action")}><strong>Buyer name</strong><small>+255 700 000 000</small></span>
+                : <button className="button button-dark private-offer-button marketplace-card-positioned" {...positionPreviewAttributes("action")} style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Send private offer <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span></button>}</div>
             </article>
           </div>}
       </div>
     </div>
+    {kind === "buyer" && overlappingLabels.length > 0 && <p className="admin-marketplace-card-overlap-warning" role="status">Overlapping items: {overlappingLabels.join(", ")}. Adjust their positions or text sizes.</p>}
 
     <form className="admin-marketplace-card-controls" onSubmit={(event) => void save(event)}>
       <fieldset className="admin-marketplace-card-alignment">

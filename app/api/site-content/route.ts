@@ -39,7 +39,7 @@ export async function GET() {
       headlines: headlines ?? [],
       welcomeHeroHidden: settings.welcome_hero_hidden,
       welcomeHeroSettings: addWelcomeHeroImageUrls(welcomeHeroSettings, (path) => heroStorage.getPublicUrl(path).data.publicUrl),
-    }, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=30" } }));
+    }, { headers: { "Cache-Control": "no-store", "Vercel-CDN-Cache-Control": "no-store" } }));
   } catch (error) {
     diagnostics.logFailure(controller.signal.aborted ? "site_content_timeout" : "load_site_content", error);
     return diagnostics.attach(NextResponse.json({
