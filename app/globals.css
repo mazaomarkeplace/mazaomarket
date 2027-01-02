@@ -2437,14 +2437,13 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-preview-stage.is-phone .buyer-rail > .buyer-card { height: 184px; min-height: 184px; padding: 6px 10px; }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card h3 { margin: 5px 0; font-size: var(--marketplace-card-title-phone-size, 17px); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card h3 > .marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-title-phone-size, 17px)); }
-.admin-marketplace-card-preview-stage.is-phone .wanted-tag { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
+.admin-marketplace-card-preview-stage.is-phone .wanted-tag { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-more-details.marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, 8px); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-specs span, .admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom div > span { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-specs strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 9px)); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom div > strong { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-price-phone-size, 12px)); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom .private-offer-button.marketplace-card-positioned { font-size: var(--marketplace-card-element-phone-size, 9px); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom { padding-top: 4px; }
-.admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom div > strong { font-size: var(--marketplace-card-price-phone-size, 12px); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom .buyer-offer-unit-value { font-size: var(--marketplace-card-element-phone-size, var(--marketplace-card-details-phone-size, 8px)); }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card-bottom .private-offer-button { min-height: 27px; }
 .admin-marketplace-card-controls { display: grid; gap: 12px; }

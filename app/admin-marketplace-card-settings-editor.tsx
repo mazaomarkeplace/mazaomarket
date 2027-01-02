@@ -19,6 +19,7 @@ import {
 type Props = {
   savedSettings: MarketplaceCardAppearanceSettings;
   saving: boolean;
+  directContactMode: boolean;
   onSave: (settings: MarketplaceCardAppearanceSettings) => Promise<boolean>;
 };
 
@@ -95,7 +96,7 @@ function copyCard(settings: MarketplaceCardStyleSettings): MarketplaceCardStyleS
   return { ...settings, elementStyles: { ...settings.elementStyles } };
 }
 
-export default function AdminMarketplaceCardSettingsEditor({ savedSettings, saving, onSave }: Props) {
+export default function AdminMarketplaceCardSettingsEditor({ savedSettings, saving, directContactMode, onSave }: Props) {
   const [kind, setKind] = useState<CardKind>("seller");
   const [previewMode, setPreviewMode] = useState<"desktop" | "phone">("desktop");
   const [draft, setDraft] = useState(() => copyAppearance(savedSettings));
@@ -202,7 +203,9 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
               <div className="buyer-card-top has-account-type-pill"><span className="wanted-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "wantedLabel")}><ArrowDownRight size={14} /> NEEDED</span><button className="buyer-more-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "moreDetails")} type="button" tabIndex={-1}>More details</button><span className="marketplace-account-type-pill is-farmer-producer marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" /></div>
               <h3><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Dry beans</span></h3>
               <div className="buyer-specs"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityLabel")}>WEIGHT</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "quantityValue")}>25–50 kg</strong></div></div>
-              <div className="buyer-card-bottom"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerLabel")}>TOTAL OFFER</span><strong className="buyer-offer-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerValue")}>TSh 400,000</strong><small className="buyer-offer-unit-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "unitOfferValue")}><span className="buyer-offer-unit-rate">TSh 8,000–16,000</span><span className="buyer-offer-unit-label"> / kg</span></small></div><button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Send private offer <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span></button></div>
+              <div className="buyer-card-bottom"><div><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerLabel")}>TOTAL OFFER</span><strong className="buyer-offer-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "offerValue")}>TSh 400,000</strong><small className="buyer-offer-unit-value marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "unitOfferValue")}><span className="buyer-offer-unit-rate">TSh 8,000–16,000</span><span className="buyer-offer-unit-label"> / kg</span></small></div>{directContactMode
+                ? <span className="private-offer-button marketplace-contact-card has-contact-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")}><strong>Buyer name</strong><small>+255 700 000 000</small></span>
+                : <button className="button button-dark private-offer-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1}>Send private offer <span className="menu-action-thumb" aria-hidden="true"><ArrowUpRight size={13} /></span></button>}</div>
             </article>
           </div>}
       </div>

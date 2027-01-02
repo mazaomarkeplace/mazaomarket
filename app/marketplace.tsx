@@ -8097,6 +8097,7 @@ export default function Marketplace() {
               <AdminMarketplaceCardSettingsEditor
                 savedSettings={marketplaceCardAppearance}
                 saving={busyActions.has("marketplace-card-appearance")}
+                directContactMode={marketplaceTransactionsDisabled && marketplaceContactDetailsEnabled}
                 onSave={saveMarketplaceCardAppearance}
               />
             </>
