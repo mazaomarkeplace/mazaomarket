@@ -101,6 +101,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
   const [previewMode, setPreviewMode] = useState<"desktop" | "phone">("desktop");
   const [draft, setDraft] = useState(() => copyAppearance(savedSettings));
   const [overlappingElements, setOverlappingElements] = useState<Set<string>>(() => new Set());
+  const [overlapKind, setOverlapKind] = useState<"seller" | "buyer" | null>(null);
   const previewStage = useRef<HTMLDivElement>(null);
 
   const settings = draft[kind];
@@ -158,14 +159,15 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
   const positionItems = kind === "seller" ? SELLER_CARD_POSITION_ITEMS : BUYER_CARD_POSITION_ITEMS;
   const positionPreviewAttributes = (key: MarketplaceCardPositionKey) => ({
     "data-marketplace-card-key": key,
-    "data-marketplace-card-overlap": overlappingElements.has(key) ? "true" : undefined,
+    "data-marketplace-card-overlap": overlapKind === kind && overlappingElements.has(key) ? "true" : undefined,
   });
-  const overlappingLabels = BUYER_CARD_POSITION_ITEMS
-    .filter(({ key }) => overlappingElements.has(key))
+  const overlappingLabels = positionItems
+    .filter(({ key }) => overlapKind === kind && overlappingElements.has(key))
     .map(({ label }) => label);
   useEffect(() => {
-    if (kind !== "buyer") return;
-    const card = previewStage.current?.querySelector<HTMLElement>(".buyer-card");
+    const card = previewStage.current?.querySelector<HTMLElement>(
+      kind === "seller" ? ".seller-card:not(.seller-empty-card)" : ".buyer-card",
+    );
     if (!card) return;
     const elements = [...card.querySelectorAll<HTMLElement>("[data-marketplace-card-key]")];
     const updateOverlaps = () => {
@@ -182,6 +184,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
         }
       }
       overlaps.delete("");
+      setOverlapKind(kind);
       setOverlappingElements((current) => current.size === overlaps.size &&
         [...current].every((key) => overlaps.has(key)) ? current : overlaps);
     };
@@ -215,27 +218,27 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
     <div className="admin-marketplace-card-preview-viewport">
       <div className={`admin-marketplace-card-preview-stage is-${previewMode}`} ref={previewStage}>
         {kind === "seller"
-          ? <div className="seller-rail admin-marketplace-card-preview-rail" style={{ gridTemplateColumns: "240px", gridTemplateRows: "repeat(1, max-content)" }}>
+          ? <div className="seller-rail admin-marketplace-card-preview-rail" style={{ gridTemplateRows: "repeat(1, max-content)" }}>
             <article className="seller-card" style={getMarketplaceCardStyleProperties(settings)}>
               <div className="seller-photo admin-marketplace-card-preview-photo">
                 <Wheat size={38} strokeWidth={1.2} />
-                <span className="photo-tag reservation-photo-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "reservation")}>Reserved for a buyer · payment verification</span>
+                <span className="photo-tag reservation-photo-tag marketplace-card-positioned" {...positionPreviewAttributes("reservation")} style={getMarketplaceCardPositionProperties(settings, "reservation")}>Reserved for a buyer · payment verification</span>
                 <div className="seller-photo-gallery-controls" aria-hidden="true">
                   <button type="button" tabIndex={-1}><ArrowLeft size={17} /></button>
-                  <span className="seller-photo-gallery-count marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "gallery")}>1 of 3</span>
+                  <span className="seller-photo-gallery-count marketplace-card-positioned" {...positionPreviewAttributes("gallery")} style={getMarketplaceCardPositionProperties(settings, "gallery")}>1 of 3</span>
                   <button type="button" tabIndex={-1}><ArrowRight size={17} /></button>
                 </div>
               </div>
-              <span className="marketplace-account-type-pill is-farmer-producer seller-account-type-pill marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" />
+              <span className="marketplace-account-type-pill is-farmer-producer seller-account-type-pill marketplace-card-positioned" {...positionPreviewAttributes("accountTypeBadge")} style={getMarketplaceCardPositionProperties(settings, "accountTypeBadge")} role="img" aria-label="Farmer/Producer account type preview" />
               <div className="seller-card-info">
-                <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3></div></div>
+                <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" {...positionPreviewAttributes("produceName")} style={getMarketplaceCardPositionProperties(settings, "produceName")}>Yellow maize</h3></div></div>
                 <div className="seller-stock-row">
-                  <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockLabel")}>Available</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "stockValue")}>50 kg</strong></div>
-                  <div className="seller-stock-item"><span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderLabel")}>Min order</span><strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "minimumOrderValue")}>1 kg</strong></div>
+                  <div className="seller-stock-item"><span className="marketplace-card-positioned" {...positionPreviewAttributes("stockLabel")} style={getMarketplaceCardPositionProperties(settings, "stockLabel")}>Available</span><strong className="marketplace-card-positioned" {...positionPreviewAttributes("stockValue")} style={getMarketplaceCardPositionProperties(settings, "stockValue")}>50 kg</strong></div>
+                  <div className="seller-stock-item"><span className="marketplace-card-positioned" {...positionPreviewAttributes("minimumOrderLabel")} style={getMarketplaceCardPositionProperties(settings, "minimumOrderLabel")}>Min order</span><strong className="marketplace-card-positioned" {...positionPreviewAttributes("minimumOrderValue")} style={getMarketplaceCardPositionProperties(settings, "minimumOrderValue")}>1 kg</strong></div>
                 </div>
-                <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000 / kg</div></div>
-                <div className="seller-meta"><button className="seller-more-details marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "moreDetails")} type="button" tabIndex={-1}>More details</button></div>
-                <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1} disabled>Temporarily unavailable</button>
+                <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" {...positionPreviewAttributes("price")} style={getMarketplaceCardPositionProperties(settings, "price")}>TSh 85,000 / kg</div></div>
+                <div className="seller-meta"><button className="seller-more-details marketplace-card-positioned" {...positionPreviewAttributes("moreDetails")} style={getMarketplaceCardPositionProperties(settings, "moreDetails")} type="button" tabIndex={-1}>More details</button></div>
+                <button className="button button-dark add-to-cart-button marketplace-card-positioned" {...positionPreviewAttributes("action")} style={getMarketplaceCardPositionProperties(settings, "action")} type="button" tabIndex={-1} disabled>Temporarily unavailable</button>
               </div>
             </article>
           </div>
@@ -251,7 +254,7 @@ export default function AdminMarketplaceCardSettingsEditor({ savedSettings, savi
           </div>}
       </div>
     </div>
-    {kind === "buyer" && overlappingLabels.length > 0 && <p className="admin-marketplace-card-overlap-warning" role="status">Overlapping items: {overlappingLabels.join(", ")}. Adjust their positions or text sizes.</p>}
+    {overlappingLabels.length > 0 && <p className="admin-marketplace-card-overlap-warning" role="status">Overlapping items: {overlappingLabels.join(", ")}. Adjust their positions or text sizes.</p>}
 
     <form className="admin-marketplace-card-controls" onSubmit={(event) => void save(event)}>
       <fieldset className="admin-marketplace-card-alignment">

@@ -8615,37 +8615,37 @@ export default function Marketplace() {
                   }
                 }} />
               </button>}
-              {isReserved && <span className="photo-tag reservation-photo-tag marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "reservation")}>{reservationLabel}</span>}
+              {isReserved && <span className="photo-tag reservation-photo-tag marketplace-card-positioned" data-marketplace-card-key="reservation" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "reservation")}>{reservationLabel}</span>}
               {hasImage && sellerPhotos.length > 1 && <div className="seller-photo-gallery-controls" role="group" aria-label={`Browse ${listing.produce} photos`}>
                 <button type="button" aria-label={`Previous photo of ${listing.produce}`} onClick={() => setSellerCardPhotoIndexes((current) => ({ ...current, [listing.id]: (photoIndex + sellerPhotos.length - 1) % sellerPhotos.length }))}><ArrowLeft size={17} aria-hidden="true" /></button>
-                <span className="seller-photo-gallery-count marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "gallery")} aria-live="polite" aria-atomic="true">{photoIndex + 1} of {sellerPhotos.length}</span>
+                <span className="seller-photo-gallery-count marketplace-card-positioned" data-marketplace-card-key="gallery" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "gallery")} aria-live="polite" aria-atomic="true">{photoIndex + 1} of {sellerPhotos.length}</span>
                 <button type="button" aria-label={`Next photo of ${listing.produce}`} onClick={() => setSellerCardPhotoIndexes((current) => ({ ...current, [listing.id]: (photoIndex + 1) % sellerPhotos.length }))}><ArrowRight size={17} aria-hidden="true" /></button>
               </div>}
             </div>
-            {accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} seller-account-type-pill marketplace-card-positioned`} style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}
+            {accountTypeBadge && <span className={`marketplace-account-type-pill ${accountTypeBadge.className} seller-account-type-pill marketplace-card-positioned`} data-marketplace-card-key="accountTypeBadge" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "accountTypeBadge")} role="img" aria-label={accountTypeBadge.label} />}
             <div className="seller-card-info">
-              <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3></div></div>
+              <div className="seller-name-row"><div className="seller-name-color"><h3 className="marketplace-card-positioned" data-marketplace-card-key="produceName" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "produceName")} data-no-translate>{listing.produce}</h3></div></div>
               <div className="seller-stock-row">
                 <div className="seller-stock-item">
-                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockLabel")}>{isReserved ? "Reserved" : "Available"}</span>
-                  <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockValue")} data-no-translate>{displayedWeight} {formatWeightUnit(listing.unit)}</strong>
+                  <span className="marketplace-card-positioned" data-marketplace-card-key="stockLabel" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockLabel")}>{isReserved ? "Reserved" : "Available"}</span>
+                  <strong className="marketplace-card-positioned" data-marketplace-card-key="stockValue" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "stockValue")} data-no-translate>{displayedWeight} {formatWeightUnit(listing.unit)}</strong>
                 </div>
                 <div className="seller-stock-item">
-                  <span className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderLabel")}>Min order</span>
-                  <strong className="marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.minimum_purchase_unit ?? listing.unit)}</strong>
+                  <span className="marketplace-card-positioned" data-marketplace-card-key="minimumOrderLabel" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderLabel")}>Min order</span>
+                  <strong className="marketplace-card-positioned" data-marketplace-card-key="minimumOrderValue" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "minimumOrderValue")} data-no-translate>{minimumPurchaseWeight} {formatWeightUnit(listing.minimum_purchase_unit ?? listing.unit)}</strong>
                 </div>
               </div>
-              <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(displayedSellerPrice, listing.currency)} / {formatWeightUnit(listing.unit)}</div></div>
+              <div className="seller-price-row"><div className="seller-price marketplace-card-positioned" data-marketplace-card-key="price" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "price")}>{money(displayedSellerPrice, listing.currency)} / {formatWeightUnit(listing.unit)}</div></div>
               <div className="seller-meta">
-                {!isReserved && <button className="seller-more-details marketplace-card-positioned" type="button" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "moreDetails")} onClick={() => {
+                {!isReserved && <button className="seller-more-details marketplace-card-positioned" data-marketplace-card-key="moreDetails" type="button" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "moreDetails")} onClick={() => {
                   setListingDetailsSeller(listing);
                   setListingDetailsBuyer(null);
                   setDialog("listing-details");
                 }}>More details</button>}
               </div>
               {isOwnListing
-                ? <span className="button button-dark add-to-cart-button own-post-label marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>Listed by you</span>
-                  : !marketplaceTransactionsDisabled && <button className="button button-dark add-to-cart-button marketplace-card-positioned" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : role === "user" && buyerSubscriptionStatus !== "active" ? buyerSubscriptionStatus === "error" ? "Check subscription" : buyerSubscriptionStatus === "checking" ? "Checking subscription…" : "Add to cart" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
+                ? <span className="button button-dark add-to-cart-button own-post-label marketplace-card-positioned" data-marketplace-card-key="action" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")}>Listed by you</span>
+                  : !marketplaceTransactionsDisabled && <button className="button button-dark add-to-cart-button marketplace-card-positioned" data-marketplace-card-key="action" style={getMarketplaceCardPositionProperties(marketplaceCardAppearance.seller, "action")} type="button" disabled={isCheckoutUnavailable || isReserved || isInCart || !listing.website_account_seller || busyActions.has(`cart-add-${listing.id}`)} onClick={() => void addProduceToCart(listing)}>{busyActions.has(`cart-add-${listing.id}`) ? "Adding…" : isReserved || isCheckoutUnavailable ? "Temporarily unavailable" : isInCart ? "In your cart" : role === "user" && buyerSubscriptionStatus !== "active" ? buyerSubscriptionStatus === "error" ? "Check subscription" : buyerSubscriptionStatus === "checking" ? "Checking subscription…" : "Add to cart" : listing.website_account_seller ? "Add to cart" : "Checkout unavailable"}</button>}
             </div>
           </article>;
         })}{Array.from({ length: sellerEmptySlotCount }, (_, index) => <article className="seller-card seller-empty-card" key={`empty-seller-slot-${index}`} aria-label="Empty product listing space"><div className="seller-photo seller-empty-photo"><Plus size={18} aria-hidden="true" /></div><div className="seller-card-info seller-empty-info" /></article>)}</div>}

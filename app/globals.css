@@ -2761,3 +2761,156 @@ h1, h2, h3, p { margin-top: 0; }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card:not(.buyer-empty-card) [data-marketplace-card-key="produceName"] { top: 41px; left: 10px; }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card:not(.buyer-empty-card) [data-marketplace-card-key="unitOfferValue"] { top: 37px; }
 .admin-marketplace-card-preview-stage.is-phone .buyer-card:not(.buyer-empty-card) > .buyer-card-bottom [data-marketplace-card-key="action"] { top: 155px; right: 10px; }
+
+.seller-card:not(.seller-empty-card) { display: block; }
+.seller-card:not(.seller-empty-card) > .seller-card-info {
+  position: relative;
+  display: block;
+  height: 173px;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 0;
+}
+.seller-card:not(.seller-empty-card) > .seller-card-info > .seller-name-row,
+.seller-card:not(.seller-empty-card) > .seller-card-info > .seller-stock-row {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+.seller-card:not(.seller-empty-card) > .seller-card-info > .seller-price-row,
+.seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  border: 0;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.seller-card:not(.seller-empty-card) > .seller-card-info > .seller-price-row {
+  justify-content: var(--marketplace-card-justify, space-between);
+  padding: 63.7px 13px 0;
+}
+.seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta {
+  justify-content: var(--marketplace-card-justify, space-between);
+  padding: 102.2px 13px 0;
+}
+.seller-card:not(.seller-empty-card) .seller-name-color,
+.seller-card:not(.seller-empty-card) .seller-stock-item {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+.seller-card:not(.seller-empty-card) .seller-stock-row { grid-template-columns: none; gap: 0; }
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key] {
+  position: absolute;
+  margin: 0;
+}
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="produceName"] {
+  top: 12px;
+  right: 13px;
+  left: 13px;
+}
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockLabel"] { top: 47.5px; left: 13px; }
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockValue"] { top: 44.5px; left: 52px; }
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderLabel"] { top: 47.5px; left: 137px; }
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderValue"] { top: 44.5px; left: 179px; }
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="price"],
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="moreDetails"] {
+  position: relative;
+  inset: auto;
+  margin: 0;
+}
+.seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta::before {
+  position: absolute;
+  top: 92.2px;
+  right: 13px;
+  left: 13px;
+  border-top: 1px solid #edf0ea;
+  content: "";
+}
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="moreDetails"] {
+  pointer-events: auto;
+}
+.seller-card:not(.seller-empty-card) [data-marketplace-card-key="action"] {
+  top: 137.7px;
+  right: 13px;
+  bottom: auto;
+  left: 13px;
+  width: auto;
+  margin: 0;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+.admin-marketplace-card-preview-stage .seller-card [data-marketplace-card-overlap="true"] { outline: 1px solid #f17d57; outline-offset: 1px; }
+
+@media (min-width: 651px) and (max-height: 1000px) {
+  .seller-card:not(.seller-empty-card) > .seller-card-info { height: 102px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="produceName"] { top: 3px; left: 8px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockLabel"] { top: 29px; left: 8px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockValue"] { top: 26px; left: 46px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderLabel"] { top: 29px; left: 137px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderValue"] { top: 26px; left: 178px; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-price-row { padding: 41.2px 8px 0; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta { padding: 62.7px 8px 0; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta::before { top: 59.7px; left: 8px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="action"] { top: 88.2px; left: 8px; }
+}
+
+@media (min-width: 651px) and (max-height: 640px) {
+  .seller-card:not(.seller-empty-card) > .seller-card-info { height: 80px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="produceName"] { top: 1px; left: 6px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockLabel"] { top: 22px; left: 6px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockValue"] { top: 19px; left: 44px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderLabel"] { top: 22px; left: 137px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderValue"] { top: 19px; left: 178px; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-price-row { padding: 33.2px 6px 0; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta { padding: 49.7px 6px 0; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta::before { top: 47.7px; left: 6px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="action"] { top: 67.7px; left: 6px; }
+}
+
+@media (max-width: 650px) {
+  .seller-card:not(.seller-empty-card) > .seller-card-info { height: 118px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="produceName"] { top: 4px; left: 7px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockLabel"] { top: 32.5px; left: 7px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockValue"] { top: 30.5px; left: 42px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderLabel"] { top: 32.5px; left: calc(50% + 17px); }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderValue"] { top: 30.5px; left: calc(50% + 54px); }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-price-row { padding: 44.3px 7px 0; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta { padding: 72.8px 7px 0; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta::before { top: 67.8px; left: 7px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="action"] { top: 102.3px; left: 7px; }
+  .admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) > .seller-card-info { height: 118px; }
+}
+
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) > .seller-card-info { height: 118px; }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) [data-marketplace-card-key="produceName"] { top: 4px; left: 7px; }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockLabel"] { top: 32.5px; left: 7px; }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockValue"] { top: 30.5px; left: 42px; }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderLabel"] { top: 32.5px; left: calc(50% + 17px); }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderValue"] { top: 30.5px; left: calc(50% + 54px); }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-price-row { padding: 44.3px 7px 0; }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta { padding: 72.8px 7px 0; }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta::before { top: 67.8px; left: 7px; }
+.admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) [data-marketplace-card-key="action"] { top: 102.3px; left: 7px; }
+
+@media (max-width: 360px) and (max-height: 700px) {
+  .seller-card:not(.seller-empty-card) > .seller-card-info { height: 95px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="produceName"] { top: 2px; left: 6px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockLabel"] { top: 27.5px; left: 6px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="stockValue"] { top: 25.5px; left: 41px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderLabel"] { top: 27.5px; left: calc(50% + 16px); }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="minimumOrderValue"] { top: 25.5px; left: calc(50% + 53px); }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-price-row { padding: 37.3px 6px 0; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta { padding: 57.3px 6px 0; }
+  .seller-card:not(.seller-empty-card) > .seller-card-info > .seller-meta::before { top: 54.3px; left: 6px; }
+  .seller-card:not(.seller-empty-card) [data-marketplace-card-key="action"] { top: 82.8px; left: 6px; }
+  .admin-marketplace-card-preview-stage.is-phone .seller-card:not(.seller-empty-card) > .seller-card-info { height: 95px; }
+}
