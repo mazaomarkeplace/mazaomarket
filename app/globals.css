@@ -1379,7 +1379,7 @@ h1, h2, h3, p { margin-top: 0; }
 .buyer-card-bottom .private-offer-button .menu-action-thumb { width: 18px; height: 18px; flex-basis: 18px; }
 .buyer-card-bottom .own-post-label { width: auto; height: auto; min-height: 30px; padding: 0 9px; border: 1px solid #c3d6b8; border-radius: 2px; background: #e4eed0; color: #214c3a; font-size: 9px; font-weight: 700; }
 .buyer-card-bottom button.private-offer-button:hover { transform: none; background: #254c3f; }
-.buyer-card-bottom .marketplace-contact-card { position: absolute; right: 0; bottom: 0; width: max-content; flex-direction: column; align-items: flex-start; text-align: left; line-height: 1.05; white-space: nowrap; }
+.buyer-card-bottom .marketplace-contact-card { position: absolute; top: 50%; right: 0; width: max-content; transform: translateY(-50%); flex-direction: column; align-items: flex-start; text-align: left; line-height: 1.05; white-space: nowrap; }
 .buyer-card-bottom .marketplace-contact-card.has-contact-details { flex-direction: column; line-height: 1.05; white-space: nowrap; }
 .buyer-card-bottom .marketplace-contact-card.has-contact-details strong { display: block; font-size: 10px; white-space: nowrap; }
 .buyer-card-bottom .marketplace-contact-card.has-contact-details small { display: block; color: #c4d2c8; font-size: 11px; line-height: 1.05; white-space: nowrap; }
