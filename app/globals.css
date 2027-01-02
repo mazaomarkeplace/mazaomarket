@@ -2643,3 +2643,8 @@ h1, h2, h3, p { margin-top: 0; }
   .admin-marketplace-card-preview-stage { min-height: 250px; padding: 8px; }
   .admin-marketplace-card-colors, .admin-marketplace-card-sizes { grid-template-columns: 1fr; }
 }
+
+@media (max-width: 650px) {
+  .buyer-rail { grid-auto-columns: 212px; }
+  .buyer-rail > .buyer-card { height: 184px; min-height: 184px; }
+}
