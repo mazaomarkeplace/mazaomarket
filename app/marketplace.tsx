@@ -1644,10 +1644,13 @@ export default function Marketplace() {
   const [subscriptionReceiptName, setSubscriptionReceiptName] = useState("");
   const [subscriptionRejectionNotes, setSubscriptionRejectionNotes] = useState<Record<string, string>>({});
   const [userSubscriptionLoaded, setUserSubscriptionLoaded] = useState(false);
-  const [userSubscriptionVerifying, setUserSubscriptionVerifying] = useState(false);
   const [userSubscriptionError, setUserSubscriptionError] = useState("");
   const [userSubscriptionAccountId, setUserSubscriptionAccountId] = useState("");
   const userSubscriptionRequestId = useRef(0);
+  const [userSubscriptionAccessStatus, setUserSubscriptionAccessStatus] = useState<"active" | "inactive" | "checking" | "error">("checking");
+  const [userSubscriptionAccessAccountId, setUserSubscriptionAccessAccountId] = useState("");
+  const userSubscriptionAccessAccountIdRef = useRef("");
+  const userSubscriptionAccessRequestId = useRef(0);
   const [language, setLanguage] = useState<Language>("en");
   const [certificates, setCertificates] = useState<Partial<Record<CertificateKind, CertificateSubmission>>>({});
   const [certificateFiles, setCertificateFiles] = useState<Partial<Record<CertificateKind, File>>>({});
@@ -1738,22 +1741,13 @@ export default function Marketplace() {
     ? trialRemainingDaysSnapshot.days
     : null;
   const hasActiveBuyerSubscription = Boolean(
-    role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
-    !userSubscriptionVerifying && !userSubscriptionError && (
-      isUserTrialActive ||
-      (activeSubscription?.status === "active" &&
-        activeSubscription.starts_at && activeSubscription.expires_at &&
-        Date.parse(activeSubscription.starts_at) <= marketplaceContactNow &&
-        Date.parse(activeSubscription.expires_at) > marketplaceContactNow)
-    ),
+    role === "user" && userId && userSubscriptionAccessAccountId === userId &&
+    userSubscriptionAccessStatus === "active",
   );
   const buyerSubscriptionStatus: "active" | "inactive" | "checking" | "error" =
-    role !== "user" || !userId || userSubscriptionVerifying || !userSubscriptionLoaded ||
-    userSubscriptionAccountId !== userId
+    role !== "user" || !userId || userSubscriptionAccessAccountId !== userId
       ? "checking"
-      : userSubscriptionError
-        ? "error"
-        : hasActiveBuyerSubscription ? "active" : "inactive";
+      : userSubscriptionAccessStatus;
   const needsSubscriptionReminder = Boolean(
     user && role === "user" && userSubscriptionLoaded &&
     userSubscriptionAccountId === userId && !userSubscriptionError &&
@@ -5148,9 +5142,35 @@ export default function Marketplace() {
       for (const disposeChannel of channelDisposers) disposeChannel();
     };
   }, [role, staffPermissions, userId]);
+  const loadUserSubscriptionAccess = useCallback(async (backgroundRefresh = false) => {
+    const requestId = ++userSubscriptionAccessRequestId.current;
+    const accountChanged = userSubscriptionAccessAccountIdRef.current !== userId;
+    userSubscriptionAccessAccountIdRef.current = userId;
+    setUserSubscriptionAccessAccountId(userId);
+    if (!backgroundRefresh || accountChanged) {
+      setUserSubscriptionAccessStatus("checking");
+    }
+    try {
+      const response = await fetchWithWebsiteSession("/api/subscriptions/access", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not verify subscription access.");
+      if (requestId !== userSubscriptionAccessRequestId.current) return;
+      if (typeof result.hasAccess !== "boolean") throw new Error("Subscription access returned an invalid response.");
+      setUserSubscriptionAccessStatus(result.hasAccess ? "active" : "inactive");
+    } catch (error) {
+      if (requestId !== userSubscriptionAccessRequestId.current) return;
+      console.error("Could not verify buyer subscription access.", error);
+      setUserSubscriptionAccessStatus("error");
+    }
+  }, [userId]);
+  useEffect(() => {
+    if (role === "user" && userId) return;
+    userSubscriptionAccessRequestId.current += 1;
+    userSubscriptionAccessAccountIdRef.current = "";
+  }, [role, userId]);
   const loadUserSubscriptions = useCallback(async (backgroundRefresh = false) => {
+    void loadUserSubscriptionAccess(backgroundRefresh);
     const requestId = ++userSubscriptionRequestId.current;
-    setUserSubscriptionVerifying(true);
     setUserSubscriptionError("");
     if (!backgroundRefresh) {
       setUserSubscriptionLoaded(false);
@@ -5192,17 +5212,14 @@ export default function Marketplace() {
       setUserSubscriptionAccountId(userId);
       setUserSubscriptionError(error instanceof Error ? error.message : "Could not load subscription options.");
       setUserSubscriptionLoaded(true);
-    } finally {
-      if (requestId === userSubscriptionRequestId.current) {
-        setUserSubscriptionVerifying(false);
-      }
     }
-  }, [userId]);
+  }, [loadUserSubscriptionAccess, userId]);
   useEffect(() => {
     const now = Date.now();
     const transitions = [
       activeSubscription?.starts_at,
       activeSubscription?.expires_at,
+      scheduledSubscription?.starts_at,
       userSubscriptionTrial?.startsAt,
       userSubscriptionTrial?.expiresAt,
     ]
@@ -5210,10 +5227,16 @@ export default function Marketplace() {
       .filter((value) => Number.isFinite(value) && value > now);
     const nextTransition = transitions.length ? Math.min(...transitions) : null;
     const updateContactClock = () => setMarketplaceContactNow(Date.now());
+    const refreshSubscriptionAccess = () => {
+      updateContactClock();
+      if (document.visibilityState === "visible") {
+        void loadUserSubscriptionAccess(true);
+      }
+    };
     const initialTimer = window.setTimeout(updateContactClock, 0);
     const transitionTimer = nextTransition === null
       ? null
-      : window.setTimeout(updateContactClock, Math.min(2_147_000_000, Math.max(0, nextTransition - now + 1)));
+      : window.setTimeout(refreshSubscriptionAccess, Math.min(2_147_000_000, Math.max(0, nextTransition - now + 1)));
     const trialExpiry = userSubscriptionTrial?.expiresAt
       ? Date.parse(userSubscriptionTrial.expiresAt)
       : Number.NaN;
@@ -5225,14 +5248,14 @@ export default function Marketplace() {
         }
       }, Math.min(2_147_000_000, Math.max(0, trialExpiry - now + 1)))
       : null;
-    document.addEventListener("visibilitychange", updateContactClock);
+    document.addEventListener("visibilitychange", refreshSubscriptionAccess);
     return () => {
       window.clearTimeout(initialTimer);
       if (transitionTimer !== null) window.clearTimeout(transitionTimer);
       if (trialExpiryTimer !== null) window.clearTimeout(trialExpiryTimer);
-      document.removeEventListener("visibilitychange", updateContactClock);
+      document.removeEventListener("visibilitychange", refreshSubscriptionAccess);
     };
-  }, [activeSubscription?.expires_at, activeSubscription?.starts_at, userSubscriptionTrial?.expiresAt, userSubscriptionTrial?.startsAt, userSubscriptionAccountId, userId, loadUserSubscriptions]);
+  }, [activeSubscription?.expires_at, activeSubscription?.starts_at, scheduledSubscription?.starts_at, userSubscriptionTrial?.expiresAt, userSubscriptionTrial?.startsAt, userSubscriptionAccountId, userId, loadUserSubscriptionAccess, loadUserSubscriptions]);
   useEffect(() => {
     if (!userSubscriptionTrial || !isUserTrialActive) return;
     const expiresAt = Date.parse(userSubscriptionTrial.expiresAt);
@@ -5255,16 +5278,7 @@ export default function Marketplace() {
   }, [role, userId, dialog, loadUserSubscriptions]);
   useEffect(() => {
     const requestId = ++marketplaceContactsRequest.current;
-    const now = marketplaceContactNow;
-    const hasActiveSubscription = Boolean(
-      role === "user" && userId && userSubscriptionAccountId === userId && userSubscriptionLoaded &&
-      !userSubscriptionError && (
-        isUserTrialActive ||
-        (activeSubscription?.status === "active" &&
-          activeSubscription.starts_at && activeSubscription.expires_at &&
-          Date.parse(activeSubscription.starts_at) <= now && Date.parse(activeSubscription.expires_at) > now)
-      ),
-    );
+    const hasActiveSubscription = hasActiveBuyerSubscription;
     if (!marketplaceTransactionsDisabled || !marketplaceContactDetailsEnabled || !hasActiveSubscription) {
       const timer = window.setTimeout(() => {
         if (requestId === marketplaceContactsRequest.current) {
@@ -5315,19 +5329,12 @@ export default function Marketplace() {
       window.clearTimeout(loadingTimer);
     };
   }, [
-    activeSubscription,
     buyers,
-    isUserTrialActive,
+    hasActiveBuyerSubscription,
     marketplaceContactDetailsEnabled,
     marketplaceTransactionsDisabled,
     role,
     sellers,
-    userId,
-    userSubscriptionTrial,
-    userSubscriptionAccountId,
-    userSubscriptionError,
-    userSubscriptionLoaded,
-    marketplaceContactNow,
     websiteAccountType,
   ]);
   useEffect(() => {
@@ -9454,7 +9461,7 @@ export default function Marketplace() {
         </>}
       </>}
       {dialog === "support" && role === "user" && <SupportInbox language={language} translationPairs={translationPairs} onNotice={setNotice} onUnreadCount={setSupportUnreadCount} />}
-      {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} marketplaceTransactionsDisabled={marketplaceTransactionsDisabled} subscriptionStatus={buyerSubscriptionStatus} onRetrySubscription={() => void loadUserSubscriptions()} onOpenSubscription={() => setDialog("subscription")} />}
+      {dialog === "commerce" && <CommercePanel onNotice={setNotice} onCounters={updateAccountMenuCounts} marketplaceTransactionsDisabled={marketplaceTransactionsDisabled} subscriptionStatus={buyerSubscriptionStatus} onRetrySubscription={() => void loadUserSubscriptionAccess()} onOpenSubscription={() => setDialog("subscription")} />}
       {dialog === "bank-information" && role === "user" && <BankInformationPanel onNotice={setNotice} />}
       {dialog === "private-offer" && privateOfferRequest && <><div className="dialog-kicker">PRIVATE OFFER · REQUEST #{privateOfferRequest.id}</div><h2 id="dialog-title">Private offer</h2><p className="dialog-copy">Send a produce listing and price to this buyer. Your contact details stay private.</p><div className="private-offer-request-summary"><strong>{privateOfferRequest.produce}</strong><span>{privateOfferRequest.weight} {formatWeightUnit(privateOfferRequest.unit)} · {produceDetails(privateOfferRequest.color, privateOfferRequest.quality)}</span><span>Buyer’s request offer: {money(privateOfferRequest.offer, privateOfferRequest.currency)}</span></div>{marketplaceTransactionsDisabled
         ? <p className="commerce-warning">Sending new private offers is paused.</p>
